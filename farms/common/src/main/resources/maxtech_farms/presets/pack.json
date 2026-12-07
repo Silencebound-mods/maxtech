@@ -91,6 +91,8 @@
   "research.costMultiplier": 1.0,
   "research.pointsPerCycle": 1,
   "research.firstCultureBonus": 45,
+  "research.minerals.pointsPerCycle": 1,
+  "research.minerals.firstCultureBonus": 180,
   "worldgen.zinc.veinsPerChunk": 8,
   "worldgen.zinc.veinSize": 9,
   "worldgen.zinc.minY": -16,

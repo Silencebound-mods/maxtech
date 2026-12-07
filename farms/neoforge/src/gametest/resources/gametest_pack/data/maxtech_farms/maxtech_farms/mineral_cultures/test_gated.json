@@ -1,0 +1,13 @@
+{
+  "specimen": "maxtech_farms:test_gated",
+  "medium": "basic",
+  "outputs": [
+    {
+      "item": "maxtech_farms:phosphorite"
+    },
+    {
+      "item": "maxtech_farms:raw_vitrium",
+      "research": "maxtech_farms:mineral_vitrium"
+    }
+  ]
+}

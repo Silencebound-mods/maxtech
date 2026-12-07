@@ -1,0 +1,20 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 1200
+    }
+  ],
+  "branch": "speed",
+  "icon": "maxtech_farms:vat_speed_upgrade_5",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:minerals/speed_2",
+    "maxtech_farms:minerals/milestone_3"
+  ],
+  "tab": "minerals",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:mineral_speed_5"
+  ]
+}

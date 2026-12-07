@@ -17,16 +17,18 @@ import org.jspecify.annotations.Nullable;
  * the branches {@link #COLUMNS} and whose rows are the tiers {@link FarmsResearch#FIRST_ROW} to
  * {@link FarmsResearch#LAST_ROW}. A cell is {@code maxtech_farms:<tab>/<column>_<row>} and requires the cell above it
  * and its row's milestone, {@code maxtech_farms:<tab>/milestone_<row>} in the branch {@link #MILESTONES}; a milestone
- * requires the one before it. The first row has no options, so it is complete from the start. Only the Mobs tab has
- * entries so far.
+ * requires the one before it. The first row has no options, so it is complete from the start. The Mobs and Minerals
+ * tabs have entries so far.
  * <p>
  * Which unlock sits in which cell, and every cost (bench cells: inputs, time, MU, medium and the specimen), is a first
- * proposal (FM3 page, 2026-12-05); the numbers are data, scaled by {@code research.costMultiplier}. Entry ids and
- * unlock ids are saved and must stay stable.
+ * proposal (FM3 page, 2026-12-05; the Minerals tab from FM4 mockup 7A and owner 2026-12-07); the numbers are data,
+ * scaled by {@code research.costMultiplier}. Entry ids and unlock ids are saved and must stay stable.
  */
 public final class ResearchEntries {
     /** The Mobs tab. */
     public static final String MOBS = "mobs";
+    /** The Minerals tab (FM4 item 10). */
+    public static final String MINERALS = "minerals";
     /** The grid's columns, the same in every tab. */
     public static final List<String> COLUMNS = List.of("speed", "output", "containment", "sampling");
     /** The branch of the entries that open rows. */
@@ -66,6 +68,37 @@ public final class ResearchEntries {
                 "scan_speed_1", "scan_speed_2");
         cell(entries, MOBS, "sampling", 3, "sampler_range_upgrade_3", new PointsOption(750), "sampler_range_3",
                 "scan_speed_3");
+
+        // Minerals: only four minerals ship (with the crystal seed) and End minerals need row III, so row III asks
+        // for three.
+        milestone(entries, MINERALS, 2, new MilestoneOption(400, 2));
+        milestone(entries, MINERALS, 3, new MilestoneOption(4000, 3));
+
+        cell(entries, MINERALS, "speed", 1, "vat_speed_upgrade_1", null);
+        cell(entries, MINERALS, "speed", 2, "vat_speed_upgrade_3", new PointsOption(300), "mineral_speed_3",
+                "mineral_speed_4");
+        cell(entries, MINERALS, "speed", 3, "vat_speed_upgrade_5", new PointsOption(1200), "mineral_speed_5");
+
+        cell(entries, MINERALS, "output", 1, "mineral_vat", null);
+        cell(entries, MINERALS, "output", 2, "vat_batch_upgrade_1",
+                experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:dusts/redstone", 16)),
+                "mineral_batch_1", "mineral_batch_2", "mineral_rate_boost", "mineral_rate_auto");
+        cell(entries, MINERALS, "output", 3, "vitrium_ingot",
+                experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:gems/amethyst", 16)),
+                "mineral_batch_3", "mineral_batch_4", "mineral_vitrium");
+
+        cell(entries, MINERALS, "containment", 1, "basic_medium_bucket", null);
+        cell(entries, MINERALS, "containment", 2, "enriched_medium_bucket",
+                experiment(1200, 20_000, 2000, need(0, 3), input("c:ingots/iron", 16), input("c:gems/quartz", 16)),
+                "mineral_enriched");
+        cell(entries, MINERALS, "containment", 3, "advanced_medium_bucket",
+                experiment(2400, 100_000, 8000, need(0, 5), input("c:obsidians", 16), input("c:ender_pearls", 8)),
+                "mineral_advanced");
+
+        cell(entries, MINERALS, "sampling", 1, "sampler_mineral_upgrade_1", null);
+        cell(entries, MINERALS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(400), "bed_scan_speed_1",
+                "bed_scan_speed_2");
+        cell(entries, MINERALS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(900), "bed_scan_speed_3");
         return entries;
     }
 

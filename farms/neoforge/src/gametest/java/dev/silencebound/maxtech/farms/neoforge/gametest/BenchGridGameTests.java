@@ -150,7 +150,10 @@ public final class BenchGridGameTests {
         helper.succeed();
     }
 
-    /** The owner's team's Mobs cycles (past the 15 bits of one data slot) and mobs reach the menu's data slots. */
+    /**
+     * The owner's team's Mobs and Minerals cycles (past the 15 bits of one data slot), mobs and minerals reach the
+     * menu's data slots.
+     */
     private static void counters(GameTestHelper helper) {
         ServerPlayer player = RollGameTests.player(helper);
         UUID owner = UUID.randomUUID();
@@ -160,8 +163,12 @@ public final class BenchGridGameTests {
         for (String mob : List.of("cow", "pig", "zombie")) {
             Research.see(team, TabCounters.MOBS.culturedSet(), ResourceLocation.withDefaultNamespace(mob));
         }
+        Research.count(team, TabCounters.MINERALS.cyclesCounter(), 40_000);
+        Research.see(team, TabCounters.MINERALS.culturedSet(), MaxtechFarms.id("crystal_seed"));
         helper.assertValueEqual(menu.cycles(), 70_000L, "cycles");
         helper.assertValueEqual(menu.mobs(), 3, "different mobs");
+        helper.assertValueEqual(menu.mineralCycles(), 40_000L, "mineral cycles");
+        helper.assertValueEqual(menu.minerals(), 1, "different minerals");
         helper.assertValueEqual(menu.setting(), ResearchSetting.TREE, "setting");
         helper.assertFalse(menu.member(), "the viewer is not on the owner's team");
         helper.succeed();

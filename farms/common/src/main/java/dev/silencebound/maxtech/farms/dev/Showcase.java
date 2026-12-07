@@ -8,6 +8,8 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
@@ -170,6 +172,7 @@ public final class Showcase {
                 case XP -> xp(pad);
                 case SAMPLER -> sampler(pad);
                 case RESEARCH -> research(pad);
+                case MINERALS -> minerals(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -337,6 +340,32 @@ public final class Showcase {
             bench.setOwner(pad.owner.getUUID());
         }
         pad.sign(6, 9, ShowcaseLabel.RESEARCH_BENCH);
+    }
+
+    /**
+     * A small lab on advanced medium, owned by the player who built it: a mineral vat per bed (Overworld, Nether, End)
+     * and one with a crystal seed north of the lab tubes, each with a sign in front, and an experiment bench south of
+     * them for the Minerals tab. Without Containment II and III the Nether and End vats wait for research.
+     */
+    private static void minerals(Pad pad) {
+        pad.lab(WEST, 7, 12, MediumTier.ADVANCED, 16_000);
+        pad.sign(WEST, 6, ShowcaseLabel.MINERALS_HUB);
+        ShowcaseLabel[] labels = {ShowcaseLabel.MINERALS_OVERWORLD, ShowcaseLabel.MINERALS_NETHER,
+                ShowcaseLabel.MINERALS_END};
+        MineralBed[] beds = MineralBed.values();
+        for (int i = 0; i < beds.length && i < labels.length; i++) {
+            pad.mineralVat(3 + i * 2, 6,
+                    SpecimenItem.of(Specimen.fresh(SpecimenKind.MINERAL, BedContent.specimen(beds[i]).id())),
+                    labels[i]);
+        }
+        pad.mineralVat(3 + labels.length * 2, 6, new ItemStack(BedContent.CRYSTAL_SEED.get()),
+                ShowcaseLabel.MINERALS_SEED);
+        ExperimentBenchBlockEntity bench = pad.entity(pad.place(11, 8, FarmsContent.EXPERIMENT_BENCH.get()),
+                ExperimentBenchBlockEntity.class);
+        if (bench != null && pad.owner != null) {
+            bench.setOwner(pad.owner.getUUID());
+        }
+        pad.sign(11, 9, ShowcaseLabel.MINERALS_BENCH);
     }
 
     /** A chest with the sampler, vials and upgrades, a hub charging a sampler, and mobs to scan. */
@@ -558,6 +587,21 @@ public final class Showcase {
                 vat.slots().set(GelVat.UPGRADE_FIRST + i, cards[i]);
             }
             return vat;
+        }
+
+        /**
+         * A mineral vat at ({@code x}, {@code z}) holding {@code culture}, owned by the builder, a sign north of it.
+         */
+        void mineralVat(int x, int z, ItemStack culture, ShowcaseLabel label) {
+            MineralVatBlockEntity vat = entity(place(x, z, MineralVatContent.MINERAL_VAT.get()),
+                    MineralVatBlockEntity.class);
+            if (vat != null) {
+                if (owner != null) {
+                    vat.setOwner(GelVat.ownedBy(owner.getUUID()));
+                }
+                vat.setSpecimen(culture);
+            }
+            sign(x, z - 1, label);
         }
 
         void chest(int x, int z, ItemStack... stacks) {

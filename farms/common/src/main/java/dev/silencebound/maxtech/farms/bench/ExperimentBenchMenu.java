@@ -39,8 +39,8 @@ import org.jspecify.annotations.Nullable;
  * {@link ResearchAction}s: {@code REFRESH} asks for views, {@code OPTION} on a bench cell selects it (a bench cell
  * clicked in the grid), {@code SPEND_POINTS} buys a cell for the owner's team, again only for its members. The numbers
  * travel as data slots, which vanilla sends as shorts: the status, the run's progress in thousandths, the selected and
- * running cells' indices in the tree, the owner's team's Mobs counters (Lib's view carries no progress for Farms'
- * milestone option), the research setting, whether the viewer is a member and the medium in the lab hub's tank.
+ * running cells' indices in the tree, the owner's team's Mobs and Minerals counters (Lib's view carries no progress for
+ * Farms' milestone option), the research setting, whether the viewer is a member and the medium in the lab hub's tank.
  */
 public final class ExperimentBenchMenu extends AbstractContainerMenu implements ResearchView.Receiver {
     /** The button id of Start. */
@@ -65,7 +65,12 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** Data slots: mB in the lab hub's tank, low and high 15 bits; 0 without a hub. */
     public static final int DATA_MEDIUM_LOW = 9;
     public static final int DATA_MEDIUM_HIGH = 10;
-    private static final int DATA = 11;
+    /** Data slots: the owner's team's Minerals cycles, low and high 15 bits. */
+    public static final int DATA_MINERAL_CYCLES_LOW = 11;
+    public static final int DATA_MINERAL_CYCLES_HIGH = 12;
+    /** Data slot: the different minerals the owner's team cultured, at most {@link Short#MAX_VALUE}. */
+    public static final int DATA_MINERALS = 13;
+    private static final int DATA = 14;
     /** The button id that clears the selection. */
     public static final int CLEAR = -2;
     private static final int PIECE_BITS = 15;
@@ -156,6 +161,17 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** The owner's team's successful cycles in the Mobs tab, as last synced. */
     public long cycles() {
         return (data.get(DATA_CYCLES_LOW) & PIECE) | (long) (data.get(DATA_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** The owner's team's successful cycles in the Minerals tab, as last synced. */
+    public long mineralCycles() {
+        return (data.get(DATA_MINERAL_CYCLES_LOW) & PIECE)
+                | (long) (data.get(DATA_MINERAL_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** The different minerals the owner's team cultured, as last synced; a crystal seed counts as one. */
+    public int minerals() {
+        return data.get(DATA_MINERALS) & Short.MAX_VALUE;
     }
 
     /** mB of medium in the lab hub's tank, as last synced; 0 without a hub. */
@@ -361,14 +377,12 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
                     bench.progressTotal() <= 0 ? 0 : (int) ((long) bench.progress() * 1000 / bench.progressTotal());
                 case DATA_SELECTED -> indexOf(bench.selected().orElse(null));
                 case DATA_RUNNING -> indexOf(bench.running().orElse(null));
-                case DATA_CYCLES_LOW -> (int) (cycles() & PIECE);
-                case DATA_CYCLES_HIGH -> (int) (cycles() >>> PIECE_BITS & PIECE);
-                case DATA_MOBS -> {
-                    ResearchState team = ownerTeam();
-                    yield team == null
-                            ? 0
-                            : Math.min(team.seen(TabCounters.MOBS.culturedSet()).size(), Short.MAX_VALUE);
-                }
+                case DATA_CYCLES_LOW -> (int) (cycles(TabCounters.MOBS) & PIECE);
+                case DATA_CYCLES_HIGH -> (int) (cycles(TabCounters.MOBS) >>> PIECE_BITS & PIECE);
+                case DATA_MOBS -> kinds(TabCounters.MOBS);
+                case DATA_MINERAL_CYCLES_LOW -> (int) (cycles(TabCounters.MINERALS) & PIECE);
+                case DATA_MINERAL_CYCLES_HIGH -> (int) (cycles(TabCounters.MINERALS) >>> PIECE_BITS & PIECE);
+                case DATA_MINERALS -> kinds(TabCounters.MINERALS);
                 case DATA_SETTING -> switch (FarmsResearch.setting()) {
                     case TREE -> 0;
                     case MILESTONES -> 1;
@@ -387,10 +401,16 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
             return hub == null ? 0 : Math.clamp(hub.storage().tank().amount(), 0L, (1L << 30) - 1);
         }
 
-        /** The owner's team's Mobs cycles, kept within the two 15-bit pieces. */
-        private long cycles() {
+        /** The owner's team's cycles in {@code tab}, kept within the two 15-bit pieces. */
+        private long cycles(TabCounters tab) {
             ResearchState team = ownerTeam();
-            return team == null ? 0 : Math.clamp(team.counter(TabCounters.MOBS.cyclesCounter()), 0L, (1L << 30) - 1);
+            return team == null ? 0 : Math.clamp(team.counter(tab.cyclesCounter()), 0L, (1L << 30) - 1);
+        }
+
+        /** The different kinds the owner's team cultured in {@code tab}, at most {@link Short#MAX_VALUE}. */
+        private int kinds(TabCounters tab) {
+            ResearchState team = ownerTeam();
+            return team == null ? 0 : Math.min(team.seen(tab.culturedSet()).size(), Short.MAX_VALUE);
         }
 
         private @Nullable ResearchState ownerTeam() {

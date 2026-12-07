@@ -1,0 +1,21 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 400
+    }
+  ],
+  "branch": "sampling",
+  "icon": "maxtech_farms:sampler_speed_upgrade_1",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:minerals/sampling_1",
+    "maxtech_farms:minerals/milestone_2"
+  ],
+  "tab": "minerals",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:bed_scan_speed_1",
+    "maxtech_farms:bed_scan_speed_2"
+  ]
+}

@@ -259,9 +259,9 @@ final class ResearchGridView {
                     y + 14, Accent.palette().label(), false);
             return;
         }
-        Accent.horizontalBar(graphics, PAD, y + 15, BAR_WIDTH, 3, fraction(menu.cycles(), counters.cycles()),
+        Accent.horizontalBar(graphics, PAD, y + 15, BAR_WIDTH, 3, fraction(counters.done(), counters.cycles()),
                 HubMenu.THEME);
-        Accent.horizontalBar(graphics, PAD, y + 22, BAR_WIDTH, 3, fraction(menu.mobs(), counters.mobs()),
+        Accent.horizontalBar(graphics, PAD, y + 22, BAR_WIDTH, 3, fraction(counters.kindsDone(), counters.kinds()),
                 HubMenu.THEME);
     }
 
@@ -273,10 +273,14 @@ final class ResearchGridView {
         return r < NUMERALS.length ? NUMERALS[r] : Integer.toString(r + 1);
     }
 
-    /** The targets of the milestone opening row {@code r}, scaled; null without one or outside the Mobs tab. */
+    /**
+     * The team's counts and the targets of the milestone opening row {@code r}, scaled; null without one or outside the
+     * Mobs and Minerals tabs, the tabs that count.
+     */
     private @Nullable Counters counters(ResearchGrid.Tab tab, int r) {
         int index = tab.milestone(r);
-        if (index < 0 || index >= tree.entries().size() || !tab.name().equals(ResearchEntries.MOBS)) {
+        boolean minerals = tab.name().equals(ResearchEntries.MINERALS);
+        if (index < 0 || index >= tree.entries().size() || !(minerals || tab.name().equals(ResearchEntries.MOBS))) {
             return null;
         }
         MilestoneOption option = ResearchGrid.milestone(tree.entries().get(index));
@@ -285,10 +289,15 @@ final class ResearchGridView {
         }
         // The server config is synced, so these are the server's targets.
         double scale = FarmsServerConfig.researchCostMultiplier();
-        return new Counters(option.cyclesTarget(scale), option.mobsTarget(scale));
+        return minerals
+                ? new Counters(menu.mineralCycles(), option.cyclesTarget(scale), menu.minerals(),
+                        option.mobsTarget(scale), KEY + "minerals")
+                : new Counters(menu.cycles(), option.cyclesTarget(scale), menu.mobs(), option.mobsTarget(scale),
+                        KEY + "mobs");
     }
 
-    private record Counters(long cycles, long mobs) {
+    /** A tab's counts against a row's targets, and the line key naming the kinds. */
+    private record Counters(long done, long cycles, long kindsDone, long kinds, String kindsKey) {
     }
 
     private void cell(GuiGraphicsExtractor graphics, ResearchGrid.Tab tab, int r, int column,
@@ -509,9 +518,9 @@ final class ResearchGridView {
             if (x >= PAD && x < GRID_X && y >= top && y < top + CELL && counters != null
                     && !ResearchGrid.rowOpen(tab, r, view, setting)) {
                 return List.of(Component.translatable(KEY + "tier", numeral(r)),
-                        Component.translatable(KEY + "cycles", menu.cycles(), counters.cycles())
+                        Component.translatable(KEY + "cycles", counters.done(), counters.cycles())
                                 .withStyle(ChatFormatting.GRAY),
-                        Component.translatable(KEY + "mobs", menu.mobs(), counters.mobs())
+                        Component.translatable(counters.kindsKey(), counters.kindsDone(), counters.kinds())
                                 .withStyle(ChatFormatting.GRAY));
             }
         }

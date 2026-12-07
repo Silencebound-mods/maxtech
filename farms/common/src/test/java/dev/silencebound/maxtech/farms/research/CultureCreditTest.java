@@ -24,6 +24,13 @@ class CultureCreditTest {
     }
 
     @Test
+    void mineralPointsScaleWithTheMediumTier() {
+        assertEquals(3, CultureCredit.mineralPoints(1, 3, false, 180));
+        assertEquals(182, CultureCredit.mineralPoints(1, 2, true, 180));
+        assertEquals(0, CultureCredit.mineralPoints(0, 3, false, 0));
+    }
+
+    @Test
     void aMilestoneNeedsBothTargets() {
         MilestoneOption option = new MilestoneOption(200, 4);
         assertTrue(option.met(200, 4, 1.0));

@@ -38,27 +38,42 @@ class ResearchEntriesTest {
 
     @Test
     void gridIsCompleteAndEachCellNeedsTheCellAbove() {
-        // Four columns by three rows, and the milestones of rows II and III.
-        assertEquals(4 * 3 + 2, ENTRIES.size());
-        for (String column : ResearchEntries.COLUMNS) {
-            for (int row = FarmsResearch.FIRST_ROW; row <= FarmsResearch.LAST_ROW; row++) {
-                ResourceLocation id = MaxtechFarms.id("mobs/" + column + "_" + row);
-                ResearchEntry cell = entry("mobs/" + column + "_" + row);
-                assertEquals("mobs", cell.tab());
-                assertEquals(column, cell.branch());
-                assertEquals(row, cell.tier());
-                if (row == FarmsResearch.FIRST_ROW) {
-                    assertEquals(List.of(), cell.requires(), id + " is open from the start");
-                    assertEquals(List.of(), cell.anyOf(), id + " is open from the start");
-                } else {
-                    assertEquals(List.of(MaxtechFarms.id("mobs/" + column + "_" + (row - 1)),
-                            MaxtechFarms.id("mobs/milestone_" + row)), cell.requires(), id + " requirements");
-                    assertEquals(1, cell.anyOf().size(), id + " has one option");
+        // Per tab (Mobs, Minerals) four columns by three rows, and the milestones of rows II and III.
+        List<String> tabs = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS);
+        assertEquals(tabs.size() * (4 * 3 + 2), ENTRIES.size());
+        for (String tab : tabs) {
+            for (String column : ResearchEntries.COLUMNS) {
+                for (int row = FarmsResearch.FIRST_ROW; row <= FarmsResearch.LAST_ROW; row++) {
+                    ResourceLocation id = MaxtechFarms.id(tab + "/" + column + "_" + row);
+                    ResearchEntry cell = entry(tab + "/" + column + "_" + row);
+                    assertEquals(tab, cell.tab());
+                    assertEquals(column, cell.branch());
+                    assertEquals(row, cell.tier());
+                    if (row == FarmsResearch.FIRST_ROW) {
+                        assertEquals(List.of(), cell.requires(), id + " is open from the start");
+                        assertEquals(List.of(), cell.anyOf(), id + " is open from the start");
+                        assertEquals(List.of(), cell.unlocks(), id + " gates nothing");
+                    } else {
+                        assertEquals(
+                                List.of(MaxtechFarms.id(tab + "/" + column + "_" + (row - 1)),
+                                        MaxtechFarms.id(tab + "/milestone_" + row)),
+                                cell.requires(), id + " requirements");
+                        assertEquals(1, cell.anyOf().size(), id + " has one option");
+                    }
                 }
             }
+            assertEquals(List.of(), entry(tab + "/milestone_2").requires());
+            assertEquals(List.of(MaxtechFarms.id(tab + "/milestone_2")), entry(tab + "/milestone_3").requires());
         }
-        assertEquals(List.of(), entry("mobs/milestone_2").requires());
-        assertEquals(List.of(MaxtechFarms.id("mobs/milestone_2")), entry("mobs/milestone_3").requires());
+    }
+
+    @Test
+    void everyUnlockHasAGate() {
+        for (Map.Entry<ResourceLocation, ResearchEntry> entry : ENTRIES.entrySet()) {
+            for (ResourceLocation unlock : entry.getValue().unlocks()) {
+                assertTrue(FarmsGates.ofUnlock(unlock) != null, entry.getKey() + " grants " + unlock);
+            }
+        }
     }
 
     @Test

@@ -8,16 +8,19 @@ import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 /**
  * What a lab pass's successful cycles earn (Farms PRD 6, "learning by running"; PRD 13.2: once per pass and vat, not
- * per kill): for each vat whose cycle succeeded, its owner's team gets {@code research.pointsPerCycle} times the
+ * per kill): for each gel vat whose cycle succeeded, its owner's team gets {@code research.pointsPerCycle} times the
  * specimen's danger class level, plus {@code research.firstCultureBonus} the first time the team cultures that mob, and
- * the Mobs tab's counters move ({@link TabCounters}). A batch upgrade does not multiply anything. Vats without an owner
- * earn nothing, nor does anything while research is off.
+ * the Mobs tab's counters move ({@link TabCounters}). A mineral vat earns {@code research.minerals.pointsPerCycle}
+ * times its culture's medium tier (1 for a crystal seed), plus {@code research.minerals.firstCultureBonus} for a new
+ * mineral, and moves the Minerals tab's counters (FM4 item 10). A batch upgrade does not multiply anything. Vats
+ * without an owner earn nothing, nor does anything while research is off.
  * <p>
  * One instance per lab, used during its pass and {@link #endPass ended} after it: the tree's data, the config and the
  * last owner's team are looked up once per pass, so a pass of one owner's vats allocates nothing. Server thread only.
@@ -28,6 +31,8 @@ public final class CultureCredit {
     private @Nullable ResearchState lastTeam;
     private long perLevel;
     private long bonus;
+    private long perMineralTier;
+    private long mineralBonus;
 
     /** The points one successful cycle of a {@code danger} specimen earns, with the bonus when it is the first. */
     public static long points(long perClassLevel, DangerClass danger, boolean firstCulture, long bonus) {
@@ -38,18 +43,49 @@ public final class CultureCredit {
      * Credits one successful cycle of a {@code mob} specimen of class {@code danger} in a vat owned by {@code owner}.
      */
     public void cycle(MinecraftServer server, OwnerRecord owner, EntityType<?> mob, DangerClass danger) {
-        if (!owner.isOwned()) {
+        ResearchState team = team(server, owner);
+        if (team == null) {
             return;
+        }
+        boolean first = TabCounters.MOBS.cultured(team, BuiltInRegistries.ENTITY_TYPE.getKey(mob));
+        Research.addPoints(team, points(perLevel, danger, first, bonus));
+    }
+
+    /** The points one successful mineral vat cycle earns, {@code tier} the culture's medium tier level (1 to 3). */
+    public static long mineralPoints(long perTier, int tier, boolean firstCulture, long bonus) {
+        return perTier * tier + (firstCulture ? bonus : 0);
+    }
+
+    /**
+     * Credits one successful cycle of the mineral {@code mineral} (a specimen's target, or the crystal seed's id) whose
+     * culture needs medium tier level {@code tier} (1 basic to 3 advanced; 1 for a seed), in a mineral vat owned by
+     * {@code owner}.
+     */
+    public void mineralCycle(MinecraftServer server, OwnerRecord owner, ResourceLocation mineral, int tier) {
+        ResearchState team = team(server, owner);
+        if (team == null) {
+            return;
+        }
+        boolean first = TabCounters.MINERALS.cultured(team, mineral);
+        Research.addPoints(team, mineralPoints(perMineralTier, tier, first, mineralBonus));
+    }
+
+    /** The team of {@code owner}, looked up once per pass and owner; null when unowned or research is off. */
+    private @Nullable ResearchState team(MinecraftServer server, OwnerRecord owner) {
+        if (!owner.isOwned()) {
+            return null;
         }
         ResearchData current = data;
         if (current == null) {
             if (!FarmsResearch.TREE.active()) {
-                return;
+                return null;
             }
             current = Research.data(server, FarmsResearch.TREE);
             data = current;
             perLevel = FarmsServerConfig.researchPointsPerCycle();
             bonus = FarmsServerConfig.researchFirstCultureBonus();
+            perMineralTier = FarmsServerConfig.researchMineralsPointsPerCycle();
+            mineralBonus = FarmsServerConfig.researchMineralsFirstCultureBonus();
         }
         UUID player = owner.owner();
         ResearchState team = lastTeam;
@@ -58,8 +94,7 @@ public final class CultureCredit {
             lastTeam = team;
             lastOwner = player;
         }
-        boolean first = TabCounters.MOBS.cultured(team, BuiltInRegistries.ENTITY_TYPE.getKey(mob));
-        Research.addPoints(team, points(perLevel, danger, first, bonus));
+        return team;
     }
 
     /** Forgets what the pass looked up, so the next pass reads the mode, the config and the teams again. */

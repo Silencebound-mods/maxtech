@@ -86,16 +86,25 @@ public final class SamplerUpgrades {
     /**
      * The tier of {@code kind} that applies for {@code player} when the sampler holds {@code tier}: the highest tier up
      * to it the player's team has researched, 0 for none. Asked once when a sample starts, never per tick; true for
-     * every tier on a client and with research off. The mineral upgrade has no research gate yet (Minerals tab).
+     * every tier on a client and with research off. These are the Mobs tab's gates; the mineral upgrade is free (the
+     * Minerals tab's first row).
      */
     public static int researchedTier(Player player, Kind kind, int tier) {
+        return researchedTier(player, kind, tier, false);
+    }
+
+    /**
+     * {@link #researchedTier(Player, Kind, int)} for sampling a mob, or with {@code bed} a living mineral bed, whose
+     * scan speed the Minerals tab gates ({@code bed_scan_speed_*}, owner 2026-12-07).
+     */
+    public static int researchedTier(Player player, Kind kind, int tier, boolean bed) {
         if (kind == Kind.MINERAL) {
             return Math.min(tier, kind.maxTier());
         }
         for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {
             FarmsGate gate = kind == Kind.RANGE
                     ? FarmsGates.ofSamplerRange(candidate)
-                    : FarmsGates.ofScanSpeed(candidate);
+                    : bed ? FarmsGates.ofBedScanSpeed(candidate) : FarmsGates.ofScanSpeed(candidate);
             if (gate == null || gate.test(player)) {
                 return candidate;
             }

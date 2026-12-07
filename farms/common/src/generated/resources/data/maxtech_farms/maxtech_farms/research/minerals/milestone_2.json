@@ -1,0 +1,13 @@
+{
+  "any_of": [
+    {
+      "type": "milestone",
+      "cycles": 400,
+      "mobs": 2
+    }
+  ],
+  "branch": "milestone",
+  "order": 2,
+  "tab": "minerals",
+  "tier": 2
+}

@@ -609,7 +609,7 @@ public final class ResearchGameTests {
         Registry<ResearchEntry> registry = helper.getLevel().registryAccess()
                 .registryOrThrow(FarmsResearch.TREE.registryKey());
         Map<ResourceLocation, ResearchEntry> shipped = ResearchEntries.all();
-        helper.assertValueEqual(shipped.size(), 14, "shipped entries");
+        helper.assertValueEqual(shipped.size(), 28, "shipped entries, Mobs and Minerals");
         for (Map.Entry<ResourceLocation, ResearchEntry> entry : shipped.entrySet()) {
             helper.assertValueEqual(registry.get(entry.getKey()), entry.getValue(), "entry " + entry.getKey());
         }
@@ -634,6 +634,9 @@ public final class ResearchGameTests {
         helper.assertValueEqual(
                 index.granting(MaxtechFarms.id("batch_4")).stream().map(ResearchTree.Entry::id).toList(),
                 List.of(MaxtechFarms.id("mobs/output_3")), "what grants batch IV");
+        helper.assertValueEqual(
+                index.granting(MaxtechFarms.id("mineral_advanced")).stream().map(ResearchTree.Entry::id).toList(),
+                List.of(MaxtechFarms.id("minerals/containment_3")), "what grants End minerals");
         helper.succeed();
     }
 

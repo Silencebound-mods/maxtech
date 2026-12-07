@@ -9,6 +9,7 @@
     {
       "chance": 0.05,
       "item": "maxtech_farms:raw_vitrium",
+      "research": "maxtech_farms:mineral_vitrium",
       "stand_in_for": "c:ingots/vitrium"
     }
   ],

@@ -1,0 +1,35 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 16,
+          "item": "#c:obsidians"
+        },
+        {
+          "count": 8,
+          "item": "#c:ender_pearls"
+        }
+      ],
+      "medium": 8000,
+      "mu": 100000,
+      "specimen": {
+        "stability": 5
+      },
+      "ticks": 2400
+    }
+  ],
+  "branch": "containment",
+  "icon": "maxtech_farms:advanced_medium_bucket",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:minerals/containment_2",
+    "maxtech_farms:minerals/milestone_3"
+  ],
+  "tab": "minerals",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:mineral_advanced"
+  ]
+}

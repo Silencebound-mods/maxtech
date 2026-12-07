@@ -457,6 +457,27 @@ final class FarmsLanguageProvider extends LanguageProvider {
         for (String[] description : descriptions) {
             add("research.maxtech_farms.mobs/" + description[0] + ".desc", description[1]);
         }
+        for (int row = 1; row <= numerals.length; row++) {
+            for (String[] column : columns) {
+                add("research.maxtech_farms.minerals/" + column[0] + "_" + row, column[1] + " " + numerals[row - 1]);
+            }
+            if (row > 1) {
+                add("research.maxtech_farms.minerals/milestone_" + row, "Mineral lab tier " + numerals[row - 1]);
+            }
+        }
+        String[][] minerals = {{"speed_1", "Speed upgrades I and II on mineral vats"},
+                {"speed_2", "Speed upgrades III and IV on mineral vats"},
+                {"speed_3", "Speed upgrade V on mineral vats"}, {"output_1", "Mineral vat, drop filter, Normal rate"},
+                {"output_2", "Batch I and II, Boost and Auto on mineral vats"},
+                {"output_3", "Batch III and IV on mineral vats, vitrium from void salt"},
+                {"containment_1", "Overworld minerals (basic medium) and crystal seeds"},
+                {"containment_2", "Nether minerals (enriched medium)"},
+                {"containment_3", "End minerals (advanced medium)"}, {"sampling_1", "Sampler mineral upgrade"},
+                {"sampling_2", "Scan speed I and II on mineral beds"},
+                {"sampling_3", "Scan speed III on mineral beds"}};
+        for (String[] description : minerals) {
+            add("research.maxtech_farms.minerals/" + description[0] + ".desc", description[1]);
+        }
         add("gui.maxtech_farms.research.tab.mobs", "Mobs");
         add("gui.maxtech_farms.research.tab.minerals", "Minerals");
         add("gui.maxtech_farms.research.tab.crops", "Crops");
@@ -484,6 +505,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.research.tier.closed", "Closed");
         add("gui.maxtech_farms.research.cycles", "Cycles: %s / %s");
         add("gui.maxtech_farms.research.mobs", "Different mobs: %s / %s");
+        add("gui.maxtech_farms.research.minerals", "Different minerals: %s / %s");
         add("gui.maxtech_farms.research.bench", "Bench");
         add("gui.maxtech_farms.research.bench.experiment", "Experiment at the bench");
         add("gui.maxtech_farms.research.bench.click", "Click to set it up");

@@ -9,9 +9,10 @@ import dev.silencebound.maxtech.lib.api.research.TreeSpec;
 /**
  * Farms' research tree on Lib's engine (Farms PRD 6, ADR 0021): the datapack registry {@code maxtech_farms:research},
  * progress per team, the option types {@code experiment} and {@code milestone} besides Lib's {@code points}, and the
- * config's mode and cost multiplier. Running vats earn points and count the Mobs tab's cycles, a declared counter
- * ({@link CultureCredit}, {@link TabCounters}); no skip tokens come from points (Lib's default of none per token). The
- * setting is kept here and read again only when the config changes, so a gate check on a vat's pass reads one field.
+ * config's mode and cost multiplier. Running vats earn points and count their tab's cycles (gel vats Mobs, mineral vats
+ * Minerals), declared counters ({@link CultureCredit}, {@link TabCounters}); no skip tokens come from points (Lib's
+ * default of none per token). The setting is kept here and read again only when the config changes, so a gate check on
+ * a vat's pass reads one field.
  */
 public final class FarmsResearch {
     /** The first row of every tab, open from the start; also the lowest tier an entry may have. */
@@ -21,7 +22,8 @@ public final class FarmsResearch {
 
     /** Farms' tree; registered by {@link #init}. */
     public static final TreeSpec TREE = TreeSpec.builder(MaxtechFarms.id("research")).option(ExperimentOption.TYPE)
-            .option(MilestoneOption.TYPE).counter(TabCounters.MOBS.cyclesCounter()).mode(() -> setting().libMode())
+            .option(MilestoneOption.TYPE).counter(TabCounters.MOBS.cyclesCounter())
+            .counter(TabCounters.MINERALS.cyclesCounter()).mode(() -> setting().libMode())
             .scale(FarmsServerConfig::researchCostMultiplier).tiers(FIRST_ROW, LAST_ROW).build();
 
     private static volatile ResearchSetting setting = ResearchSetting.TREE;

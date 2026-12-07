@@ -16,7 +16,8 @@ import net.minecraft.world.item.ItemStack;
  * {@code minerals.muPerCycle}, times the batch cards' rolls, Boost for nutrient and Strength) and the outputs. A paid
  * cycle that succeeds rolls the culture's table once per roll of its batch cards (scaled by
  * {@code limits.yieldMultiplier}); each output adds up its hits into one stack, and the drop filter discards what it
- * does not pass. A crystal seed rolls the crystal table of the hub's tier the same way. Server thread only.
+ * does not pass; an output whose unlock the owner's team has not researched is skipped. A crystal seed rolls the
+ * crystal table of the hub's tier the same way. Server thread only.
  */
 final class MineralRolls {
     private MineralRolls() {
@@ -74,9 +75,11 @@ final class MineralRolls {
         }
         List<MineralOutput> outputs = culture.outputs();
         boolean keepAll = vat.keepsEveryDrop();
+        // A seed's crystal table is not the culture the gates were picked for, and has no gated outputs.
+        int locked = vat.isSeed() ? 0 : vat.lockedOutputs();
         for (int i = 0; i < outputs.size(); i++) {
             MineralOutput output = outputs.get(i);
-            Item item = output.resolve();
+            Item item = (locked >> i & 1) != 0 ? null : output.resolve();
             if (item == null) {
                 continue;
             }

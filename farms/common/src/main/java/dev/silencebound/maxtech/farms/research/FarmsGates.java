@@ -2,23 +2,31 @@ package dev.silencebound.maxtech.farms.research;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Farms' gates, one per unlock id of the tree's cells ({@link ResearchEntries}); the ids are saved in data packs and
  * must stay stable. What is not listed here is never gated: danger classes I and II, speed upgrades I and II, the
- * Normal rate, the sampler and its first range.
+ * Normal rate, the sampler and its first range; on the Minerals tab Overworld minerals, crystal seeds and the mineral
+ * sampler upgrade.
  * <p>
- * Checked: the danger classes (a gel vat pauses); the other gates follow the card rule, an unresearched thing simply
- * does not apply and nothing pauses: the gel vat's upgrade cards count nothing, a vat runs at Normal without its rate
- * and stores no experience without {@code xp_store}, and a sampler acts as if it had its highest researched range and
- * scan speed tier.
+ * Checked: the danger classes (a gel vat pauses) and the minerals' medium tiers (a mineral vat pauses); the other gates
+ * follow the card rule, an unresearched thing simply does not apply and nothing pauses: the vats' upgrade cards count
+ * nothing, a vat runs at Normal without its rate and stores no experience without {@code xp_store}, a culture output
+ * that names an unlock is not rolled, and a sampler acts as if it had its highest researched range and scan speed tier.
+ * Mineral vats and living mineral beds read the Minerals tab's own gates ({@code mineral_*}, {@code bed_scan_speed_*}),
+ * gel vats and mobs the Mobs tab's.
  */
 public final class FarmsGates {
+    /** Every gate by unlock id, filled as the constants below are made. */
+    private static final Map<ResourceLocation, FarmsGate> BY_UNLOCK = new HashMap<>();
     /** Danger classes III to V, by level - 3: {@code class_3} to {@code class_5}. */
     private static final FarmsGate[] CLASSES = numbered("class_", 3, DangerClass.V.level());
     /** Speed upgrades III to V, by tier - 3: {@code speed_3} to {@code speed_5}. */
@@ -37,6 +45,22 @@ public final class FarmsGates {
     private static final FarmsGate[] SAMPLER_RANGE = numbered("sampler_range_", 2, 3);
     /** The sampler's scan speed upgrades I to III, by tier - 1. */
     private static final FarmsGate[] SCAN_SPEED = numbered("scan_speed_", 1, 3);
+    /** Speed upgrades III to V on mineral vats, by tier - 3. */
+    private static final FarmsGate[] MINERAL_SPEED = numbered("mineral_speed_", 3, CycleNumbers.SPEED_TIERS);
+    /** Batch upgrades I to IV on mineral vats, by tier - 1. */
+    private static final FarmsGate[] MINERAL_BATCH = numbered("mineral_batch_", 1, CycleNumbers.BATCH_TIERS);
+    /** The Boost rate on mineral vats. */
+    public static final FarmsGate MINERAL_RATE_BOOST = gate("mineral_rate_boost");
+    /** The Auto rate on mineral vats. */
+    public static final FarmsGate MINERAL_RATE_AUTO = gate("mineral_rate_auto");
+    /** Nether minerals, which need enriched medium. */
+    public static final FarmsGate MINERAL_ENRICHED = gate("mineral_enriched");
+    /** End minerals, which need advanced medium. */
+    public static final FarmsGate MINERAL_ADVANCED = gate("mineral_advanced");
+    /** The vitrium output of void salt cultures (renewable vitrium); named by the culture table's output. */
+    public static final FarmsGate MINERAL_VITRIUM = gate("mineral_vitrium");
+    /** The sampler's scan speed upgrades I to III on living mineral beds, by tier - 1. */
+    private static final FarmsGate[] BED_SCAN_SPEED = numbered("bed_scan_speed_", 1, 3);
 
     private FarmsGates() {
     }
@@ -61,11 +85,46 @@ public final class FarmsGates {
     }
 
     /**
-     * The gate of growing the mineral {@code mineral} (a mineral specimen's target) in a mineral vat; null for none.
-     * The Minerals tab has no entries yet, so every mineral grows without research.
+     * The gate of a mineral vat upgrade card of {@code kind} at {@code tier} (the Minerals tab's); null for speed I and
+     * II and for kinds a mineral vat does not take.
      */
-    public static @Nullable FarmsGate ofMineral(ResourceLocation mineral) {
-        return null;
+    public static @Nullable FarmsGate ofMineralCard(VatUpgradeItem.Kind kind, int tier) {
+        return switch (kind) {
+            case SPEED -> tier >= 3 && tier - 3 < MINERAL_SPEED.length ? MINERAL_SPEED[tier - 3] : null;
+            case BATCH -> tier >= 1 && tier <= MINERAL_BATCH.length ? MINERAL_BATCH[tier - 1] : null;
+            case PLAYER_KILL, SHRINK -> null;
+        };
+    }
+
+    /**
+     * The gate of growing a mineral culture that needs {@code medium} in a mineral vat; null for basic (Overworld
+     * minerals) and for crystal seeds, which callers do not ask about.
+     */
+    public static @Nullable FarmsGate ofMineralMedium(MediumTier medium) {
+        return switch (medium) {
+            case BASIC -> null;
+            case ENRICHED -> MINERAL_ENRICHED;
+            case ADVANCED -> MINERAL_ADVANCED;
+        };
+    }
+
+    /** The gate of the rate {@code mode} on a mineral vat; null for Normal. */
+    public static @Nullable FarmsGate ofMineralRate(RateMode mode) {
+        return switch (mode) {
+            case NORMAL -> null;
+            case BOOST -> MINERAL_RATE_BOOST;
+            case AUTO -> MINERAL_RATE_AUTO;
+        };
+    }
+
+    /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3) when it samples a living mineral bed. */
+    public static @Nullable FarmsGate ofBedScanSpeed(int tier) {
+        return tier >= 1 && tier <= BED_SCAN_SPEED.length ? BED_SCAN_SPEED[tier - 1] : null;
+    }
+
+    /** The gate of the unlock id {@code unlock}, or null when Farms has none of that id (data a pack names). */
+    public static @Nullable FarmsGate ofUnlock(ResourceLocation unlock) {
+        return BY_UNLOCK.get(unlock);
     }
 
     /** The gate of the rate {@code mode}; null for Normal. */
@@ -88,7 +147,9 @@ public final class FarmsGates {
     }
 
     private static FarmsGate gate(String unlock) {
-        return new FarmsGate(MaxtechFarms.id(unlock));
+        FarmsGate gate = new FarmsGate(MaxtechFarms.id(unlock));
+        BY_UNLOCK.put(gate.unlock(), gate);
+        return gate;
     }
 
     private static FarmsGate[] numbered(String prefix, int from, int to) {
