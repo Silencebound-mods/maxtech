@@ -128,7 +128,6 @@
   "gui.maxtech_farms.gel_vat.rate_note.auto_locked": "Auto needs research",
   "gui.maxtech_farms.gel_vat.rate_note.boost_locked": "Boost needs research",
   "gui.maxtech_farms.gel_vat.rate_note.boosting": "Boosting",
-  "gui.maxtech_farms.gel_vat.rate_note.none": "",
   "gui.maxtech_farms.gel_vat.specimen": "Specimen",
   "gui.maxtech_farms.gel_vat.status.class_too_high": "Class too high for the hub's medium",
   "gui.maxtech_farms.gel_vat.status.controller_place": "Controller off place: lower centre of a side, screen out",

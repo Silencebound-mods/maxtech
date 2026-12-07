@@ -6,8 +6,8 @@ import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 
 /**
  * The line under the mineral vat's status: the Minerals cell a locked mineral still needs (the status line is too
- * narrow to name it), else the rate note of the gel vat's screen. Always has text, because a status line draws its dot
- * even when the text is empty; the gel vat's empty rate note showed as a stray grey square.
+ * narrow to name it), else the rate note of the gel vat's screen. Always has text ("Normal rate" when nothing else
+ * applies), so the row under the status is never blank.
  */
 public enum MineralVatNote implements MenuStatus {
     /** Nothing to say: the vat runs at the normal rate. */

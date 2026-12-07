@@ -362,6 +362,9 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                 }
                 case Layout.Status line -> {
                     MenuStatus state = current(values, line.value());
+                    if (!state.shown()) {
+                        continue;
+                    }
                     float scale = BoxText.factor(font.lineHeight, box.height(), TextScale.factor());
                     int textHeight = (int) Math.ceil(font.lineHeight * scale) - 1;
                     AccentStatus.dot(graphics, box.x(), AccentStatus.dotY(box.y() + BoxText.TOP, textHeight),
@@ -456,8 +459,12 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                         parts.add(valueText(values, value));
                     }
                 }
-                case Layout.Status line ->
-                    parts.add(Component.translatable(current(values, line.value()).translationKey()));
+                case Layout.Status line -> {
+                    MenuStatus state = current(values, line.value());
+                    if (state.shown()) {
+                        parts.add(Component.translatable(state.translationKey()));
+                    }
+                }
                 default -> {
                 }
             }

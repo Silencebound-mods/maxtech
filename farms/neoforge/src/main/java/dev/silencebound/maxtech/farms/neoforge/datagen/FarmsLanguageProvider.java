@@ -432,7 +432,6 @@ final class FarmsLanguageProvider extends LanguageProvider {
                 "Boosts while the hub's tank is well filled, normal rate when it runs low");
         add("gui.maxtech_farms.gel_vat.card_needs_research", "Needs research");
         add("gui.maxtech_farms.gel_vat.locked_cards", "Needs research: %s upgrade(s)");
-        add("gui.maxtech_farms.gel_vat.rate_note.none", "");
         add("gui.maxtech_farms.gel_vat.rate_note.boosting", "Boosting");
         add("gui.maxtech_farms.gel_vat.rate_note.boost_locked", "Boost needs research");
         add("gui.maxtech_farms.gel_vat.rate_note.auto_locked", "Auto needs research");
