@@ -32,7 +32,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * Bioplastic and lab glass (FM4 item 4): one bioplastic sheet and four plain glass craft four lab glass, nothing else
- * does; lab glass drops nothing without silk touch and itself with it, as glass does; the {@code c:} tags are set.
+ * does; lab glass always drops itself; the {@code c:} tags are set.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LabGlassGameTests {
@@ -103,21 +103,19 @@ public final class LabGlassGameTests {
         helper.succeed();
     }
 
-    /** Nothing by hand or with a plain pickaxe, the block itself with silk touch. */
+    /** Drops itself whatever the tool, with or without silk touch. */
     private static void drops(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockState state = BioForgeContent.LAB_GLASS.get().defaultBlockState();
-        for (ItemStack tool : List.of(ItemStack.EMPTY, new ItemStack(Items.NETHERITE_PICKAXE))) {
-            List<ItemStack> plain = Block.getDrops(state, level, pos, null, null, tool);
-            helper.assertTrue(plain.isEmpty(), "lab glass dropped " + plain + " for " + tool);
-        }
         ItemStack silk = new ItemStack(Items.NETHERITE_PICKAXE);
         silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH),
                 1);
-        List<ItemStack> drops = Block.getDrops(state, level, pos, null, null, silk);
-        helper.assertTrue(drops.size() == 1 && drops.get(0).is(BioForgeContent.LAB_GLASS_ITEM.get())
-                && drops.get(0).getCount() == 1, "with silk touch: " + drops);
+        for (ItemStack tool : List.of(ItemStack.EMPTY, new ItemStack(Items.NETHERITE_PICKAXE), silk)) {
+            List<ItemStack> drops = Block.getDrops(state, level, pos, null, null, tool);
+            helper.assertTrue(drops.size() == 1 && drops.get(0).is(BioForgeContent.LAB_GLASS_ITEM.get())
+                    && drops.get(0).getCount() == 1, "lab glass drops " + drops + " for " + tool);
+        }
         helper.succeed();
     }
 

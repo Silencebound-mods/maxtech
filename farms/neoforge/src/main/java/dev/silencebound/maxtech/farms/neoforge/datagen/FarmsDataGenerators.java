@@ -98,8 +98,8 @@ final class FarmsDataGenerators {
             // Like the mixer, the bio-forge adds its slots, smelt and burning biomass in its own getDrops.
             add(BioForgeContent.BIO_FORGE.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(BioForgeContent.BIO_FORGE.get()))));
-            // Lab glass drops nothing, as glass does, unless mined with silk touch.
-            add(BioForgeContent.LAB_GLASS.get(), createSilkTouchOnlyTable(BioForgeContent.LAB_GLASS.get()));
+            // Unlike glass, lab glass always drops itself (owner 2026-12-07).
+            dropSelf(BioForgeContent.LAB_GLASS.get());
             // A cage block drops itself, plain.
             dropSelf(FarmsContent.VAT_CAGE.get());
             // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
