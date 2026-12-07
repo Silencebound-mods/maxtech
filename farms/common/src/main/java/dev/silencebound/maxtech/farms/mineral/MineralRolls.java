@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * {@code minerals.muPerCycle}, times the batch cards' rolls, Boost for nutrient and Strength) and the outputs. A paid
  * cycle that succeeds rolls the culture's table once per roll of its batch cards (scaled by
  * {@code limits.yieldMultiplier}); each output adds up its hits into one stack, and the drop filter discards what it
- * does not pass. Server thread only.
+ * does not pass. A crystal seed rolls the crystal table of the hub's tier the same way. Server thread only.
  */
 final class MineralRolls {
     private MineralRolls() {
@@ -47,9 +47,12 @@ final class MineralRolls {
                 CycleNumbers.traitPercent(vat.strength(), strengthAtTen));
     }
 
-    /** Quotes one cycle of {@code vat}; false when it has no culture or the hub's medium is below the culture's. */
+    /**
+     * Quotes one cycle of {@code vat}; false when it has no culture or the hub's medium is below the culture's. A
+     * crystal seed's culture is the crystal table of the hub's tier, so it grows in any tier that has one.
+     */
     static boolean quote(MineralVatBlockEntity vat, LabPass pass) {
-        MineralCulture culture = vat.culture();
+        MineralCulture culture = vat.culture(pass.medium());
         if (culture == null || !MineralVatBlockEntity.grows(culture, pass.medium())) {
             return false;
         }
@@ -60,7 +63,7 @@ final class MineralRolls {
 
     /** Rolls {@code vat}'s culture into the pass: once per roll of its batch cards, under the yield limit. */
     static void roll(MineralVatBlockEntity vat, LabPass pass) {
-        MineralCulture culture = vat.culture();
+        MineralCulture culture = vat.culture(pass.medium());
         if (culture == null) {
             return;
         }

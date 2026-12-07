@@ -85,7 +85,7 @@ public final class MineralVatMenu {
             h.status = m.enumValue(MineralVatStatus.class, MineralVatStatus::of);
             h.mineral = m.enumValue(MineralVatMineral.class, MineralVatMineral::of);
             h.medium = m.enumValue(MineralVatMedium.class, MineralVatMedium::of);
-            h.culturing = m.intValue(vat -> vat.culture() == null ? 0 : 1);
+            h.culturing = m.intValue(vat -> !vat.hasCulture() ? 0 : 1);
             h.chance = m.intValue(MineralVatMenu::chancePercent);
             h.cycle = m.intValue(MineralVatMenu::cycleSeconds);
             h.nutrient = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, nutrient(vat)));
@@ -167,27 +167,31 @@ public final class MineralVatMenu {
 
     /** The chance a cycle succeeds, in whole percent rounded down, on the class I curve; 0 without a culture. */
     static int chancePercent(MineralVatBlockEntity vat) {
-        return vat.culture() == null
-                ? 0
-                : CycleNumbers.chance(vat.stability(), DangerClass.I) * 100 / SuccessCurve.CERTAIN;
+        if (!vat.hasCulture()) {
+            return 0;
+        }
+        int chance = vat.isSeed()
+                ? MineralVatBlockEntity.seedChance()
+                : CycleNumbers.chance(vat.stability(), DangerClass.I);
+        return chance * 100 / SuccessCurve.CERTAIN;
     }
 
     /** One cycle in seconds, rounded to the nearest, with the server's floor; 0 without a culture. */
     static int cycleSeconds(MineralVatBlockEntity vat) {
-        return vat.culture() == null
+        return !vat.hasCulture()
                 ? 0
                 : (MineralRolls.cycleTicks(vat, vat.showsBoosted(), FarmsServerConfig.limitsMinCycleTicks()) + 10) / 20;
     }
 
     private static long nutrient(MineralVatBlockEntity vat) {
-        return vat.culture() == null
+        return !vat.hasCulture()
                 ? 0
                 : MineralRolls.nutrient(vat, vat.showsBoosted(), FarmsServerConfig.ratesBoostNutrientPercent(),
                         FarmsServerConfig.traitsStrengthPercentAt10());
     }
 
     private static long mu(MineralVatBlockEntity vat) {
-        return vat.culture() == null ? 0 : MineralRolls.mu(vat, FarmsServerConfig.traitsStrengthPercentAt10());
+        return !vat.hasCulture() ? 0 : MineralRolls.mu(vat, FarmsServerConfig.traitsStrengthPercentAt10());
     }
 
     /** Whether {@code player} may keep the screen open: the block exists and is within reach. */

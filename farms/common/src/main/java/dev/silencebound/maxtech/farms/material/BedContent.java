@@ -42,7 +42,7 @@ public final class BedContent {
     private static final Map<MineralBed, RegistryEntry<Block, LivingSpecimenBlock>> SPECIMENS = new EnumMap<>(
             MineralBed.class);
 
-    /** What every bed's buds and clusters drop; grows into cultured crystals later (FM4 item 9). */
+    /** What every bed's buds and clusters drop; grows into cultured crystals in a mineral vat (FM4 item 9). */
     public static final RegistryEntry<Item, Item> CRYSTAL_SEED;
 
     static {
@@ -54,7 +54,8 @@ public final class BedContent {
             CRYSTALS.put(bed, List.copyOf(sizes));
             SPECIMENS.put(bed, registerSpecimen(bed));
         }
-        CRYSTAL_SEED = ITEMS.register("crystal_seed", (ResourceLocation id) -> new Item(new Item.Properties()));
+        CRYSTAL_SEED = ITEMS.register("crystal_seed",
+                (ResourceLocation id) -> new CrystalSeedItem(new Item.Properties()));
         ALL_ITEMS.add(CRYSTAL_SEED);
     }
 

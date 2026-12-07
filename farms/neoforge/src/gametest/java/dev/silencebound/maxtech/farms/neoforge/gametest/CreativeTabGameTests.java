@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -86,6 +87,9 @@ public final class CreativeTabGameTests {
             expected.add(bed.get());
         }
         expected.add(MineralVatContent.MINERAL_VAT_ITEM.get());
+        for (var crystal : CrystalContent.items()) {
+            expected.add(crystal.get());
+        }
         for (RegistryEntry<Item, ? extends Item> forge : BioForgeContent.items()) {
             expected.add(forge.get());
         }

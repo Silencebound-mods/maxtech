@@ -17,10 +17,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -32,12 +36,15 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import java.util.HashMap;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Draws the culture inside a mineral vat (mockup FM4 5A): the bed's ore with its living specimen on top, small and
- * still, in the gel. Nothing is drawn for an empty vat, and nothing is ticked: it is two block models a frame. Client
- * render thread only.
+ * still, in the gel. A crystal seed (mockup FM4 6A) shows the crystal the tank grows, getting bigger over the cycle, or
+ * the seed while it grows none. Nothing is drawn for an empty vat, and nothing is ticked: it is two block models or one
+ * item a frame. Client render thread only.
  */
 final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEntity>, HologramPainter {
     /** How far the panel stands in front of the face it turns to, and above the block, as the gel vat's. */
@@ -48,8 +55,13 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
     private static final float FLOOR = 3.2F / 16F;
     private static final float ORE_SIZE = 0.3F;
     private static final float SPECIMEN_SIZE = 0.42F;
+    /** A growing crystal's size at the start of a cycle and what it adds by the end; a seed's size. */
+    private static final float CRYSTAL_START = 0.3F;
+    private static final float CRYSTAL_GROWTH = 0.3F;
+    private static final float SEED_SIZE = 0.3F;
 
     private final BlockRenderDispatcher blocks;
+    private final ItemRenderer items;
     private final VatHologram hologram;
     /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
     private @Nullable MineralView current;
@@ -57,9 +69,14 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
     private @Nullable ResourceLocation known;
     private @Nullable BlockState ore;
     private @Nullable BlockState specimen;
+    /** The crystal or seed for {@link #known} when it is an item, else empty. */
+    private ItemStack grown = ItemStack.EMPTY;
+    private boolean grownIsSeed;
+    private final Map<ResourceLocation, ItemStack> stacks = new HashMap<>();
 
     MineralVatRenderer(BlockEntityRendererProvider.Context context) {
         this.blocks = context.getBlockRenderDispatcher();
+        this.items = context.getItemRenderer();
         this.hologram = new VatHologram(context.getFont());
     }
 
@@ -81,8 +98,8 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
         if (mineral == null) {
             return;
         }
-        drawCulture(mineral, pose, buffers, packedLight);
         MineralPanel panel = vat.shownPanel();
+        drawCulture(vat, mineral, panel, partialTick, pose, buffers, packedLight);
         if (panel != null) {
             drawPanel(vat, panel, partialTick, pose, buffers);
         }
@@ -149,17 +166,28 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
                 pos.getY() + 1 + PANEL_RISE + VatHologram.MAX_HEIGHT, pos.getZ() + 0.5 + reach);
     }
 
-    private void drawCulture(ResourceLocation mineral, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+    private void drawCulture(MineralVatBlockEntity vat, ResourceLocation mineral, @Nullable MineralPanel panel,
+            float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         if (!mineral.equals(known)) {
             known = mineral;
             ore = null;
             specimen = null;
+            grown = ItemStack.EMPTY;
             for (MineralBed bed : MineralBed.values()) {
                 if (BedContent.specimen(bed).id().equals(mineral)) {
                     ore = bed.oreBlock().defaultBlockState();
                     specimen = BedContent.specimen(bed).get().defaultBlockState();
                 }
             }
+            if (ore == null) {
+                // Vats that show different things flip this each frame: their stacks are kept.
+                grown = stacks.computeIfAbsent(mineral, MineralVatRenderer::stackOf);
+                grownIsSeed = grown.is(BedContent.CRYSTAL_SEED.get());
+            }
+        }
+        if (!grown.isEmpty()) {
+            drawCrystal(vat, panel, partialTick, pose, buffers, packedLight);
+            return;
         }
         if (ore == null || specimen == null) {
             return;
@@ -173,6 +201,27 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
         pose.translate((ORE_SIZE - SPECIMEN_SIZE) / 2, ORE_SIZE, (ORE_SIZE - SPECIMEN_SIZE) / 2);
         pose.scale(SPECIMEN_SIZE, SPECIMEN_SIZE, SPECIMEN_SIZE);
         blocks.renderSingleBlock(specimen, pose, buffers, packedLight, OverlayTexture.NO_OVERLAY);
+        pose.popPose();
+    }
+
+    private static ItemStack stackOf(ResourceLocation id) {
+        return BuiltInRegistries.ITEM.containsKey(id) ? new ItemStack(BuiltInRegistries.ITEM.get(id)) : ItemStack.EMPTY;
+    }
+
+    /** The crystal standing on the vat's floor, growing with the cycle's progress; the seed at a fixed size. */
+    private void drawCrystal(MineralVatBlockEntity vat, @Nullable MineralPanel panel, float partialTick, PoseStack pose,
+            MultiBufferSource buffers, int packedLight) {
+        Level level = vat.getLevel();
+        float size = SEED_SIZE;
+        if (!grownIsSeed && panel != null && level != null) {
+            size = CRYSTAL_START + CRYSTAL_GROWTH * panel.progress(level.getGameTime(), partialTick);
+        }
+        pose.pushPose();
+        // A FIXED item is centred on its origin: half its size up from the floor.
+        pose.translate(0.5F, FLOOR + size / 2, 0.5F);
+        pose.scale(size, size, size);
+        items.renderStatic(grown, ItemDisplayContext.FIXED, packedLight, OverlayTexture.NO_OVERLAY, pose, buffers,
+                level, 0);
         pose.popPose();
     }
 

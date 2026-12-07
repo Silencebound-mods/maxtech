@@ -10,11 +10,11 @@ import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a mineral vat's hologram panel shows (FM4 item 8c), sent to clients with the block's update tag: the mineral,
- * the vat's status, stability, Growth and Strength, the success chance, the cycle time and the rolls an hour. As on the
- * gel vat's {@code VatPanel}, the cycle's progress travels as its phase (the next roll's game time modulo the cycle),
- * so a vat that keeps its cadence sends nothing from one cycle to the next and the client works the bar out from its
- * own clock. The server keeps one per vat and changes it in place ({@link #update}); a client reads a new one from each
+ * What a mineral vat's hologram panel shows (FM4 item 8c), sent to clients with the block's update tag: what grows, the
+ * vat's status, stability, Growth and Strength, the success chance, the cycle time and the rolls an hour. As on the gel
+ * vat's {@code VatPanel}, the cycle's progress travels as its phase (the next roll's game time modulo the cycle), so a
+ * vat that keeps its cadence sends nothing from one cycle to the next and the client works the bar out from its own
+ * clock. The server keeps one per vat and changes it in place ({@link #update}); a client reads a new one from each
  * update ({@link #read}). Not thread-safe.
  */
 public final class MineralPanel {
@@ -59,8 +59,8 @@ public final class MineralPanel {
 
     /** Sets the panel to what {@code vat} in {@code status} shows; whether anything changed. Server thread. */
     boolean update(MineralVatBlockEntity vat, MineralVatStatus status) {
-        ResourceLocation id = vat.mineral().orElse(null);
-        if (id == null || vat.culture() == null) {
+        ResourceLocation id = vat.grows().orElse(null);
+        if (id == null || !vat.hasCulture()) {
             return set(id, status, 0, 0, 0, 0, 0, 0, -1);
         }
         // Before the vat has a lab nothing has asked research yet, and asking now would start it waiting early: the
@@ -68,7 +68,9 @@ public final class MineralPanel {
         boolean asked = status != MineralVatStatus.NO_LAB;
         int speed = asked ? vat.speedPercent() : (int) vat.upgrades().total(VatUpgrades.SPEED);
         int batch = asked ? vat.kills() : (int) vat.upgrades().total(VatUpgrades.BATCH);
-        int chance = CycleNumbers.chance(vat.stability(), DangerClass.I);
+        int chance = vat.isSeed()
+                ? MineralVatBlockEntity.seedChance()
+                : CycleNumbers.chance(vat.stability(), DangerClass.I);
         int cycle = Math.max(FarmsServerConfig.limitsMinCycleTicks(),
                 CycleNumbers.cycleTicks(FarmsServerConfig.mineralsCycleTicks(),
                         asked && vat.showsBoosted() ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speed,
@@ -144,7 +146,10 @@ public final class MineralPanel {
         return Math.clamp((cycle - left + partialTick) / cycle, 0F, 1F);
     }
 
-    /** The specimen's mineral (its living specimen block's id); null for an empty vat. */
+    /**
+     * What grows: the specimen's mineral (its living specimen block's id), or for a crystal seed the crystal's item id
+     * (the seed's while it grows none); null for an empty vat.
+     */
     public @Nullable ResourceLocation mineral() {
         return mineral;
     }

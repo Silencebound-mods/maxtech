@@ -1,0 +1,9 @@
+{
+  "medium": "enriched",
+  "outputs": [
+    {
+      "item": "maxtech_farms:clear_crystal"
+    }
+  ],
+  "specimen": "maxtech_farms:crystal_seed"
+}

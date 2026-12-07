@@ -14,7 +14,9 @@ import net.minecraft.resources.ResourceLocation;
  * {@code {"specimen": "maxtech_farms:ember_fungus", "medium": "enriched", "outputs": [...]}}. {@code specimen} is the
  * mineral specimen's target (the living specimen block it was sampled from); {@code medium} the lowest medium tier the
  * culture grows in (FM4 open choice 7: Overworld basic, Nether enriched, End advanced); {@code outputs} what one
- * successful roll gives ({@link MineralOutput}). Immutable apart from the outputs' caches; any thread for reading.
+ * successful roll gives ({@link MineralOutput}). A crystal table names {@code maxtech_farms:crystal_seed} as its
+ * specimen and the one tier it grows in ({@link MineralCultures#crystal}). Immutable apart from the outputs' caches;
+ * any thread for reading.
  *
  * @param specimen
  *            the mineral specimen's target id

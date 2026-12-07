@@ -1,6 +1,9 @@
 {
   "values": [
     "#c:gems/phosphorite",
-    "#c:gems/void_salt"
+    "#c:gems/void_salt",
+    "#c:gems/dull_crystal",
+    "#c:gems/clear_crystal",
+    "#c:gems/radiant_crystal"
   ]
 }

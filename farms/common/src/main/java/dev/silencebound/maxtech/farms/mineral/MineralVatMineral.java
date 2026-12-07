@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 /** The "Mineral: Cinderite" line of the mineral vat's screen (FM4 mockup 5A): which bed's specimen the vat holds. */
 public enum MineralVatMineral implements MenuStatus {
     NONE("none", Tone.OFF), PHOSPHORITE("phosphorite", Tone.OK), CINDERITE("cinderite", Tone.OK), VOID_SALT("void_salt",
-            Tone.OK), OTHER("other", Tone.WARN);
+            Tone.OK), CRYSTAL_SEED("crystal_seed", Tone.OK), OTHER("other", Tone.WARN);
 
     private final String key;
     private final Tone tone;
@@ -23,6 +23,9 @@ public enum MineralVatMineral implements MenuStatus {
         ResourceLocation id = vat.mineral().orElse(null);
         if (id == null) {
             return NONE;
+        }
+        if (id.equals(MineralCultures.CRYSTAL_SEED)) {
+            return CRYSTAL_SEED;
         }
         for (MineralBed bed : MineralBed.values()) {
             if (BedContent.specimen(bed).id().equals(id)) {

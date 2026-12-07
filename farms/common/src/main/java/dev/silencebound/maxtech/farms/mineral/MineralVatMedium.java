@@ -16,7 +16,10 @@ public enum MineralVatMedium implements MenuStatus {
                             Tone.OK), ENRICHED_ADVANCED("enriched.advanced", Tone.OK), ADVANCED_NONE("advanced.none",
                                     Tone.WARN), ADVANCED_BASIC("advanced.basic", Tone.WARN), ADVANCED_ENRICHED(
                                             "advanced.enriched",
-                                            Tone.WARN), ADVANCED_ADVANCED("advanced.advanced", Tone.OK);
+                                            Tone.WARN), ADVANCED_ADVANCED("advanced.advanced", Tone.OK),
+    /** A crystal seed: the crystal the tank's tier grows, or a warning while the tank is empty. */
+    SEED_NONE("seed.none", Tone.WARN), SEED_BASIC("seed.basic", Tone.OK), SEED_ENRICHED("seed.enriched",
+            Tone.OK), SEED_ADVANCED("seed.advanced", Tone.OK);
 
     private final String key;
     private final Tone tone;
@@ -26,17 +29,28 @@ public enum MineralVatMedium implements MenuStatus {
         this.tone = tone;
     }
 
-    /** The line for {@code vat}: its culture's tier against its lab's tank; {@link #NONE} without a culture. */
+    /**
+     * The line for {@code vat}: its culture's tier against its lab's tank, for a crystal seed the crystal the tank
+     * grows; {@link #NONE} without a culture.
+     */
     public static MineralVatMedium of(MineralVatBlockEntity vat) {
-        MineralCulture culture = vat.culture();
-        if (culture == null) {
-            return NONE;
-        }
         var lab = vat.lab().orElse(null);
         var hub = lab == null ? null : lab.hub().orElse(null);
         MediumTier tank = hub == null || hub.storage().tank().amount() <= 0
                 ? null
                 : hub.storage().mediumTier().orElse(null);
+        if (vat.isSeed()) {
+            return switch (tankOrNone(tank)) {
+                case 1 -> SEED_BASIC;
+                case 2 -> SEED_ENRICHED;
+                case 3 -> SEED_ADVANCED;
+                default -> SEED_NONE;
+            };
+        }
+        MineralCulture culture = vat.culture();
+        if (culture == null) {
+            return NONE;
+        }
         return switch (culture.medium()) {
             case BASIC -> switch (tankOrNone(tank)) {
                 case 1 -> BASIC_BASIC;

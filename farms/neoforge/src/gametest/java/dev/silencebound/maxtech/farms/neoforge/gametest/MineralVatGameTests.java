@@ -601,7 +601,7 @@ public final class MineralVatGameTests {
     }
 
     /** Saves the vat and loads it again as its chunk would; returns the new block entity. */
-    private static MineralVatBlockEntity reload(GameTestHelper helper, MineralVatBlockEntity vat) {
+    static MineralVatBlockEntity reload(GameTestHelper helper, MineralVatBlockEntity vat) {
         ServerLevel level = helper.getLevel();
         CompoundTag saved = vat.saveWithFullMetadata(level.registryAccess());
         vat.onChunkUnloaded();
@@ -616,7 +616,7 @@ public final class MineralVatGameTests {
     }
 
     /** Items in the hub's output slots and roll overflow. */
-    private static int outputTotal(LabHubBlockEntity hub) {
+    static int outputTotal(LabHubBlockEntity hub) {
         int total = 0;
         for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.SAMPLER; slot++) {
             total += hub.storage().slots().stack(slot).getCount();
