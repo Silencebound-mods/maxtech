@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.farms.mineral.MineralVatMedium;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMineral;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -116,6 +117,7 @@ public final class CrystalGameTests {
                         case ENRICHED -> MineralVatMedium.SEED_ENRICHED;
                         case ADVANCED -> MineralVatMedium.SEED_ADVANCED;
                     }, "the medium line");
+                    helper.assertValueEqual(vat.stability(), Specimen.MIN_VALUE, "a seed's stability");
                     helper.assertValueEqual(vat.mineral().orElse(null), MineralCultures.CRYSTAL_SEED,
                             "the seed is its own mineral");
                     helper.assertValueEqual(vat.panel().mineral(), crystalId, "the panel shows the crystal");

@@ -460,7 +460,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     // ---- numbers
 
-    /** The specimen's stability, 0 without one. */
+    /** The specimen's stability; a fresh sample's for a crystal seed, 0 without either. */
     public int stability() {
         readNumbers();
         return stability;
@@ -484,7 +484,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         }
         numbersKnown = true;
         Specimen data = SpecimenItem.data(specimen());
-        stability = data == null ? 0 : data.stability();
+        // A crystal seed has no values: it runs as a fresh sample does.
+        stability = data != null ? data.stability() : isSeed() ? Specimen.MIN_VALUE : 0;
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
     }
