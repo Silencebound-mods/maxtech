@@ -115,6 +115,7 @@ class RecipeTypes(unittest.TestCase):
         self.assertEqual(r.machine, "maxtech_farms:bio_forge")
         self.assertEqual([s.id for s in r.outputs], ["maxtech_farms:cinderite_ingot", "maxtech_farms:nitrate_dust"])
         self.assertEqual(r.details, ["10 s"])
+        self.assertEqual(r.conditions, ["Only in Farms' material modes `full`, `light`"])
 
     def test_vial(self):
         r = recipe("maxtech_farms:vial_from_iron_nugget")

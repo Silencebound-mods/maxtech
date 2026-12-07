@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms;
 
 import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
+import dev.silencebound.maxtech.farms.config.FarmsCommonConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
@@ -39,6 +40,7 @@ public final class MaxtechFarms {
     public static void init() {
         FarmsServerConfig.register();
         FarmsClientConfig.register();
+        FarmsCommonConfig.register();
         FarmsResearch.init();
         FarmsContent.init();
         MaterialContent.init();

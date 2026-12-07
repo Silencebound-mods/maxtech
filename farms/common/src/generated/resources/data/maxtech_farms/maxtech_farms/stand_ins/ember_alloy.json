@@ -1,0 +1,4 @@
+{
+  "replaces": "c:ingots/ember_alloy",
+  "stand_in": "#c:ingots/gold"
+}

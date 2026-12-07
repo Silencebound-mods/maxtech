@@ -1,0 +1,4 @@
+{
+  "replaces": "c:gems/void_salt",
+  "stand_in": "minecraft:chorus_fruit"
+}

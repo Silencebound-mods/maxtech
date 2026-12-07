@@ -1,0 +1,4 @@
+{
+  "replaces": "c:gems/phosphorite",
+  "stand_in": "minecraft:bone_meal"
+}

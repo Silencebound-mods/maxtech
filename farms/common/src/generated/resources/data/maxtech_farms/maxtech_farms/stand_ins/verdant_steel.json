@@ -1,0 +1,4 @@
+{
+  "replaces": "c:ingots/verdant_steel",
+  "stand_in": "#c:ingots/iron"
+}

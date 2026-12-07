@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.lab.DropTiers;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialSwitchSetup;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import net.minecraft.server.MinecraftServer;
@@ -25,6 +26,7 @@ public final class MaxtechFarmsNeoForge {
     public MaxtechFarmsNeoForge() {
         MaxtechFarms.init();
         LabHubSetup.init();
+        MaterialSwitchSetup.init();
         // Danger class and vat size tag overrides are cached per mob type until the tags change, the drop tiers per
         // loot table.
         // Only the server's data load: in singleplayer the client's tag packet fires on the client thread too.

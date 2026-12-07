@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.forge.BioForgeRecipes;
 import dev.silencebound.maxtech.farms.forge.BioForgeStatus;
 import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.material.MaterialTags;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.Map;
@@ -155,7 +156,8 @@ final class BioForgeData {
     /**
      * The forge's recipes ({@link BioForgeRecipes#builtIn}), biomass from four organic items (seeds, crops, fruit,
      * vegetables, berries by {@code c:} tag, mixed as you like), and the forge itself from zinc, a furnace and
-     * phosphorite: FM4 materials go into FM4's new blocks.
+     * phosphorite: FM4 materials go into FM4's new blocks. Zinc and phosphorite are material ingredients, so the
+     * vanilla material mode takes their stand-ins (copper and bone meal by default).
      */
     static void recipes(RecipeOutput output, HolderLookup.Provider registries) {
         for (Map.Entry<ResourceLocation, MachineRecipe> recipe : BioForgeRecipes
@@ -174,8 +176,9 @@ final class BioForgeData {
                 .save(output, MaxtechFarms.id("biomass"));
         TagKey<Item> zinc = MaterialTags.item("ingots", FarmsOre.ZINC);
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, BioForgeContent.BIO_FORGE_ITEM.get()).pattern("ZZZ")
-                .pattern("ZFZ").pattern("ZPZ").define('Z', zinc).define('F', Tags.Items.PLAYER_WORKSTATIONS_FURNACES)
-                .define('P', MaterialTags.item("gems", FarmsOre.PHOSPHORITE))
+                .pattern("ZFZ").pattern("ZPZ").define('Z', MaterialIngredient.of(zinc))
+                .define('F', Tags.Items.PLAYER_WORKSTATIONS_FURNACES)
+                .define('P', MaterialIngredient.of(MaterialTags.item("gems", FarmsOre.PHOSPHORITE)))
                 .unlockedBy("has_zinc",
                         InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(zinc)))
                 .save(output, MaxtechFarms.id("bio_forge"));

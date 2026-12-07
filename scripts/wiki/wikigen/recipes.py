@@ -74,7 +74,8 @@ class Recipe:
 
 
 def ingredient(data) -> Slot:
-    """A vanilla ingredient: {"item": id}, {"tag": id}, or a list of alternatives (the first is shown)."""
+    """A vanilla ingredient: {"item": id}, {"tag": id}, or a list of alternatives (the first is shown). Farms'
+    material ingredient ({"type": "maxtech_farms:material", "tag": id}) shows its tag."""
     if isinstance(data, list):
         slot = ingredient(data[0])
         return slot
@@ -97,6 +98,8 @@ def condition_text(cond: dict, repo: Repo) -> str:
     if kind == "maxtech_lib:content_enabled":
         toggle = cond["toggle"]
         return f"Only while the `{toggle.split(':')[1]}` module is on"
+    if kind == "maxtech_farms:material_mode":
+        return "Only in Farms' material modes " + ", ".join(f"`{mode}`" for mode in cond["modes"])
     if kind == "neoforge:tag_empty":
         return f"Only when no mod fills `#{cond['tag']}`"
     if kind == "neoforge:not" and cond["value"].get("type") == "neoforge:tag_empty":

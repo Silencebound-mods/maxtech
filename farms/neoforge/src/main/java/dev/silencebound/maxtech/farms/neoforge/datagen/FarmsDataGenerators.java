@@ -60,8 +60,12 @@ final class FarmsDataGenerators {
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),
                 registries));
         // The shipped research tree, as entries of the tree's datapack registry.
-        event.createDatapackRegistryObjects(MaterialData.worldgen(
-                new RegistrySetBuilder().add(FarmsResearch.TREE.registryKey(), FarmsDataGenerators::research)));
+        event.createDatapackRegistryObjects(
+                MaterialData.worldgen(
+                        new RegistrySetBuilder().add(FarmsResearch.TREE.registryKey(), FarmsDataGenerators::research)),
+                MaterialSwitchData.worldgenConditions());
+        event.createProvider((output, registries) -> new MaterialSwitchData.StandInProvider(output, registries,
+                event.getExistingFileHelper()));
     }
 
     private static void research(BootstrapContext<ResearchEntry> context) {

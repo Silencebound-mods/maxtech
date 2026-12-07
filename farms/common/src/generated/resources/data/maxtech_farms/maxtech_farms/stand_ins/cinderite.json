@@ -1,0 +1,4 @@
+{
+  "replaces": "c:ingots/cinderite",
+  "stand_in": "#c:gems/quartz"
+}

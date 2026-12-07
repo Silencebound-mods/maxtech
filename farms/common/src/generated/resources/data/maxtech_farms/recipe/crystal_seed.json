@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:gems/amethyst"
+    },
+    {
+      "item": "maxtech_farms:biomass"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:crystal_seed"
+  }
+}

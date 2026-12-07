@@ -55,11 +55,11 @@ public final class MineralBedFeature extends Feature<NoneFeatureConfiguration> {
 
     /**
      * Decorates the bed ores of the chunk holding {@code origin} with the given chances (0 to 1); false when it placed
-     * nothing.
+     * nothing. Places nothing outside the {@code full} material mode.
      */
     public boolean decorate(WorldGenLevel level, RandomSource random, BlockPos origin, double specimenChance,
             double clusterChance) {
-        if (specimenChance <= 0.0 && clusterChance <= 0.0) {
+        if (!MaterialSwitch.worldgen() || (specimenChance <= 0.0 && clusterChance <= 0.0)) {
             return false;
         }
         ChunkAccess chunk = level.getChunk(origin);
