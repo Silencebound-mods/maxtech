@@ -4,14 +4,21 @@ import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.farms.lab.DropSummary;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.lab.MobDrops;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -76,6 +83,28 @@ public final class MineralCultures {
     /** The culture of the mineral specimen {@code specimen} (its target id), or null when no datapack has one. */
     public static @Nullable MineralCulture get(ResourceLocation specimen) {
         return bySpecimen.get(specimen);
+    }
+
+    /**
+     * Every culture's outputs as the tooltip's drops, under the specimen's id: the items in the material mode in effect
+     * (a turned-off item shows its stand-in), outputs that give nothing left out. Server thread.
+     */
+    public static List<MobDrops.Mob> summary() {
+        List<MobDrops.Mob> out = new ArrayList<>(bySpecimen.size());
+        for (MineralCulture culture : bySpecimen.values()) {
+            List<DropSummary.Drop> drops = new ArrayList<>(culture.outputs().size());
+            for (MineralOutput output : culture.outputs()) {
+                Item item = output.resolve();
+                if (item != null) {
+                    drops.add(new DropSummary.Drop(BuiltInRegistries.ITEM.getKey(item).toString(), output.min(),
+                            output.max(), output.chance() / (float) SuccessCurve.CERTAIN));
+                }
+            }
+            if (!drops.isEmpty()) {
+                out.add(new MobDrops.Mob(culture.specimen(), drops));
+            }
+        }
+        return out;
     }
 
     /** Goes up with every load. */

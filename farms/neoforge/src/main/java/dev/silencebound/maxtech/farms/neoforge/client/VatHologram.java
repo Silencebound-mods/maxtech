@@ -83,7 +83,11 @@ final class VatHologram {
 
     /** Lays out {@code panel}'s lines, with {@code mobName} as its mob's name. */
     Layout layout(VatPanel panel, Component mobName) {
-        List<VatPanelLines.Line> lines = VatPanelLines.of(panel, mobName);
+        return layout(VatPanelLines.of(panel, mobName));
+    }
+
+    /** Lays out {@code lines}, a gel vat's or a mineral vat's. */
+    Layout layout(List<VatPanelLines.Line> lines) {
         int inner = WIDTH_PIXELS - 2 * PAD;
         int rowCount = 0;
         int barCount = 0;
@@ -171,10 +175,13 @@ final class VatHologram {
 
     /** Paints {@code view}'s layout in a panel {@code height} blocks high; {@code time} is game time plus partial. */
     void paint(VatView view, PoseStack pose, MultiBufferSource buffers, float height, float time) {
-        Layout layout = view.layout();
         VatPanel panel = view.source();
         long tick = (long) Math.floor(time);
-        float progress = panel == null ? 0F : panel.progress(tick, time - tick);
+        paint(view.layout(), panel == null ? 0F : panel.progress(tick, time - tick), pose, buffers, height);
+    }
+
+    /** Paints {@code layout} in a panel {@code height} blocks high, its progress bar filled to {@code progress}. */
+    void paint(Layout layout, float progress, PoseStack pose, MultiBufferSource buffers, float height) {
         pose.pushPose();
         // Font pixels from the top-left, y down, as the font draws.
         pose.translate(0F, height, 0F);

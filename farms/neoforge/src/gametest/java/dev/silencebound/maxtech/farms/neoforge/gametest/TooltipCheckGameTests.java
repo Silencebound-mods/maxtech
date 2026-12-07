@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.DropSummary;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.mineral.MineralCulture;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
+import dev.silencebound.maxtech.farms.mineral.MineralOutput;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
@@ -39,6 +45,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -57,7 +64,8 @@ public final class TooltipCheckGameTests {
     private static final ResourceLocation IRON_GOLEM = ResourceLocation.withDefaultNamespace("iron_golem");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.of("vat_drop_summary_cow",
             TooltipCheckGameTests::cowSummary, "vat_drop_summary_reaches_tooltip",
-            TooltipCheckGameTests::reachesTooltip, "research_locked_card_tooltip", TooltipCheckGameTests::lockedCard,
+            TooltipCheckGameTests::reachesTooltip, "vat_mineral_outputs_reach_tooltip",
+            TooltipCheckGameTests::mineralOutputs, "research_locked_card_tooltip", TooltipCheckGameTests::lockedCard,
             "research_specimen_needs_class", TooltipCheckGameTests::specimenNeedsClass);
 
     private TooltipCheckGameTests() {
@@ -127,6 +135,49 @@ public final class TooltipCheckGameTests {
             helper.assertValueEqual(drops.get(1).share(), 1.0, "beef every kill");
             helper.assertTrue(drops.get(1).icon() != null && drops.get(1).icon().is(Items.BEEF), "beef second");
             helper.assertValueEqual(range(drops.get(1).amount()), List.<Object>of(1, 3), "beef amount");
+        } finally {
+            MobDrops.forget();
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Each mineral culture's outputs, as the server sends them, are the "Per cycle" drop rows of its specimen card, in
+     * the table's order with its item, amount and chance.
+     */
+    private static void mineralOutputs(GameTestHelper helper) {
+        ByteBuf buffer = Unpooled.buffer();
+        MobDrops.Payload.STREAM_CODEC.encode(buffer, MobDrops.payload(helper.getLevel()));
+        MobDrops.Payload received = MobDrops.Payload.STREAM_CODEC.decode(buffer);
+        buffer.release();
+        MobDrops.accept(received);
+        try {
+            for (MineralBed bed : MineralBed.values()) {
+                ResourceLocation id = BedContent.specimen(bed).id();
+                MineralCulture culture = java.util.Objects.requireNonNull(MineralCultures.get(id), bed.name());
+                Specimen specimen = Specimen.fresh(SpecimenKind.MINERAL, id);
+                List<TooltipLayout.Row> rows = SpecimenItem.tooltip(specimen, SpecimenItem.of(specimen), access(helper))
+                        .build().rows(0);
+                List<TooltipLayout.Drop> drops = new ArrayList<>();
+                for (TooltipLayout.Row row : rows) {
+                    if (row instanceof TooltipLayout.Drop drop) {
+                        drops.add(drop);
+                    }
+                }
+                helper.assertValueEqual(drops.size(), culture.outputs().size(), bed + " drop rows");
+                for (int i = 0; i < drops.size(); i++) {
+                    MineralOutput output = culture.outputs().get(i);
+                    ItemStack icon = drops.get(i).icon();
+                    helper.assertTrue(icon != null && icon.is(java.util.Objects.requireNonNull(output.resolve())),
+                            bed + " output " + i + " is " + output.item());
+                    helper.assertValueEqual(drops.get(i).share(),
+                            (double) (output.chance() / (float) SuccessCurve.CERTAIN), bed + " chance " + i);
+                    if (output.max() > output.min()) {
+                        helper.assertValueEqual(range(drops.get(i).amount()),
+                                List.<Object>of(output.min(), output.max()), bed + " amount " + i);
+                    }
+                }
+            }
         } finally {
             MobDrops.forget();
         }

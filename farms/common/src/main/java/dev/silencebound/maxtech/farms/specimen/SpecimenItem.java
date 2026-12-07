@@ -10,6 +10,7 @@ import java.util.List;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -51,15 +52,21 @@ public class SpecimenItem extends Item {
                 return type.getDescription();
             }
         } else if (specimen.kind() == SpecimenKind.MINERAL) {
-            Block block = BuiltInRegistries.BLOCK.getOptional(specimen.target()).orElse(null);
-            if (block instanceof LivingSpecimenBlock living) {
-                return Component.translatable(MINERAL_KEY + living.bed().getSerializedName());
-            }
-            if (block != null && !block.defaultBlockState().isAir()) {
-                return block.getName();
-            }
+            return mineralName(specimen.target());
         }
         return Component.literal(specimen.target().toString());
+    }
+
+    /** A mineral specimen's name from its target: its bed's mineral, the block's name, or the id. */
+    public static Component mineralName(ResourceLocation target) {
+        Block block = BuiltInRegistries.BLOCK.getOptional(target).orElse(null);
+        if (block instanceof LivingSpecimenBlock living) {
+            return Component.translatable(MINERAL_KEY + living.bed().getSerializedName());
+        }
+        if (block != null && !block.defaultBlockState().isAir()) {
+            return block.getName();
+        }
+        return Component.literal(target.toString());
     }
 
     @Override
@@ -89,6 +96,9 @@ public class SpecimenItem extends Item {
      * the class research it still needs; elsewhere (null) just the card. Client thread when {@code client} is set.
      */
     public static TooltipBuilder tooltip(Specimen specimen, ItemStack stack, @Nullable RegistryAccess client) {
+        if (client != null && specimen.kind() == SpecimenKind.MINERAL) {
+            return SpecimenTooltip.card(specimen, stack, MobDrops.known(specimen.target()), false);
+        }
         if (client == null || specimen.kind() != SpecimenKind.MOB) {
             return SpecimenTooltip.card(specimen, stack);
         }
