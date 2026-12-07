@@ -1,0 +1,23 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "c:ingots/cinderite"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "maxtech_farms:biomass"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:ember_alloy_ingot"
+      }
+    }
+  ]
+}

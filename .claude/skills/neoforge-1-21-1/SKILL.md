@@ -247,6 +247,7 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 
 ## Plain JUnit and the vanilla bootstrap (M6c2 area G; verified by a throwaway JUnit test in `:storage:common:test`)
 - `SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();` in a plain JUnit test (no MDG `junit` run) fails with `ExceptionInInitializerError` caused by `IllegalStateException: There is no current FML Loader`: NeoForge's patched registries need FML. So `ItemKey.of(Items.X)` and other registry-backed keys cannot be built in `common`'s JUnit tests; keep the logic under test generic over its key type (Storage's `HistoryRings<K>`, tested with strings) or test it in a GameTest.
+- On 1.21.1 a unit test inside FML (MDG `unitTest`, `:farms:neoforge:test`) can bind tags by hand: `BuiltInRegistries.ITEM.bindTags(Map<TagKey<Item>, List<Holder<Item>>>)` in `@BeforeAll` and `resetTags()` in `@AfterAll` (`MappedRegistry`, verified in the 1.21.1 NeoForm sources and by `BioForgeRecipesTest`); `Ingredient` tag values then match. A mod's neoforge test source set needs its common project (and, for an addon, Lib's `modApi` configurations) as `testImplementation`, since main sees common only as `compileOnly`.
 
 # NeoForge APIs
 
@@ -587,6 +588,7 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 
 - A tag file whose (non-optional) entry names an id that is not registered fails to load as a whole, not just that entry: a generated `minecraft:mineable/pickaxe` still naming a machine tier that was removed dropped every block from the tag, so `content_index_tags`, mining speed and mineable checks of unrelated areas failed, and an advancement whose criterion named the missing item did not load. After changing which tiers or blocks a definition registers, re-run `runData` before the GameTests.
 - NeoForge's `Tags.Items` has `ENDER_PEARLS` and `NETHER_STARS` but no tag for the eye of ender; a mod that needs one puts `Items.ENDER_EYE` in its own tag with `tag(key).add(...)` in its item tags provider.
+- 1.21.1 (verified in the NeoForge 21.1.268 sources, `runData` and the `bio_forge_biomass_recipe` GameTest): `Tags.Items` has `SEEDS`, `CROPS`, `FOODS_FRUIT`, `FOODS_VEGETABLE`, `FOODS_BERRY`, `INGOTS`, `DUSTS` and `PLAYER_WORKSTATIONS_FURNACES`, but no copper or iron ingot constant usable from `common` (common may not import `Tags`; build `c:ingots/copper` by hand). `Ingredient.fromValues(Stream.of(tags).map(Ingredient.TagValue::new))` is an any-of-several-tags ingredient; datagen writes it as a JSON array and a shapeless recipe loads it.
 
 # Datagen
 

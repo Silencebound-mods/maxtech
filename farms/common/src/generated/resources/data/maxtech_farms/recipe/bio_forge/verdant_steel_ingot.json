@@ -1,0 +1,23 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "c:ingots/iron"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "maxtech_farms:biomass"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:verdant_steel_ingot"
+      }
+    }
+  ]
+}

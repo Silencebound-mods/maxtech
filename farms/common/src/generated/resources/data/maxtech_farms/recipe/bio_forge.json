@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "tag": "c:player_workstations/furnaces"
+    },
+    "P": {
+      "tag": "c:gems/phosphorite"
+    },
+    "Z": {
+      "tag": "c:ingots/zinc"
+    }
+  },
+  "pattern": [
+    "ZZZ",
+    "ZFZ",
+    "ZPZ"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:bio_forge"
+  }
+}

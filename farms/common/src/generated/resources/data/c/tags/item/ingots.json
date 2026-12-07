@@ -2,6 +2,10 @@
   "values": [
     "#c:ingots/zinc",
     "#c:ingots/vitrium",
-    "#c:ingots/cinderite"
+    "#c:ingots/cinderite",
+    "#c:ingots/bio_bronze",
+    "#c:ingots/verdant_steel",
+    "#c:ingots/ember_alloy",
+    "#c:ingots/void_alloy"
   ]
 }

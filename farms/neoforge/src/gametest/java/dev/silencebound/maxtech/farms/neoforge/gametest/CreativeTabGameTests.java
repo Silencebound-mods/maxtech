@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
@@ -81,6 +82,9 @@ public final class CreativeTabGameTests {
         }
         for (RegistryEntry<Item, ? extends Item> bed : BedContent.items()) {
             expected.add(bed.get());
+        }
+        for (RegistryEntry<Item, ? extends Item> forge : BioForgeContent.items()) {
+            expected.add(forge.get());
         }
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,

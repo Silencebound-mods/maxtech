@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.nutrient.CanisterFluidHandler;
 import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
@@ -24,10 +25,10 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Loader glue for the lab hub, the fluid port, the mixer and the canisters: the hub's tank, items and FE input as
- * NeoForge capabilities on every side, its MU store for Lib's energy diagnostics, the port's insert-only fluid input,
- * and the creative tab. The handlers all come from the blocks' own storage, so this is the only place that names
- * NeoForge's capabilities for them.
+ * Loader glue for the lab hub, the fluid port, the mixer, the bio-forge and the canisters: the hub's tank, items and FE
+ * input as NeoForge capabilities on every side, its MU store for Lib's energy diagnostics, the port's insert-only fluid
+ * input, the bio-forge's items by side (as a furnace's) and the creative tab. The handlers all come from the blocks'
+ * own storage, so this is the only place that names NeoForge's capabilities for them.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 final class LabHubSetup {
@@ -43,6 +44,11 @@ final class LabHubSetup {
             @Override
             public ResourceHandler<ItemResource> items(ItemSlots slots) {
                 return Handlers.items(slots);
+            }
+
+            @Override
+            public ResourceHandler<ItemResource> machineItems(ItemSlots slots) {
+                return Handlers.machineItems(slots);
             }
 
             @Override
@@ -71,6 +77,8 @@ final class LabHubSetup {
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, FarmsContent.MIXER_ENTITY.get(),
                 (mixer, side) -> mixer.fluidHandler());
         event.registerBlockEntity(ENDPOINT, FarmsContent.MIXER_ENTITY.get(), (mixer, side) -> mixer.energy());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, BioForgeContent.BIO_FORGE_ENTITY.get(),
+                (forge, side) -> forge.itemHandler(side));
         event.registerItem(Capabilities.Fluid.ITEM,
                 (stack, access) -> new CanisterFluidHandler(access,
                         ((CanisterItem) stack.getItem()).tier().capacityMb()),

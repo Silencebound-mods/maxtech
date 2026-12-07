@@ -21,5 +21,6 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
                 FarmsContent.EXPERIMENT_BENCH.get());
         MaterialData.blockTags(this::tag);
         BedData.blockTags(this::tag);
+        BioForgeData.blockTags(this::tag);
     }
 }

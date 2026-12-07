@@ -1,0 +1,23 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "maxtech_farms:raw_cinderite"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:cinderite_ingot"
+      }
+    },
+    {
+      "item": {
+        "id": "maxtech_farms:nitrate_dust"
+      }
+    }
+  ]
+}

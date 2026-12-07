@@ -57,6 +57,8 @@ public final class FarmsServerConfig {
     private static final IntSupplier MIXER_MEDIUM;
     private static final IntSupplier MIXER_DURATION;
     private static final IntSupplier MIXER_MU_PER_TICK;
+    private static final IntSupplier BIO_FORGE_SMELT_TICKS;
+    private static final IntSupplier BIO_FORGE_BIOMASS_BURN_TICKS;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -177,6 +179,13 @@ public final class FarmsServerConfig {
                 CONFIG.intDefault("mixer.muPerTick"), 0, 1_000_000);
         MIXER_TIERS[0] = mixerTier("enriched", "Nether ingredient");
         MIXER_TIERS[1] = mixerTier("advanced", "End ingredient");
+        BUILDER.pop();
+        BUILDER.push("bioForge");
+        BIO_FORGE_SMELT_TICKS = BUILDER.comment("Ticks one bio-forge smelt takes (an alloy or raw cinderite).")
+                .defineInRange("smeltTicks", CONFIG.intDefault("bioForge.smeltTicks"), 1, 1_000_000);
+        BIO_FORGE_BIOMASS_BURN_TICKS = BUILDER
+                .comment("Ticks one biomass burns as bio-forge fuel; the default lasts four smelts.")
+                .defineInRange("biomassBurnTicks", CONFIG.intDefault("bioForge.biomassBurnTicks"), 1, 1_000_000);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -543,6 +552,19 @@ public final class FarmsServerConfig {
     /** The large canister's capacity in mB ({@code canister.largeMb}); the preset default while none is loaded. */
     public static int canisterLargeMb() {
         return loadedInt(CANISTER_LARGE, "canister.largeMb");
+    }
+
+    /** Ticks one bio-forge smelt takes ({@code bioForge.smeltTicks}); the preset default while none is loaded. */
+    public static int bioForgeSmeltTicks() {
+        return loadedInt(BIO_FORGE_SMELT_TICKS, "bioForge.smeltTicks");
+    }
+
+    /**
+     * Ticks one biomass burns in the bio-forge ({@code bioForge.biomassBurnTicks}); the preset default while none is
+     * loaded.
+     */
+    public static int bioForgeBiomassBurnTicks() {
+        return loadedInt(BIO_FORGE_BIOMASS_BURN_TICKS, "bioForge.biomassBurnTicks");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */
