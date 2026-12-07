@@ -23,5 +23,6 @@ final class FarmsItemTagsProvider extends ItemTagsProvider {
         tag(DropTiers.PLAYER_KILL_DROPS).addOptionalTag(ItemTags.SKULLS);
         MaterialData.itemTags(this::tag);
         BedData.itemTags(this::tag);
+        BioForgeData.itemTags(this::tag);
     }
 }

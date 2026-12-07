@@ -1,0 +1,78 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "c:seeds"
+      },
+      {
+        "tag": "c:crops"
+      },
+      {
+        "tag": "c:foods/fruit"
+      },
+      {
+        "tag": "c:foods/vegetable"
+      },
+      {
+        "tag": "c:foods/berry"
+      }
+    ],
+    [
+      {
+        "tag": "c:seeds"
+      },
+      {
+        "tag": "c:crops"
+      },
+      {
+        "tag": "c:foods/fruit"
+      },
+      {
+        "tag": "c:foods/vegetable"
+      },
+      {
+        "tag": "c:foods/berry"
+      }
+    ],
+    [
+      {
+        "tag": "c:seeds"
+      },
+      {
+        "tag": "c:crops"
+      },
+      {
+        "tag": "c:foods/fruit"
+      },
+      {
+        "tag": "c:foods/vegetable"
+      },
+      {
+        "tag": "c:foods/berry"
+      }
+    ],
+    [
+      {
+        "tag": "c:seeds"
+      },
+      {
+        "tag": "c:crops"
+      },
+      {
+        "tag": "c:foods/fruit"
+      },
+      {
+        "tag": "c:foods/vegetable"
+      },
+      {
+        "tag": "c:foods/berry"
+      }
+    ]
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:biomass"
+  }
+}

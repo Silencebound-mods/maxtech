@@ -1,0 +1,23 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "c:ingots/copper"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:bone_meal"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:bio_bronze_ingot"
+      }
+    }
+  ]
+}

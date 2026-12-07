@@ -31,6 +31,8 @@
   "mixer.advancedMediumPerRun": 1000,
   "mixer.advancedDurationTicks": 400,
   "mixer.advancedMuPerTick": 40,
+  "bioForge.smeltTicks": 200,
+  "bioForge.biomassBurnTicks": 800,
   "rolls.cycleTicksI": 400,
   "rolls.cycleTicksII": 500,
   "rolls.cycleTicksIII": 600,

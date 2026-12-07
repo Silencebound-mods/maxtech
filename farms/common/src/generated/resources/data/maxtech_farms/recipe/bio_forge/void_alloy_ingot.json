@@ -1,0 +1,23 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "c:ingots/vitrium"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "c:gems/void_salt"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:void_alloy_ingot"
+      }
+    }
+  ]
+}

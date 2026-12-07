@@ -26,6 +26,10 @@ dependencies {
         runtimeOnly(libs.kubejs)
         runtimeOnly(libs.rhino)
     }
+    // Unit tests run inside FML with Lib and Farms loaded; they compile against Farms' common and Lib's api.
+    testImplementation(project(":farms:common"))
+    testImplementation(project(":lib:common", "modApi"))
+    testImplementation(project(":lib:neoforge", "modApi"))
 }
 
 // The kubejs_* GameTests' scripts go into the GameTest server's game folder before a run with KubeJS; KubeJS reads

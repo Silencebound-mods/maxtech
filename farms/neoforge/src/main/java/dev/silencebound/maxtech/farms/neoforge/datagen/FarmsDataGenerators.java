@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
@@ -94,6 +95,9 @@ final class FarmsDataGenerators {
             add(FarmsContent.EXPERIMENT_BENCH.get(),
                     LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                             .add(LootItem.lootTableItem(FarmsContent.EXPERIMENT_BENCH.get()))));
+            // Like the mixer, the bio-forge adds its slots, smelt and burning biomass in its own getDrops.
+            add(BioForgeContent.BIO_FORGE.get(), LootTable.lootTable().withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(BioForgeContent.BIO_FORGE.get()))));
             // A cage block drops itself, plain.
             dropSelf(FarmsContent.VAT_CAGE.get());
             // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
@@ -157,7 +161,7 @@ final class FarmsDataGenerators {
         protected Iterable<Block> getKnownBlocks() {
             List<Block> known = new ArrayList<>(List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
                     FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
-                    FarmsContent.VAT_CONTROLLER.get()));
+                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

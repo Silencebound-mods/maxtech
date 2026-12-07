@@ -37,6 +37,19 @@ public final class HubHandlers {
         return bridge().items(slots);
     }
 
+    /**
+     * Lib's machine view of {@code slots} ({@code Handlers.machineItems}): every slot by index, roles not applied, in
+     * transactions; for a machine's own step, such as the bio-forge's finished smelt.
+     */
+    public static ResourceHandler<ItemResource> machineItems(ItemSlots slots) {
+        return bridge().machineItems(slots);
+    }
+
+    /** Lib's item handler of {@code slots}, roles applied; for capabilities. */
+    public static ResourceHandler<ItemResource> playerItems(ItemSlots slots) {
+        return bridge().items(slots);
+    }
+
     /** Lib's handler of {@code tank}; public for the mixer, which builds its own fluid view. */
     public static ResourceHandler<FluidResource> fluids(FluidTank tank) {
         return bridge().fluids(tank);
@@ -59,6 +72,9 @@ public final class HubHandlers {
     public interface Bridge {
         /** {@code Handlers.items(slots)}. */
         ResourceHandler<ItemResource> items(ItemSlots slots);
+
+        /** {@code Handlers.machineItems(slots)}. */
+        ResourceHandler<ItemResource> machineItems(ItemSlots slots);
 
         /** {@code Handlers.fluids(tank)}. */
         ResourceHandler<FluidResource> fluids(FluidTank tank);
