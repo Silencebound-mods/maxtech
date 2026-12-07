@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -39,6 +39,7 @@ public enum ShowcaseStation {
             case XP -> "Hub XP";
             case SAMPLER -> "Sampler";
             case RESEARCH -> "Research";
+            case MINERALS -> "Minerals research";
         };
     }
 
@@ -52,6 +53,7 @@ public enum ShowcaseStation {
             case XP -> List.of("Hub holds kill XP;", "sneak + use", "takes it");
             case SAMPLER -> List.of("Tablet, vials and", "upgrades in the", "chest; scan mobs");
             case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
+            case MINERALS -> List.of("Mineral vats earn", "Minerals points;", "bench: Minerals");
         };
     }
 
@@ -72,6 +74,10 @@ public enum ShowcaseStation {
                     + " charging a sampler, and mobs of classes I, II, III and V and an armor stand to scan.";
             case RESEARCH -> "A small lab owned by the player who built it: a hub, a tube, a cow vat and an experiment"
                     + " bench. Open the bench for the Research tab; research.mode is whatever the config says.";
+            case MINERALS -> "A small lab on advanced medium owned by the player who built it: mineral vats with"
+                    + " phosphorite, cinderite, void salt and a crystal seed, and an experiment bench. Without the"
+                    + " Minerals tab's Containment II and III the cinderite and void salt vats wait for research; the"
+                    + " others earn Minerals points and count towards the tab's rows.";
         };
     }
 

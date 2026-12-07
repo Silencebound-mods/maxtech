@@ -29,7 +29,8 @@ class ResearchGridTest {
     @Test
     void cellsSitInTheirRowAndColumn() {
         List<ResearchGrid.Tab> tabs = ResearchGrid.tabs(TREE);
-        assertEquals(1, tabs.size(), "only Mobs has cells");
+        assertEquals(List.of("mobs", "minerals"), List.of(tabs.get(0).name(), tabs.get(1).name()),
+                "Mobs and Minerals have cells");
         ResearchGrid.Tab mobs = tabs.get(0);
         assertEquals("mobs", mobs.name());
         for (int row = 0; row < ResearchGrid.ROWS; row++) {
@@ -57,7 +58,7 @@ class ResearchGridTest {
         for (ResearchGrid.Tab tab : ResearchGrid.tabs(tree)) {
             names.add(tab.name());
         }
-        assertEquals(List.of("mobs", "crops", "bees"), names);
+        assertEquals(List.of("mobs", "minerals", "crops", "bees"), names);
     }
 
     @Test

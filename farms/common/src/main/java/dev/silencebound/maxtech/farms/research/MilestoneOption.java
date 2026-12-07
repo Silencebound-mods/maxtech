@@ -9,10 +9,10 @@ import dev.silencebound.maxtech.lib.api.research.ResearchOptionType;
 
 /**
  * The option of an entry that opens a row of the grid (Farms PRD 6: rows open by milestones): a number of successful
- * cycles and a number of different mobs cultured in the entry's tab. JSON:
- * {@code {"type": "milestone", "cycles": 200, "mobs": 4}}. Running vats count towards it ({@link TabCounters}), which
- * completes the entry once both are reached; the grant command completes it too. Both targets scale with
- * {@code research.costMultiplier}. Immutable; any thread.
+ * cycles and a number of different kinds cultured in the entry's tab (mobs; on the Minerals tab minerals, the field
+ * keeps its name {@code mobs}). JSON: {@code {"type": "milestone", "cycles": 200, "mobs": 4}}. Running vats count
+ * towards it ({@link TabCounters}), which completes the entry once both are reached; the grant command completes it
+ * too. Both targets scale with {@code research.costMultiplier}. Immutable; any thread.
  *
  * @param cycles
  *            successful cycles the team must have run, at least 1

@@ -1,0 +1,38 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 8,
+          "item": "#c:ingots/gold"
+        },
+        {
+          "count": 16,
+          "item": "#c:dusts/redstone"
+        }
+      ],
+      "medium": 2000,
+      "mu": 20000,
+      "specimen": {
+        "stability": 2
+      },
+      "ticks": 1200
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:vat_batch_upgrade_1",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:minerals/output_1",
+    "maxtech_farms:minerals/milestone_2"
+  ],
+  "tab": "minerals",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:mineral_batch_1",
+    "maxtech_farms:mineral_batch_2",
+    "maxtech_farms:mineral_rate_boost",
+    "maxtech_farms:mineral_rate_auto"
+  ]
+}

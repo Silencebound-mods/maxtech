@@ -111,6 +111,8 @@ public final class FarmsServerConfig {
     private static final DoubleSupplier RESEARCH_COST_MULTIPLIER;
     private static final LongSupplier RESEARCH_POINTS_PER_CYCLE;
     private static final LongSupplier RESEARCH_FIRST_CULTURE_BONUS;
+    private static final LongSupplier RESEARCH_MINERALS_POINTS_PER_CYCLE;
+    private static final LongSupplier RESEARCH_MINERALS_FIRST_CULTURE_BONUS;
     /** Per ore by {@link FarmsOre#index()}: veins per chunk, vein size, lowest and highest vein centre. */
     private static final IntSupplier[][] WORLDGEN = new IntSupplier[FarmsOre.values().length][4];
     private static final String[][] WORLDGEN_PATHS = new String[FarmsOre.values().length][4];
@@ -369,6 +371,20 @@ public final class FarmsServerConfig {
                         + " default is about an hour of one class I vat; 0 turns the bonus off.")
                 .defineInRange("firstCultureBonus", CONFIG.longDefault("research.firstCultureBonus"), 0L,
                         1_000_000_000L);
+        BUILDER.push("minerals");
+        RESEARCH_MINERALS_POINTS_PER_CYCLE = BUILDER
+                .comment("Research points a mineral vat's successful cycle gives its owner's team, per medium tier its"
+                        + " culture needs (basic 1, enriched 2, advanced 3; a crystal seed 1). A batch upgrade does not"
+                        + " multiply them. 0 turns the income off.")
+                .defineInRange("pointsPerCycle", CONFIG.longDefault("research.minerals.pointsPerCycle"), 0L,
+                        1_000_000L);
+        RESEARCH_MINERALS_FIRST_CULTURE_BONUS = BUILDER
+                .comment("Research points a team gets once per mineral (a crystal seed counts as one), for its first"
+                        + " successful cycle of it. The default is about an hour of one basic mineral vat; 0 turns the"
+                        + " bonus off.")
+                .defineInRange("firstCultureBonus", CONFIG.longDefault("research.minerals.firstCultureBonus"), 0L,
+                        1_000_000_000L);
+        BUILDER.pop();
         BUILDER.pop();
         BUILDER.push("worldgen");
         for (FarmsOre ore : FarmsOre.values()) {
@@ -761,6 +777,18 @@ public final class FarmsServerConfig {
     /** Research points for a team's first successful cycle of a mob ({@code research.firstCultureBonus}). */
     public static long researchFirstCultureBonus() {
         return loadedOr(RESEARCH_FIRST_CULTURE_BONUS, "research.firstCultureBonus");
+    }
+
+    /** Research points per successful mineral vat cycle and medium tier ({@code research.minerals.pointsPerCycle}). */
+    public static long researchMineralsPointsPerCycle() {
+        return loadedOr(RESEARCH_MINERALS_POINTS_PER_CYCLE, "research.minerals.pointsPerCycle");
+    }
+
+    /**
+     * Research points for a team's first successful cycle of a mineral ({@code research.minerals.firstCultureBonus}).
+     */
+    public static long researchMineralsFirstCultureBonus() {
+        return loadedOr(RESEARCH_MINERALS_FIRST_CULTURE_BONUS, "research.minerals.firstCultureBonus");
     }
 
     /**

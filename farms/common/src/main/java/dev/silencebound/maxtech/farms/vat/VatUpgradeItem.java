@@ -65,8 +65,14 @@ public class VatUpgradeItem extends Item implements UpgradeCard {
 
     /** Lang key of the header over a card's missing research: "Locked". */
     public static final String LOCKED_KEY = "tooltip.maxtech_farms.vat_upgrade.locked";
-    /** Lang key of the research a card needs: "Needs research: %s", the entry's name. */
+    /** Lang key of the research a card needs: "Needs research: %s", the cells it still needs. */
     public static final String NEEDS_RESEARCH_KEY = "tooltip.maxtech_farms.vat_upgrade.needs_research";
+    /** Lang key of one cell a card needs: "%s (%s)", the entry's name and its tab's name. */
+    public static final String CELL_KEY = "tooltip.maxtech_farms.vat_upgrade.cell";
+    /** Lang key joining two cells a card needs: "%s / %s". */
+    public static final String OR_KEY = "tooltip.maxtech_farms.vat_upgrade.or";
+    /** Lang key prefix of a research tab's name, as the bench's grid names it. */
+    private static final String TAB_KEY = "gui.maxtech_farms.research.tab.";
 
     private final Kind kind;
     private final int tier;
@@ -105,21 +111,41 @@ public class VatUpgradeItem extends Item implements UpgradeCard {
 
     /**
      * The card's tooltip: its effect and use, and on the client ({@code client} its registries), when the team's
-     * research snapshot lacks the card's research, a "Locked" header and a crossed "Needs research" line naming the
-     * entry. The server decides what the card does in a vat. Client thread when {@code client} is set.
+     * research snapshot lacks the card's research on gel vats (the Mobs tab) or mineral vats (the Minerals tab), a
+     * "Locked" header and a crossed "Needs research" line naming each cell still missing with its tab (owner
+     * 2026-12-07). The server decides what the card does in a vat. Client thread when {@code client} is set.
      */
     public TooltipBuilder tooltip(@Nullable RegistryAccess client) {
         TooltipBuilder tooltip = Tooltips.builder();
         appendUpgradeTooltip(tooltip);
         tooltip.line(
                 Component.translatable("tooltip.maxtech_farms.vat_upgrade.usage").withStyle(ChatFormatting.DARK_GRAY));
-        FarmsGate gate = FarmsGates.ofCard(kind, tier);
-        ResourceLocation missing = client == null || gate == null ? null : gate.missingOnClient(client).orElse(null);
-        if (missing != null) {
+        if (client == null) {
+            return tooltip;
+        }
+        Component mobs = missingCell(FarmsGates.ofCard(kind, tier), client);
+        Component minerals = missingCell(FarmsGates.ofMineralCard(kind, tier), client);
+        Component cells = mobs != null && minerals != null
+                ? Component.translatable(OR_KEY, mobs, minerals)
+                : mobs != null ? mobs : minerals;
+        if (cells != null) {
             tooltip.header(Component.translatable(LOCKED_KEY));
-            tooltip.check(false,
-                    Component.translatable(NEEDS_RESEARCH_KEY, Component.translatable(ResearchEntry.nameKey(missing))));
+            tooltip.check(false, Component.translatable(NEEDS_RESEARCH_KEY, cells));
         }
         return tooltip;
+    }
+
+    /** "Speed II (Minerals)": the entry {@code gate} still needs on the client, with its tab; null when open. */
+    private static @Nullable Component missingCell(@Nullable FarmsGate gate, RegistryAccess client) {
+        ResourceLocation missing = gate == null ? null : gate.missingOnClient(client).orElse(null);
+        if (missing == null) {
+            return null;
+        }
+        String path = missing.getPath();
+        int slash = path.indexOf('/');
+        Component name = Component.translatable(ResearchEntry.nameKey(missing));
+        return slash < 0
+                ? name
+                : Component.translatable(CELL_KEY, name, Component.translatable(TAB_KEY + path.substring(0, slash)));
     }
 }

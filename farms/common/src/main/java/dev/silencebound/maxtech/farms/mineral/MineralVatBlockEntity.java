@@ -41,6 +41,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -75,9 +76,11 @@ import org.jspecify.annotations.Nullable;
  * from {@code minerals.*} in the config, its success from the specimen's stability on the class I curve.
  * <p>
  * Research is checked for the team of the player who placed the vat, as on the gel vat: an upgrade card or a rate the
- * team has not researched counts nothing, and {@link FarmsGates#ofMineral} is the gate of growing the culture at all
- * (none yet). The block drops itself with the specimen, the cards, the filter and the rate; never with its cycle, its
- * owner or its place in the lab's order, which the placed block starts afresh. Server thread only.
+ * team has not researched counts nothing, a culture output that names an unlock is not rolled without it, and
+ * {@link FarmsGates#ofMineralMedium} is the gate of growing the culture at all (Nether and End minerals; FM4 item 10).
+ * All of them are the Minerals tab's. The block drops itself with the specimen, the cards, the filter and the rate;
+ * never with its cycle, its owner or its place in the lab's order, which the placed block starts afresh. Server thread
+ * only.
  */
 public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
     private static final String SHOWN = "shown";
@@ -145,6 +148,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     private FarmsGate.@Nullable Cache mineralGate;
     private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
     private FarmsGate.@Nullable Cache rateGate;
+    /** The gates of the culture's outputs that name one, by output index; null where none. */
+    private FarmsGate.@Nullable Cache[] outputGates = new FarmsGate.Cache[0];
+    /** One bit per output of the culture the owner's team has not researched, as of the last pass. */
+    private int lockedOutputs;
     private boolean mineralLocked;
     private boolean rateLocked;
     /** One bit per upgrade slot whose card the owner's team has not researched. */
@@ -456,6 +463,17 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     @Override
     public void succeed(LabPass pass) {
         MineralRolls.roll(this, pass);
+        // A crystal seed counts as a mineral of its own at tier 1 (owner 2026-12-07); a culture's specimen is the
+        // mineral, so nothing is looked up or allocated here.
+        if (isSeed()) {
+            pass.credit().mineralCycle(pass.level().getServer(), owner, MineralCultures.CRYSTAL_SEED, 1);
+        } else {
+            MineralCulture grown = culture();
+            if (grown != null) {
+                pass.credit().mineralCycle(pass.level().getServer(), owner, grown.specimen(),
+                        researchLevel(grown.medium()));
+            }
+        }
         // A tank of another tier changes a seed's crystal without waking the lab: the panel and the block follow here.
         if (isSeed() && !grownId(MineralCultures.crystal(pass.medium())).equals(panel.mineral())) {
             refreshLook();
@@ -463,6 +481,15 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     }
 
     // ---- numbers
+
+    /** The research level of a culture needing {@code medium}: basic 1, enriched 2, advanced 3. */
+    static int researchLevel(MediumTier medium) {
+        return switch (medium) {
+            case BASIC -> 1;
+            case ENRICHED -> 2;
+            case ADVANCED -> 3;
+        };
+    }
 
     /**
      * A crystal seed's success chance in basis points: the fixed {@code minerals.crystalSuccessPercent} (owner
@@ -572,7 +599,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     /** Sets the player's rate from the screen; ignored for a rate the owner's team has not researched. */
     public void setRateMode(RateMode mode) {
-        FarmsGate gate = FarmsGates.ofRate(mode);
+        FarmsGate gate = FarmsGates.ofMineralRate(mode);
         if (mode != chosenRate && gate != null && level instanceof ServerLevel server && !gate.test(server, owner)) {
             return;
         }
@@ -640,6 +667,12 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         return lockedCards;
     }
 
+    /** One bit per output of the culture that is not rolled for lack of research, as last asked. */
+    public int lockedOutputs() {
+        ensureResearch();
+        return lockedOutputs;
+    }
+
     /**
      * Asks research again for the mineral, the cards and the rate, for the lab's pass and the screen; a pass that
      * changes nothing compares a few fields and allocates nothing. Returns whether the mineral may grow.
@@ -666,6 +699,15 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
                 wanted[i + 1] = null;
             }
         }
+        int outputs = 0;
+        FarmsGate.@Nullable Cache[] perOutput = outputGates;
+        for (int i = 0; i < perOutput.length; i++) {
+            FarmsGate.Cache output = perOutput[i];
+            if (output != null && !output.test(at, owner)) {
+                outputs |= 1 << i;
+            }
+        }
+        lockedOutputs = outputs;
         FarmsGate.Cache rate = rateGate;
         boolean rateOff = rate != null && !rate.test(at, owner);
         wanted[UPGRADES + 1] = rateOff && rate != null ? rate.gate().deciding(at.getServer()) : null;
@@ -695,15 +737,31 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     // Gates are one object per unlock id.
     @SuppressWarnings("ReferenceEquality")
     private void resolveGates() {
-        ResourceLocation id = hasCulture() ? mineral().orElse(null) : null;
-        FarmsGate ofMineral = id == null ? null : FarmsGates.ofMineral(id);
+        // A crystal seed needs no Containment cell (owner 2026-12-07); its crystal tables have no gated outputs.
+        MineralCulture grown = isSeed() ? null : culture();
+        FarmsGate ofMineral = grown == null ? null : FarmsGates.ofMineralMedium(grown.medium());
         FarmsGate.Cache mineral = mineralGate;
         if (ofMineral == null) {
             mineralGate = null;
         } else if (mineral == null || mineral.gate() != ofMineral) {
             mineralGate = ofMineral.cache();
         }
-        FarmsGate ofRate = FarmsGates.ofRate(setRate());
+        List<MineralOutput> outputs = grown == null ? List.of() : grown.outputs();
+        FarmsGate.@Nullable Cache[] perOutput = outputGates.length == outputs.size()
+                ? outputGates
+                : new FarmsGate.Cache[outputs.size()];
+        for (int i = 0; i < perOutput.length; i++) {
+            ResourceLocation unlock = outputs.get(i).research().orElse(null);
+            FarmsGate ofOutput = unlock == null ? null : FarmsGates.ofUnlock(unlock);
+            FarmsGate.Cache cache = perOutput[i];
+            if (ofOutput == null) {
+                perOutput[i] = null;
+            } else if (cache == null || cache.gate() != ofOutput) {
+                perOutput[i] = ofOutput.cache();
+            }
+        }
+        outputGates = perOutput;
+        FarmsGate ofRate = FarmsGates.ofMineralRate(setRate());
         FarmsGate.Cache rate = rateGate;
         if (ofRate == null) {
             rateGate = null;
@@ -712,7 +770,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         }
         for (int i = 0; i < UPGRADES; i++) {
             FarmsGate ofCard = slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
-                    ? FarmsGates.ofCard(card.kind(), card.tier())
+                    ? FarmsGates.ofMineralCard(card.kind(), card.tier())
                     : null;
             FarmsGate.Cache cache = cardGates[i];
             if (ofCard == null) {

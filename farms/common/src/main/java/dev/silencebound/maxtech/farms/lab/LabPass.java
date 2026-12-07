@@ -56,6 +56,11 @@ public final class LabPass {
         this.level = level;
     }
 
+    /** What the pass's successful cycles earn their owners' teams. */
+    public CultureCredit credit() {
+        return credit;
+    }
+
     /** The lab's level. */
     public ServerLevel level() {
         return level;

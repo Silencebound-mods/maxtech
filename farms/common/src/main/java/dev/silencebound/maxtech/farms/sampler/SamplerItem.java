@@ -257,7 +257,7 @@ public class SamplerItem extends Item {
         if (!player.level().isClientSide()) {
             int speedTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.SPEED);
             useTicks = SamplerUpgrades.useTicks(sampler,
-                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier));
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier, true));
         }
         targets(player.level()).put(player.getUUID(), new Target(-1, NO_ENTITY, pos.immutable(), useTicks));
         player.startUsingItem(hand);

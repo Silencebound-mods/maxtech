@@ -47,7 +47,13 @@ enum ShowcaseLabel {
                                             "Mineral beds", "Sample them with", "the mineral", "upgrade"),
 
     RESEARCH_HUB("Lab hub", "Pays the bench", "and the vat"), RESEARCH_VAT("Cow vat", "Each cycle earns",
-            "research points"), RESEARCH_BENCH("Experiment bench", "Use it: Research", "tab, Experiment", "tab");
+            "research points"), RESEARCH_BENCH("Experiment bench", "Use it: Research", "tab, Experiment", "tab"),
+
+    MINERALS_HUB("Lab hub", "Advanced", "medium: every", "mineral grows"), MINERALS_OVERWORLD("Phosphorite",
+            "Overworld", "Open from",
+            "the start"), MINERALS_NETHER("Cinderite", "Nether", "Needs", "Contain. II"), MINERALS_END("Void salt",
+                    "End", "Needs", "Contain. III"), MINERALS_SEED("Crystal seed", "Its own", "mineral;",
+                            "no gate"), MINERALS_BENCH("Experiment bench", "Research tab:", "Minerals");
 
     private final List<String> lines;
 

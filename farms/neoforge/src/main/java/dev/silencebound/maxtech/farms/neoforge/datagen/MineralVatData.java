@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MaterialTags;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.material.CrystalSeedItem;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralCulture;
 import dev.silencebound.maxtech.farms.mineral.MineralCultures;
@@ -209,8 +210,8 @@ final class MineralVatData {
 
     /**
      * The shipped culture tables (owner 2026-12-07): phosphorite gives phosphorite and zinc, cinderite raw cinderite
-     * and now and then nitrate, void salt void salt and now and then raw vitrium. The numbers are data, so packs tune
-     * them per mineral with the outputs.
+     * and now and then nitrate, void salt void salt and now and then raw vitrium, the latter only after the Minerals
+     * tab's Output III (owner 2026-12-07). The numbers are data, so packs tune them per mineral with the outputs.
      */
     static final class CultureProvider extends JsonCodecProvider<MineralCulture> {
         CultureProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries,
@@ -231,8 +232,9 @@ final class MineralVatData {
                     output(BioForgeContent.NITRATE_DUST.get(), 1, 1, 0.1F, BioForgeContent.DUSTS_NITRATE));
             culture(MineralBed.VOID_SALT, MediumTier.ADVANCED,
                     output(MaterialContent.VOID_SALT.get(), 1, 2, 1.0F, MaterialTags.item("gems", FarmsOre.VOID_SALT)),
-                    output(MaterialContent.RAW_VITRIUM.get(), 1, 1, 0.05F,
-                            MaterialTags.item("ingots", FarmsOre.VITRIUM)));
+                    new MineralOutput(BuiltInRegistries.ITEM.getKey(MaterialContent.RAW_VITRIUM.get()), 1, 1,
+                            Math.round(0.05F * SuccessCurve.CERTAIN), MaterialTags.item("ingots", FarmsOre.VITRIUM),
+                            FarmsGates.MINERAL_VITRIUM.unlock()));
             for (MediumTier tier : MediumTier.values()) {
                 crystal(tier);
             }
