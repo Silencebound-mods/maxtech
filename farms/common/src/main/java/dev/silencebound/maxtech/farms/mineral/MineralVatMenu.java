@@ -167,7 +167,13 @@ public final class MineralVatMenu {
 
     /** The chance a cycle succeeds, in whole percent rounded down, on the class I curve; 0 without a culture. */
     static int chancePercent(MineralVatBlockEntity vat) {
-        return !vat.hasCulture() ? 0 : CycleNumbers.chance(vat.stability(), DangerClass.I) * 100 / SuccessCurve.CERTAIN;
+        if (!vat.hasCulture()) {
+            return 0;
+        }
+        int chance = vat.isSeed()
+                ? MineralVatBlockEntity.seedChance()
+                : CycleNumbers.chance(vat.stability(), DangerClass.I);
+        return chance * 100 / SuccessCurve.CERTAIN;
     }
 
     /** One cycle in seconds, rounded to the nearest, with the server's floor; 0 without a culture. */

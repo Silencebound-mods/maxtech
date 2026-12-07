@@ -36,6 +36,7 @@
   "minerals.cycleTicks": 400,
   "minerals.nutrientPerCycle": 100,
   "minerals.muPerCycle": 200,
+  "minerals.crystalSuccessPercent": 75,
   "rolls.cycleTicksI": 400,
   "rolls.cycleTicksII": 500,
   "rolls.cycleTicksIII": 600,

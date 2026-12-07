@@ -51,8 +51,10 @@ public final class CrystalGameTests {
     private static final BlockPos VAT = RollGameTests.VAT;
     /** The mineral vat beside a gel vat: the tube's side no gel vat uses. */
     private static final BlockPos BESIDE_GEL = new BlockPos(2, 1, 0);
-    private static final String SUCCEED = "success.curve;success.maxPercent";
-    private static final String SUCCEED_VALUES = "1=100;100";
+    private static final String SUCCEED = "success.curve;success.maxPercent;minerals.crystalSuccessPercent";
+    private static final String SUCCEED_VALUES = "1=100;100;100";
+    /** A specimen curve that never succeeds, beside a seed chance that always does. */
+    private static final String CURVE_FAILS_VALUES = "1=0;100;100";
     /** Same cycles for both kinds, so a gel vat and the seed fall due in the same pass. */
     private static final String SAME_CYCLES = SUCCEED + ";rolls.cycleTicksI;minerals.cycleTicks";
     private static final String SAME_CYCLES_VALUES = SUCCEED_VALUES + ";400;400";
@@ -66,7 +68,8 @@ public final class CrystalGameTests {
             new Test(helper -> grows(helper, MediumTier.ADVANCED), SUCCEED, SUCCEED_VALUES), "crystal_seed_with_mobs",
             new Test(CrystalGameTests::withMobs, SAME_CYCLES, SAME_CYCLES_VALUES), "crystal_seed_save_load",
             new Test(CrystalGameTests::saveLoad, SUCCEED, SUCCEED_VALUES), "crystal_tags",
-            new Test(CrystalGameTests::tags, SUCCEED, SUCCEED_VALUES));
+            new Test(CrystalGameTests::tags, SUCCEED, SUCCEED_VALUES), "crystal_seed_fixed_chance",
+            new Test(CrystalGameTests::fixedChance, SUCCEED, CURVE_FAILS_VALUES));
 
     private CrystalGameTests() {
     }
@@ -143,6 +146,23 @@ public final class CrystalGameTests {
                     helper.assertValueEqual(RollGameTests.count(hub, CrystalContent.DULL_CRYSTAL.get()), 1,
                             "the seed's dull crystal");
                     helper.assertTrue(RollGameTests.count(hub, Items.BEEF) >= 1, "the cow's beef");
+                }).thenSucceed();
+    }
+
+    /**
+     * A seed's chance is {@code minerals.crystalSuccessPercent}, not the specimen curve (owner 2026-12-07): with a
+     * curve that never succeeds and a seed chance of 100 %, the first cycle still grows a crystal, and the panel shows
+     * 100 %.
+     */
+    private static void fixedChance(GameTestHelper helper) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = seedVat(helper, VAT);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.count(hub, CrystalContent.DULL_CRYSTAL.get()), 1,
+                            "the seed's crystal despite the curve");
+                    helper.assertValueEqual(vat.panel().chancePercent(), 100, "the panel's chance");
                 }).thenSucceed();
     }
 

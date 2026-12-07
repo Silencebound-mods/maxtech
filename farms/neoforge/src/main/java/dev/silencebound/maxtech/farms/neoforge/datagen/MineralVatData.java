@@ -164,6 +164,9 @@ final class MineralVatData {
         add.accept(config + ".nutrientPerCycle", "Nutrient per cycle (mB)");
         add.accept(config + ".nutrientPerCycle.tooltip",
                 "Nutrient one mineral vat cycle takes from the hub's tank, in mB; scales with batch cards.");
+        add.accept(config + ".crystalSuccessPercent", "Crystal seed success (%)");
+        add.accept(config + ".crystalSuccessPercent.tooltip",
+                "Chance in percent that a crystal seed's cycle in a mineral vat succeeds; fixed, seeds have no stability.");
         add.accept(config + ".muPerCycle", "MU per cycle");
         add.accept(config + ".muPerCycle.tooltip",
                 "MU one mineral vat cycle takes from the hub's store; scales with batch cards.");

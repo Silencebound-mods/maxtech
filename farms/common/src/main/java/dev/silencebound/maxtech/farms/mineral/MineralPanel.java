@@ -68,7 +68,9 @@ public final class MineralPanel {
         boolean asked = status != MineralVatStatus.NO_LAB;
         int speed = asked ? vat.speedPercent() : (int) vat.upgrades().total(VatUpgrades.SPEED);
         int batch = asked ? vat.kills() : (int) vat.upgrades().total(VatUpgrades.BATCH);
-        int chance = CycleNumbers.chance(vat.stability(), DangerClass.I);
+        int chance = vat.isSeed()
+                ? MineralVatBlockEntity.seedChance()
+                : CycleNumbers.chance(vat.stability(), DangerClass.I);
         int cycle = Math.max(FarmsServerConfig.limitsMinCycleTicks(),
                 CycleNumbers.cycleTicks(FarmsServerConfig.mineralsCycleTicks(),
                         asked && vat.showsBoosted() ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speed,

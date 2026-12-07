@@ -364,6 +364,8 @@
   "maxtech_farms.configuration.materials.mode": "Material mode",
   "maxtech_farms.configuration.materials.mode.tooltip": "Which of Farms' materials the game uses; restart to apply. full: ores and mineral beds in the world, Farms' metals, minerals and alloys, every recipe. light: the same materials, but no world generation; crystal seeds come from a recipe. vanilla: no world generation and none of Farms' minerals and alloys; recipes that use them take a vanilla stand-in (data/<namespace>/maxtech_farms/stand_ins).",
   "maxtech_farms.configuration.minerals": "Mineral vats",
+  "maxtech_farms.configuration.minerals.crystalSuccessPercent": "Crystal seed success (%)",
+  "maxtech_farms.configuration.minerals.crystalSuccessPercent.tooltip": "Chance in percent that a crystal seed's cycle in a mineral vat succeeds; fixed, seeds have no stability.",
   "maxtech_farms.configuration.minerals.cycleTicks": "Cycle (ticks)",
   "maxtech_farms.configuration.minerals.cycleTicks.tooltip": "Ticks between two cycles of a mineral vat's culture.",
   "maxtech_farms.configuration.minerals.muPerCycle": "MU per cycle",

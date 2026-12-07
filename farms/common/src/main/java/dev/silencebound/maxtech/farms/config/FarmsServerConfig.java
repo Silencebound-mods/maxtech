@@ -62,6 +62,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier MINERALS_CYCLE_TICKS;
     private static final LongSupplier MINERALS_NUTRIENT_PER_CYCLE;
     private static final LongSupplier MINERALS_MU_PER_CYCLE;
+    private static final IntSupplier MINERALS_CRYSTAL_SUCCESS_PERCENT;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -199,6 +200,9 @@ public final class FarmsServerConfig {
         MINERALS_MU_PER_CYCLE = BUILDER
                 .comment("MU one mineral vat cycle takes from the hub's store; scales with batch cards.")
                 .defineInRange("muPerCycle", CONFIG.longDefault("minerals.muPerCycle"), 0L, 1L << 30);
+        MINERALS_CRYSTAL_SUCCESS_PERCENT = BUILDER.comment(
+                "Chance in percent that a crystal seed's cycle in a mineral vat succeeds; fixed, seeds have no stability.")
+                .defineInRange("crystalSuccessPercent", CONFIG.intDefault("minerals.crystalSuccessPercent"), 0, 100);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -593,6 +597,11 @@ public final class FarmsServerConfig {
     /** MU of one mineral vat cycle ({@code minerals.muPerCycle}); the preset default while none is loaded. */
     public static long mineralsMuPerCycle() {
         return loadedOr(MINERALS_MU_PER_CYCLE, "minerals.muPerCycle");
+    }
+
+    /** Success chance in percent of a crystal seed's cycle ({@code minerals.crystalSuccessPercent}). */
+    public static int mineralsCrystalSuccessPercent() {
+        return loadedInt(MINERALS_CRYSTAL_SUCCESS_PERCENT, "minerals.crystalSuccessPercent");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

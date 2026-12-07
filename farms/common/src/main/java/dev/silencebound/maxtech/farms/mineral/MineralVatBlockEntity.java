@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabPass;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
@@ -446,7 +447,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public int successChance(LabPass pass) {
-        return hasCulture() ? pass.chanceAt(stability()) : -1;
+        if (!hasCulture()) {
+            return -1;
+        }
+        return isSeed() ? seedChance() : pass.chanceAt(stability());
     }
 
     @Override
@@ -459,6 +463,14 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     }
 
     // ---- numbers
+
+    /**
+     * A crystal seed's success chance in basis points: the fixed {@code minerals.crystalSuccessPercent} (owner
+     * 2026-12-07), not the specimen curve, since a seed has no stability.
+     */
+    public static int seedChance() {
+        return FarmsServerConfig.mineralsCrystalSuccessPercent() * (SuccessCurve.CERTAIN / 100);
+    }
 
     /** The specimen's stability; a fresh sample's for a crystal seed, 0 without either. */
     public int stability() {
