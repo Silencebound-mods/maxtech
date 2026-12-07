@@ -18,10 +18,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The ingredient {@code maxtech_farms:material} ({@code {"neoforge:ingredient_type": "maxtech_farms:material", "tag":
- * "c:ingots/zinc"}}): a Farms material asked for by its tag. It matches the tag in {@code full} and {@code light} and
- * the material's vanilla stand-in in {@code vanilla} ({@link StandIns}), so every recipe that takes a Farms material
- * through it follows the switch. Simple, so clients get the resolved items and need no stand-in data. Any recipe that
- * stays in {@code vanilla} mode and uses a Farms mineral or alloy should ask for it this way.
+ * "c:ingots/zinc"}}): a Farms material asked for by its tag. It matches the tag in {@code full}, the material's vanilla
+ * stand-in in {@code vanilla} ({@link StandIns}) and either in {@code light}, so every recipe that takes a Farms
+ * material through it follows the switch. Simple, so clients get the resolved items and need no stand-in data. Any
+ * recipe that stays in {@code vanilla} mode and uses a Farms mineral or alloy should ask for it this way.
  */
 public final class MaterialIngredient implements ICustomIngredient {
     public static final MapCodec<MaterialIngredient> CODEC = RecordCodecBuilder.mapCodec(

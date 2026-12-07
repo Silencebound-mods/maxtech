@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": {
+      "item": "maxtech_farms:crystal_seed"
+    },
+    "Z": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/zinc"
+    }
+  },
+  "pattern": [
+    " Z ",
+    "ZSZ",
+    " Z "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:sampler_mineral_upgrade_1"
+  }
+}

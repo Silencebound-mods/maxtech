@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.specimen;
 
 import dev.silencebound.maxtech.farms.lab.MobDrops;
+import dev.silencebound.maxtech.farms.material.LivingSpecimenBlock;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
@@ -14,11 +15,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
-/** A specimen of a mob (later also crops, saplings, animals, minerals); its data is {@link Specimen}. */
+/** A specimen of a mob or a mineral (later also crops, saplings, animals); its data is {@link Specimen}. */
 public class SpecimenItem extends Item {
     public static final int MAX_STACK = 16;
+    /** Lang key prefix of a bed's mineral name: {@code specimen.maxtech_farms.mineral.cinderite}, "Cinderite". */
+    public static final String MINERAL_KEY = "specimen.maxtech_farms.mineral.";
 
     public SpecimenItem(Item.Properties properties) {
         super(properties);
@@ -36,12 +40,23 @@ public class SpecimenItem extends Item {
         return stack.get(FarmsContent.SPECIMEN_DATA.get());
     }
 
-    /** The sampled thing's name: the mob's name for a mob, otherwise its id. */
+    /**
+     * The sampled thing's name: the mob's name for a mob; for a mineral its bed's mineral ("Cinderite"), or the block's
+     * name for a block of no bed; otherwise its id.
+     */
     public static Component targetName(Specimen specimen) {
         if (specimen.kind() == SpecimenKind.MOB) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(specimen.target()).orElse(null);
             if (type != null) {
                 return type.getDescription();
+            }
+        } else if (specimen.kind() == SpecimenKind.MINERAL) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(specimen.target()).orElse(null);
+            if (block instanceof LivingSpecimenBlock living) {
+                return Component.translatable(MINERAL_KEY + living.bed().getSerializedName());
+            }
+            if (block != null && !block.defaultBlockState().isAir()) {
+                return block.getName();
             }
         }
         return Component.literal(specimen.target().toString());

@@ -42,8 +42,9 @@ enum ShowcaseLabel {
     SAMPLER_CHEST("Chest", "Sampler, vials", "and upgrades", "in here"), SAMPLER_HUB("Lab hub", "Charges the",
             "sampler inside", "Sneak: take it"), SAMPLER_COW("Cow", "Class I", "Hold use to",
                     "sample"), SAMPLER_ENDERMAN("Enderman", "Class II"), SAMPLER_GOLEM("Iron golem",
-                            "Class III"), SAMPLER_WARDEN("Warden", "Class V", "Above every",
-                                    "medium"), SAMPLER_STAND("Armor stand", "Not a mob:", "the sampler", "refuses it"),
+                            "Class III"), SAMPLER_WARDEN("Warden", "Class V", "Above every", "medium"), SAMPLER_STAND(
+                                    "Armor stand", "Not a mob:", "the sampler", "refuses it"), SAMPLER_BEDS(
+                                            "Mineral beds", "Sample them with", "the mineral", "upgrade"),
 
     RESEARCH_HUB("Lab hub", "Pays the bench", "and the vat"), RESEARCH_VAT("Cow vat", "Each cycle earns",
             "research points"), RESEARCH_BENCH("Experiment bench", "Use it: Research", "tab, Experiment", "tab");

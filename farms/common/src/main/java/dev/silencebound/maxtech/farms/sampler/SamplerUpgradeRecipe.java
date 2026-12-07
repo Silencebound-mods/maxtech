@@ -82,8 +82,8 @@ public final class SamplerUpgradeRecipe extends CustomRecipe {
                 return null;
             }
         }
-        if (sampler.isEmpty() || upgrade == null
-                || !SamplerUpgrades.canApply(SamplerUpgrades.tier(sampler, upgrade.kind()), upgrade.tier())) {
+        if (sampler.isEmpty() || upgrade == null || !SamplerUpgrades.canApply(upgrade.kind(),
+                SamplerUpgrades.tier(sampler, upgrade.kind()), upgrade.tier())) {
             return null;
         }
         return new Plan(sampler, upgrade);
@@ -102,7 +102,7 @@ public final class SamplerUpgradeRecipe extends CustomRecipe {
     public static List<Display> displays() {
         List<Display> displays = new ArrayList<>();
         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
-            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+            for (int tier = 1; tier <= kind.maxTier(); tier++) {
                 ItemStack result = new ItemStack(FarmsContent.SAMPLER.get());
                 SamplerUpgrades.setTier(result, kind, tier);
                 ResourceLocation id = MaxtechFarms

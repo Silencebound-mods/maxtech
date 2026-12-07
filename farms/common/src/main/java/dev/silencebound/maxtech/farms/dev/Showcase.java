@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
@@ -342,12 +344,13 @@ public final class Showcase {
         ItemStack upgraded = new ItemStack(FarmsContent.SAMPLER.get());
         SamplerUpgrades.setTier(upgraded, SamplerUpgrades.Kind.RANGE, SamplerUpgrades.MAX_TIER);
         SamplerUpgrades.setTier(upgraded, SamplerUpgrades.Kind.SPEED, SamplerUpgrades.MAX_TIER);
+        SamplerUpgrades.setTier(upgraded, SamplerUpgrades.Kind.MINERAL, 1);
         ItemStack empty = new ItemStack(FarmsContent.SAMPLER.get());
         SamplerItem.setCharge(empty, 0);
         List<ItemStack> contents = new ArrayList<>(List.of(new ItemStack(FarmsContent.SAMPLER.get()), upgraded, empty,
                 new ItemStack(FarmsContent.VIAL.get(), 16)));
         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
-            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+            for (int tier = 1; tier <= kind.maxTier(); tier++) {
                 contents.add(new ItemStack(FarmsContent.upgrade(kind, tier).get()));
             }
         }
@@ -365,6 +368,14 @@ public final class Showcase {
         pad.mob(7, 9, EntityType.IRON_GOLEM, ShowcaseLabel.SAMPLER_GOLEM);
         pad.mob(9, 9, EntityType.WARDEN, ShowcaseLabel.SAMPLER_WARDEN);
         pad.mob(11, 9, EntityType.ARMOR_STAND, ShowcaseLabel.SAMPLER_STAND);
+        // One living mineral specimen per bed on its ore, for the mineral upgrade.
+        int x = 4;
+        for (MineralBed bed : MineralBed.values()) {
+            BlockPos ore = pad.place(x, 12, bed.oreBlock());
+            pad.level.setBlockAndUpdate(ore.above(), BedContent.specimen(bed).get().defaultBlockState());
+            x += 2;
+        }
+        pad.sign(10, 12, ShowcaseLabel.SAMPLER_BEDS);
     }
 
     private static ItemStack card(VatUpgradeItem.Kind kind, int tier) {

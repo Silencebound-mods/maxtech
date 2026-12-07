@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.material;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -45,6 +46,24 @@ public enum MineralBed implements StringRepresentable {
     /** Height of the living specimen's outline in pixels. */
     public int specimenHeight() {
         return specimenHeight;
+    }
+
+    /** The bed's main ore block (stone phosphorite in the Overworld). */
+    public Block oreBlock() {
+        return switch (this) {
+            case PHOSPHORITE -> MaterialContent.PHOSPHORITE_ORE.get();
+            case CINDERITE -> MaterialContent.CINDERITE_ORE.get();
+            case VOID_SALT -> MaterialContent.VOID_SALT_ORE.get();
+        };
+    }
+
+    /** The dimension the bed generates in, as a lang key part: {@code overworld}, {@code nether}, {@code end}. */
+    public String dimension() {
+        return switch (this) {
+            case PHOSPHORITE -> "overworld";
+            case CINDERITE -> "nether";
+            case VOID_SALT -> "end";
+        };
     }
 
     /** Whether {@code state} is one of this bed's ore blocks (both phosphorite ores for the Overworld). */

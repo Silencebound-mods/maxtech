@@ -2,12 +2,21 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.material.FarmsOre;
+import dev.silencebound.maxtech.farms.material.MaterialTags;
+import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialModeCondition;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.sampler.VialRecipe;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import java.util.List;
@@ -55,6 +64,13 @@ final class FarmsRecipeProvider extends RecipeProvider {
         vial(output, "gold", Tags.Items.NUGGETS_GOLD);
         upgrade(output, SamplerUpgrades.Kind.RANGE, Tags.Items.ENDER_PEARLS);
         upgrade(output, SamplerUpgrades.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
+        // The mineral upgrade (FM4): zinc around a crystal seed, in the other upgrades' pattern. Zinc is a material
+        // ingredient, so the vanilla material mode takes its stand-in (copper by default).
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(SamplerUpgrades.Kind.MINERAL, 1).get())
+                .pattern(" Z ").pattern("ZSZ").pattern(" Z ")
+                .define('Z', MaterialIngredient.of(MaterialTags.item("ingots", FarmsOre.ZINC)))
+                .define('S', BedContent.CRYSTAL_SEED.get()).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get()))
+                .save(output);
         vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
         // The player-kill card: bones and gold around an emerald, in the speed and batch cards' pattern.
@@ -68,6 +84,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .pattern("XMX").pattern("MCM").pattern("XMX").define('X', Tags.Items.GEMS_AMETHYST)
                 .define('M', Tags.Items.INGOTS_IRON).define('C', Tags.Items.SLIME_BALLS)
                 .unlockedBy("has_vat_cage", has(FarmsContent.VAT_CAGE_ITEM.get())).save(output);
+        // Starter mineral specimens where no beds generate (light, vanilla): a vial, a crystal seed and two items of
+        // the bed's dimension.
+        starterSpecimen(output, MineralBed.PHOSPHORITE, Items.MOSS_BLOCK, Items.BONE_MEAL);
+        starterSpecimen(output, MineralBed.CINDERITE, Items.CRIMSON_FUNGUS, Items.MAGMA_CREAM);
+        starterSpecimen(output, MineralBed.VOID_SALT, Items.CHORUS_FLOWER, Items.ENDER_PEARL);
         SpecialRecipeBuilder.special(SamplerUpgradeRecipe::new).save(output, MaxtechFarms.MOD_ID + ":sampler_upgrade");
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.LAB_HUB_ITEM.get()).pattern("IGI").pattern("CFC")
                 .pattern("IRI").define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
@@ -124,6 +145,16 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .save(output, MaxtechFarms.id("mixer/" + name));
     }
 
+    /** A fresh mineral specimen of {@code bed}'s living specimen, loading only where beds do not generate. */
+    private void starterSpecimen(RecipeOutput output, MineralBed bed, Item first, Item second) {
+        Specimen specimen = SamplerItem.specimenOf(BedContent.specimen(bed).get());
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, SpecimenItem.of(specimen))
+                .requires(FarmsContent.VIAL.get()).requires(BedContent.CRYSTAL_SEED.get()).requires(first)
+                .requires(second).unlockedBy("has_crystal_seed", has(BedContent.CRYSTAL_SEED.get()))
+                .save(output.withConditions(MaterialModeCondition.NO_WORLDGEN),
+                        MaxtechFarms.id("starter_specimen/" + bed.getSerializedName()));
+    }
+
     /** A vial recipe; the count it makes is the config's ({@code sampler.vialsPerCraft}), so the JSON says 1. */
     private void vial(RecipeOutput output, String metal, TagKey<Item> nugget) {
         RecipeOutput vials = new RecipeOutput() {
@@ -146,7 +177,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
     /** An upgrade item: four of the tier's metal around the kind's centre ingredient (copper, iron, diamond). */
     private void upgrade(RecipeOutput output, SamplerUpgrades.Kind kind, TagKey<Item> centre) {
         List<TagKey<Item>> metals = List.of(Tags.Items.INGOTS_COPPER, Tags.Items.INGOTS_IRON, Tags.Items.GEMS_DIAMOND);
-        for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+        for (int tier = 1; tier <= kind.maxTier(); tier++) {
             TagKey<Item> metal = metals.get(tier - 1);
             ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(kind, tier).get()).pattern(" M ")
                     .pattern("MCM").pattern(" M ").define('M', metal).define('C', centre)

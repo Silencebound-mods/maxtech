@@ -12,25 +12,32 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The sampler's upgrades: a range tier and a scan speed tier, 0 to {@link #MAX_TIER}, stored as data components on the
- * sampler and set by crafting it with an upgrade item. The numbers per tier come from the server config. Stateless; any
- * thread.
+ * The sampler's upgrades: a range tier and a scan speed tier, 0 to {@link #MAX_TIER}, and the mineral upgrade (one
+ * tier, lets the sampler sample living mineral specimens), stored as data components on the sampler and set by crafting
+ * it with an upgrade item. The numbers per tier come from the server config. Stateless; any thread.
  */
 public final class SamplerUpgrades {
-    /** Tiers each upgrade has. */
+    /** The most tiers an upgrade has (range and scan speed). */
     public static final int MAX_TIER = 3;
 
     private SamplerUpgrades() {
     }
 
-    /** The two upgrades. */
+    /** The upgrades. */
     public enum Kind {
-        RANGE("range"), SPEED("speed");
+        RANGE("range", MAX_TIER), SPEED("speed", MAX_TIER), MINERAL("mineral", 1);
 
         private final String id;
+        private final int maxTier;
 
-        Kind(String id) {
+        Kind(String id, int maxTier) {
             this.id = id;
+            this.maxTier = maxTier;
+        }
+
+        /** The highest tier of this upgrade, 1 to {@link #MAX_TIER}. */
+        public int maxTier() {
+            return maxTier;
         }
 
         /** The name in item ids and lang keys. */
@@ -40,19 +47,23 @@ public final class SamplerUpgrades {
 
         /** The component holding this upgrade's tier. */
         public DataComponentType<Integer> component() {
-            return (this == RANGE ? FarmsContent.SAMPLER_RANGE_TIER : FarmsContent.SAMPLER_SPEED_TIER).get();
+            return switch (this) {
+                case RANGE -> FarmsContent.SAMPLER_RANGE_TIER.get();
+                case SPEED -> FarmsContent.SAMPLER_SPEED_TIER.get();
+                case MINERAL -> FarmsContent.SAMPLER_MINERAL_TIER.get();
+            };
         }
     }
 
     /** The tier of {@code kind} in {@code components}; 0 when not upgraded. */
     public static int tier(DataComponentHolder components, Kind kind) {
         Integer stored = components.get(kind.component());
-        return stored == null ? 0 : Mth.clamp(stored, 0, MAX_TIER);
+        return stored == null ? 0 : Mth.clamp(stored, 0, kind.maxTier());
     }
 
     /** Sets the tier of {@code kind} on {@code sampler}; 0 removes the component. */
     public static void setTier(ItemStack sampler, Kind kind, int tier) {
-        int clamped = Mth.clamp(tier, 0, MAX_TIER);
+        int clamped = Mth.clamp(tier, 0, kind.maxTier());
         if (clamped == 0) {
             sampler.remove(kind.component());
         } else {
@@ -60,17 +71,27 @@ public final class SamplerUpgrades {
         }
     }
 
-    /** Whether an upgrade of {@code tier} may replace one of tier {@code current}: only a higher one. */
-    public static boolean canApply(int current, int tier) {
-        return tier > current && tier <= MAX_TIER;
+    /**
+     * Whether an upgrade of {@code kind} at {@code tier} may replace one of tier {@code current}: only a higher one.
+     */
+    public static boolean canApply(Kind kind, int current, int tier) {
+        return tier > current && tier <= kind.maxTier();
+    }
+
+    /** Whether {@code sampler} holds the mineral upgrade, which lets it sample living mineral specimens. */
+    public static boolean hasMineral(DataComponentHolder sampler) {
+        return tier(sampler, Kind.MINERAL) > 0;
     }
 
     /**
      * The tier of {@code kind} that applies for {@code player} when the sampler holds {@code tier}: the highest tier up
      * to it the player's team has researched, 0 for none. Asked once when a sample starts, never per tick; true for
-     * every tier on a client and with research off.
+     * every tier on a client and with research off. The mineral upgrade has no research gate yet (Minerals tab).
      */
     public static int researchedTier(Player player, Kind kind, int tier) {
+        if (kind == Kind.MINERAL) {
+            return Math.min(tier, kind.maxTier());
+        }
         for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {
             FarmsGate gate = kind == Kind.RANGE
                     ? FarmsGates.ofSamplerRange(candidate)
