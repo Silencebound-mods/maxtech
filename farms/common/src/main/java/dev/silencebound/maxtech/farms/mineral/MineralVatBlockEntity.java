@@ -45,9 +45,14 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -69,6 +74,9 @@ import org.jspecify.annotations.Nullable;
  * owner or its place in the lab's order, which the placed block starts afresh. Server thread only.
  */
 public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
+    private static final String SHOWN = "shown";
+    /** The mineral a client draws; null for none. Client only. */
+    private @Nullable ResourceLocation shown;
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -217,6 +225,11 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (slot == SPECIMEN) {
             cultureKnown = false;
             nextRoll = -1;
+            Level at = level;
+            if (at instanceof ServerLevel) {
+                // The renderer shows the culture; only its mineral goes to clients.
+                at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            }
         }
         // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running one is kept otherwise.
         changed();
@@ -731,6 +744,29 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+    }
+
+    /** The mineral to draw in the vat, from the last update on a client; the server reads {@link #mineral()}. */
+    public Optional<ResourceLocation> shownMineral() {
+        return Optional.ofNullable(shown);
+    }
+
+    /** The mineral only; the vat's state stays on the server. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        mineral().ifPresent(id -> tag.putString(SHOWN, id.toString()));
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        shown = tag.contains(SHOWN) ? ResourceLocation.tryParse(tag.getString(SHOWN)) : null;
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override

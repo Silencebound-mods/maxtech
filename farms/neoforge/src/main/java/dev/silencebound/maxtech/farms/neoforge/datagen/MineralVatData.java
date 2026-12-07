@@ -23,6 +23,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
 import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
@@ -36,7 +37,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ModelBuilder;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 import org.jspecify.annotations.Nullable;
@@ -46,13 +49,41 @@ final class MineralVatData {
     private MineralVatData() {
     }
 
-    /** A plain cube from the gel vat's textures: cage sides, collar top, plate floor. */
+    /**
+     * The 5A block (mockup FM4 section 5): casing slabs top and bottom, four corner posts, lab glass sides around the
+     * gel; the culture inside is drawn by the block entity renderer.
+     */
     static void blockModels(BlockStateProvider states) {
         Block vat = MineralVatContent.MINERAL_VAT.get();
-        states.simpleBlockWithItem(vat,
-                states.models().cubeBottomTop("mineral_vat", states.modLoc("block/vat_cage"),
-                        states.modLoc("block/vat_floor"), states.modLoc("block/vat_collar"))
-                        .renderType("minecraft:cutout"));
+        BlockModelBuilder model = states.models().getBuilder("mineral_vat")
+                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
+                .renderType("minecraft:translucent").texture("particle", states.modLoc("block/mineral_vat_casing"))
+                .texture("casing", states.modLoc("block/mineral_vat_casing"))
+                .texture("top", states.modLoc("block/mineral_vat_top"))
+                .texture("glass", states.modLoc("block/lab_glass")).texture("gel", states.modLoc("block/vat_gel"));
+        box(model, 0, 0, 0, 16, 3, 16, "#casing", Direction.values());
+        box(model, 0, 13, 0, 16, 16, 16, "#casing", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST,
+                Direction.DOWN);
+        model.element().from(0, 13, 0).to(16, 16, 16).face(Direction.UP).texture("#top").cullface(Direction.UP).end()
+                .end();
+        for (int x : new int[]{0, 14}) {
+            for (int z : new int[]{0, 14}) {
+                box(model, x, 3, z, x + 2, 13, z + 2, "#casing", Direction.values());
+            }
+        }
+        box(model, 1, 3, 1, 15, 13, 15, "#glass", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
+        box(model, 1.6F, 3, 1.6F, 14.4F, 12, 14.4F, "#gel", Direction.NORTH, Direction.SOUTH, Direction.EAST,
+                Direction.WEST, Direction.UP);
+        states.simpleBlockWithItem(vat, model);
+    }
+
+    private static void box(BlockModelBuilder model, float x0, float y0, float z0, float x1, float y1, float z1,
+            String texture, Direction... faces) {
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0, z0).to(x1, y1, z1);
+        for (Direction face : faces) {
+            element.face(face).texture(texture).end();
+        }
+        element.end();
     }
 
     static void translations(BiConsumer<String, String> add) {
