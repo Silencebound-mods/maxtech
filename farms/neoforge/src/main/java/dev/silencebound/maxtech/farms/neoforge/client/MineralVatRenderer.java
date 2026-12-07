@@ -6,12 +6,27 @@ import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.mineral.MineralPanel;
+import dev.silencebound.maxtech.farms.mineral.MineralPanelLines;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
+import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
+import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,13 +39,20 @@ import org.jspecify.annotations.Nullable;
  * still, in the gel. Nothing is drawn for an empty vat, and nothing is ticked: it is two block models a frame. Client
  * render thread only.
  */
-final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEntity> {
+final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEntity>, HologramPainter {
+    /** How far the panel stands in front of the face it turns to, and above the block, as the gel vat's. */
+    private static final float PANEL_FRONT = 0.1F;
+    private static final float PANEL_RISE = 0.1F;
+
     /** Where the ore stands: on the vat's floor, which is three pixels up. */
     private static final float FLOOR = 3.2F / 16F;
     private static final float ORE_SIZE = 0.3F;
     private static final float SPECIMEN_SIZE = 0.42F;
 
     private final BlockRenderDispatcher blocks;
+    private final VatHologram hologram;
+    /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
+    private @Nullable MineralView current;
     /** The mineral {@link #ore} and {@link #specimen} were looked up for. */
     private @Nullable ResourceLocation known;
     private @Nullable BlockState ore;
@@ -38,6 +60,18 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
 
     MineralVatRenderer(BlockEntityRendererProvider.Context context) {
         this.blocks = context.getBlockRenderDispatcher();
+        this.hologram = new VatHologram(context.getFont());
+    }
+
+    /**
+     * One mineral vat's client state, kept in its render data until the block is removed or unloaded: the hologram
+     * panel with its laid-out lines, made again only when the vat sends new values.
+     */
+    private static final class MineralView {
+        final HologramPanel hologram = new HologramPanel().colour(VatView.MINT).scanlines(true);
+        @Nullable
+        MineralPanel source;
+        VatHologram.Layout layout = VatHologram.Layout.NONE;
     }
 
     @Override
@@ -47,6 +81,75 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
         if (mineral == null) {
             return;
         }
+        drawCulture(mineral, pose, buffers, packedLight);
+        MineralPanel panel = vat.shownPanel();
+        if (panel != null) {
+            drawPanel(vat, panel, partialTick, pose, buffers);
+        }
+    }
+
+    // Identity says whether the block entity received new values since the last frame.
+    @SuppressWarnings("ReferenceEquality")
+    private void drawPanel(MineralVatBlockEntity vat, MineralPanel panel, float partialTick, PoseStack pose,
+            MultiBufferSource buffers) {
+        Level level = vat.getLevel();
+        if (level == null) {
+            return;
+        }
+        MineralView view = vat.renderData() instanceof MineralView existing ? existing : new MineralView();
+        vat.setRenderData(view);
+        if (panel != view.source) {
+            view.source = panel;
+            ResourceLocation id = panel.mineral();
+            view.layout = hologram
+                    .layout(MineralPanelLines.of(panel, id == null ? Component.empty() : SpecimenItem.mineralName(id)));
+        }
+        BlockPos pos = vat.getBlockPos();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double cx = camera.x - pos.getX();
+        double cy = camera.y - pos.getY();
+        double cz = camera.z - pos.getZ();
+        // The side facing the player: the panel turns to it, standing above the block as over a gel vat's box.
+        double dx = cx - 0.5;
+        double dz = cz - 0.5;
+        int side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
+        float y = 1F + PANEL_RISE;
+        switch (side) {
+            case 0 -> view.hologram.anchor(0.5F, y, 1F + PANEL_FRONT);
+            case 1 -> view.hologram.anchor(1F + PANEL_FRONT, y, 0.5F);
+            case 2 -> view.hologram.anchor(0.5F, y, -PANEL_FRONT);
+            default -> view.hologram.anchor(-PANEL_FRONT, y, 0.5F);
+        }
+        view.hologram.size(VatHologram.WIDTH, view.layout.height()).angles(side * 90F, 0F);
+        long gameTime = level.getGameTime();
+        view.hologram.power(Minecraft.getInstance().hitResult instanceof BlockHitResult hit
+                && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos), gameTime);
+        current = view;
+        Holograms.draw(pose, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick, this);
+        current = null;
+    }
+
+    /** The panel's content: the lines of the vat being drawn. */
+    @Override
+    public void paint(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
+        MineralView view = current;
+        if (view != null) {
+            MineralPanel panel = view.source;
+            long tick = (long) Math.floor(time);
+            hologram.paint(view.layout, panel == null ? 0F : panel.progress(tick, time - tick), pose, buffers, height);
+        }
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(MineralVatBlockEntity vat) {
+        // The panel stands above the block, up to its width wide around the block's middle.
+        BlockPos pos = vat.getBlockPos();
+        double reach = VatHologram.WIDTH / 2 + PANEL_FRONT;
+        return new AABB(pos.getX() + 0.5 - reach, pos.getY(), pos.getZ() + 0.5 - reach, pos.getX() + 0.5 + reach,
+                pos.getY() + 1 + PANEL_RISE + VatHologram.MAX_HEIGHT, pos.getZ() + 0.5 + reach);
+    }
+
+    private void drawCulture(ResourceLocation mineral, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         if (!mineral.equals(known)) {
             known = mineral;
             ore = null;

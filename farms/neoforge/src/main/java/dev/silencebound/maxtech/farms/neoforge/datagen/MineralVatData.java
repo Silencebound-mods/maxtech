@@ -12,13 +12,17 @@ import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.mineral.MineralOutput;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlock;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.mineral.MineralPanelLines;
+import dev.silencebound.maxtech.farms.mineral.MineralVatMedium;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
+import dev.silencebound.maxtech.farms.mineral.MineralVatMineral;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
@@ -105,6 +109,27 @@ final class MineralVatData {
                 case RUNNING -> "Culturing";
             });
         }
+        for (MineralVatMineral line : MineralVatMineral.values()) {
+            add.accept(line.translationKey(), switch (line) {
+                case NONE -> "Mineral: none";
+                case PHOSPHORITE -> "Mineral: Phosphorite";
+                case CINDERITE -> "Mineral: Cinderite";
+                case VOID_SALT -> "Mineral: Void Salt";
+                case OTHER -> "Mineral: unknown";
+            });
+        }
+        for (MineralVatMedium line : MineralVatMedium.values()) {
+            if (line == MineralVatMedium.NONE) {
+                add.accept(line.translationKey(), "Medium: none needed");
+                continue;
+            }
+            String name = line.name().toLowerCase(Locale.ROOT);
+            String need = name.substring(0, name.indexOf('_'));
+            String tank = name.substring(name.indexOf('_') + 1);
+            add.accept(line.translationKey(), "Medium: " + need + " (tank: " + tank + ")");
+        }
+        add.accept(MineralPanelLines.STABILITY_KEY, "Stability %s");
+        add.accept(MineralPanelLines.ROLLS_KEY, "%s rolls/h");
         String config = MaxtechFarms.MOD_ID + ".configuration.minerals";
         add.accept(config, "Mineral vats");
         add.accept(config + ".cycleTicks", "Cycle (ticks)");

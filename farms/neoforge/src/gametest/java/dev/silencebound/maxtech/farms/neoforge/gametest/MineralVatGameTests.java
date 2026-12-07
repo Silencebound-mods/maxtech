@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.mineral.MineralCultures;
+import dev.silencebound.maxtech.farms.mineral.MineralPanel;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
@@ -98,6 +99,8 @@ public final class MineralVatGameTests {
                     new Test(MineralVatGameTests::saveMidCycle, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_shows_mineral",
                     new Test(MineralVatGameTests::showsMineral, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_panel_sent_on_change",
+                    new Test(MineralVatGameTests::panelSentOnChange, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_drop_keeps_contents",
                     new Test(MineralVatGameTests::dropKeepsContents, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_certain_full", new Test(MineralVatGameTests::certainFull, SUCCEED, SUCCEED_VALUES)),
@@ -276,7 +279,7 @@ public final class MineralVatGameTests {
         CompoundTag tag = vat.getUpdateTag(helper.getLevel().registryAccess());
         helper.assertValueEqual(tag.getString("shown"), BedContent.specimen(MineralBed.CINDERITE).id().toString(),
                 "the mineral sent");
-        helper.assertValueEqual(tag.size(), 1, "keys sent");
+        helper.assertValueEqual(tag.size(), 2, "keys sent: the mineral and the panel");
         MineralVatBlockEntity client = mineralVat(helper, VAT_2, MineralBed.PHOSPHORITE);
         client.handleUpdateTag(tag, helper.getLevel().registryAccess());
         helper.assertValueEqual(client.shownMineral().orElse(null), BedContent.specimen(MineralBed.CINDERITE).id(),
@@ -284,6 +287,49 @@ public final class MineralVatGameTests {
         vat.setSpecimen(ItemStack.EMPTY);
         helper.assertTrue(vat.getUpdateTag(helper.getLevel().registryAccess()).isEmpty(), "nothing for an empty vat");
         helper.succeed();
+    }
+
+    /**
+     * A culturing vat sends its hologram panel in the update tag, and a client block entity holds it: the mineral, the
+     * status, the cycle, the rolls an hour and the phase of the next roll. Two rolls later nothing more was sent; a
+     * speed card sends the shorter cycle.
+     */
+    private static void panelSentOnChange(GameTestHelper helper) {
+        lab(helper, MediumTier.BASIC, 100_000, 100_000);
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        int[] sent = new int[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> {
+                    MineralPanel panel = clientPanel(helper, vat);
+                    helper.assertValueEqual(panel.mineral(), BedContent.specimen(MineralBed.PHOSPHORITE).id(),
+                            "the mineral");
+                    helper.assertValueEqual(panel.status(), MineralVatStatus.RUNNING, "running");
+                    helper.assertValueEqual(panel.cycleTicks(), cycle(), "the cycle");
+                    helper.assertValueEqual(panel.chancePercent(), 100, "the chance");
+                    helper.assertTrue(panel.rollsPerHour() > 0, "rolls an hour");
+                    helper.assertValueEqual(panel.phase(), Math.floorMod(vat.nextRoll(), (long) cycle()), "the phase");
+                    sent[0] = vat.updatesSent();
+                }).thenWaitUntil(() -> helper.assertTrue(RollGameTests.rolls(helper).rolled() >= 2, "two rolls"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(vat.updatesSent(), sent[0], "nothing sent from cycle to cycle");
+                    vat.slots().set(MineralVatBlockEntity.UPGRADE_FIRST,
+                            UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 2));
+                }).thenWaitUntil(() -> helper.assertTrue(vat.updatesSent() > sent[0], "the change was sent"))
+                .thenExecute(() -> helper.assertValueEqual(clientPanel(helper, vat).cycleTicks(),
+                        cycle() * 100 / FarmsServerConfig.upgradesSpeedPercent(2), "the shorter cycle"))
+                .thenSucceed();
+    }
+
+    /** The panel a client holds after reading {@code vat}'s update tag. */
+    private static MineralPanel clientPanel(GameTestHelper helper, MineralVatBlockEntity vat) {
+        CompoundTag tag = vat.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertTrue(tag.contains("panel"), "the update tag carries the panel");
+        MineralVatBlockEntity client = new MineralVatBlockEntity(BlockPos.ZERO,
+                MineralVatContent.MINERAL_VAT.get().defaultBlockState());
+        client.handleUpdateTag(tag, helper.getLevel().registryAccess());
+        MineralPanel panel = client.shownPanel();
+        helper.assertTrue(panel != null, "the client holds the panel");
+        return java.util.Objects.requireNonNull(panel);
     }
 
     /**

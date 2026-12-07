@@ -75,8 +75,16 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
     private static final String SHOWN = "shown";
+    private static final String PANEL = "panel";
     /** The mineral a client draws; null for none. Client only. */
     private @Nullable ResourceLocation shown;
+    /** What the hologram panel shows, as of the last {@link #refreshLook}; the server's. */
+    private final MineralPanel panel = new MineralPanel();
+    /** The panel a client draws, as last received; null on the server and while the vat holds no mineral. */
+    private @Nullable MineralPanel shownPanel;
+    /** The client renderer's state for this vat; never on a dedicated server, never saved. */
+    private @Nullable Object renderData;
+    private int updatesSent;
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -241,6 +249,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (current != null && current.isAlive()) {
             current.vatChanged();
         }
+        refreshLook();
     }
 
     // ---- lab
@@ -277,11 +286,15 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     @Override
     public void setLab(LabNetwork network, boolean joined) {
         if (joined) {
-            lab = network;
+            if (lab != network) {
+                lab = network;
+                refreshLook();
+            }
         } else if (lab == network) {
             lab = null;
             if (level != null && isAlive()) {
                 LabTubes.neighbourChanged(level, worldPosition);
+                refreshLook();
             }
         }
     }
@@ -317,9 +330,45 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         return boosting;
     }
 
-    /** The block shows no state of its own; its screen reads the state live. */
+    /**
+     * Sends the hologram panel's values ({@link MineralPanel}) to clients when they changed; the lab calls it when its
+     * state or this vat's cycle changes, so an idle vat does nothing.
+     */
     @Override
     public void refreshLook() {
+        Level at = level;
+        if (!(at instanceof ServerLevel) || !alive) {
+            return;
+        }
+        if (panel.update(this, MineralVatStatus.of(this))) {
+            updatesSent++;
+            at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The panel's values a client draws, or null: none received yet, or the vat holds no mineral. */
+    public @Nullable MineralPanel shownPanel() {
+        return shownPanel;
+    }
+
+    /** The server's panel values, as of the last {@link #refreshLook}; for tests. */
+    public MineralPanel panel() {
+        return panel;
+    }
+
+    /** How many updates this block sent to clients for its panel; for tests. */
+    public int updatesSent() {
+        return updatesSent;
+    }
+
+    /** The client renderer's state for this vat; null until the renderer sets it. Client render thread. */
+    public @Nullable Object renderData() {
+        return renderData;
+    }
+
+    /** Keeps the client renderer's state for this vat until the block is removed or unloaded. */
+    public void setRenderData(@Nullable Object data) {
+        renderData = data;
     }
 
     @Override
@@ -684,6 +733,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public void setRemoved() {
+        renderData = null;
         leave();
         super.setRemoved();
     }
@@ -756,12 +806,20 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         mineral().ifPresent(id -> tag.putString(SHOWN, id.toString()));
+        if (mineral().isPresent()) {
+            // The first update of a vat that never ran has no panel yet.
+            panel.update(this, MineralVatStatus.of(this));
+            CompoundTag values = new CompoundTag();
+            panel.write(values);
+            tag.put(PANEL, values);
+        }
         return tag;
     }
 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         shown = tag.contains(SHOWN) ? ResourceLocation.tryParse(tag.getString(SHOWN)) : null;
+        shownPanel = shown != null && tag.contains(PANEL) ? MineralPanel.read(tag.getCompound(PANEL)) : null;
     }
 
     @Override

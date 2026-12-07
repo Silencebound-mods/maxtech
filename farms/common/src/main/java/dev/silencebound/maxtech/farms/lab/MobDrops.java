@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
 import io.netty.buffer.ByteBuf;
@@ -83,19 +84,29 @@ public final class MobDrops {
                 (payload, player) -> accept(payload));
     }
 
-    /** The server's summary for its current data, made on first use after a load. Server thread. */
+    /**
+     * The server's summary for its current data, made on first use after a load, with the mineral cultures' outputs
+     * under their specimen block's id. Server thread.
+     */
     // The holder is compared by identity: a reload makes a new one.
     @SuppressWarnings("ReferenceEquality")
     public static Payload payload(ServerLevel level) {
         ReloadableServerRegistries.Holder registries = level.getServer().reloadableRegistries();
         Payload current = made;
-        if (current != null && madeFor == registries) {
+        if (current == null || madeFor != registries) {
+            current = summarise(level);
+            made = current;
+            madeFor = registries;
+        }
+        // The mineral cultures are few and depend on the material mode, so they are added fresh to each send.
+        List<Mob> minerals = MineralCultures.summary();
+        if (minerals.isEmpty()) {
             return current;
         }
-        current = summarise(level);
-        made = current;
-        madeFor = registries;
-        return current;
+        List<Mob> all = new ArrayList<>(current.mobs().size() + minerals.size());
+        all.addAll(current.mobs());
+        all.addAll(minerals);
+        return new Payload(all);
     }
 
     /** Forgets the server's summary; the server stopped. */

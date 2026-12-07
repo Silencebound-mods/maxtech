@@ -42,6 +42,8 @@ public final class MineralVatMenu {
     private static final int SLOT_COLUMN = MineralVatBlockEntity.UPGRADES * Layout.SLOT;
     private static final int FILTER_COLUMNS = 4;
     private static final int INFO_WIDTH = 136;
+    /** The culture, upgrade and filter columns together: two slot columns and the gap between them. */
+    private static final int LEFT_WIDTH = SLOT_COLUMN + Layout.GAP + FILTER_COLUMNS * Layout.SLOT;
     /** How far from the block a player may stand with the screen open, as vanilla's block screens. */
     private static final double REACH = 8.0;
 
@@ -55,6 +57,8 @@ public final class MineralVatMenu {
     public final SlotNotes<VatCardNote> cardNotes;
     public final FilterValue filter;
     public final EnumValue<MineralVatStatus> status;
+    public final EnumValue<MineralVatMineral> mineral;
+    public final EnumValue<MineralVatMedium> medium;
     /** 1 while the vat holds a culture it can grow, else 0: the number lines show only then. */
     public final IntValue culturing;
     public final IntValue chancePercent;
@@ -79,6 +83,8 @@ public final class MineralVatMenu {
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, MineralVatBlockEntity::filter,
                     MineralVatBlockEntity::setFilter);
             h.status = m.enumValue(MineralVatStatus.class, MineralVatStatus::of);
+            h.mineral = m.enumValue(MineralVatMineral.class, MineralVatMineral::of);
+            h.medium = m.enumValue(MineralVatMedium.class, MineralVatMedium::of);
             h.culturing = m.intValue(vat -> vat.culture() == null ? 0 : 1);
             h.chance = m.intValue(MineralVatMenu::chancePercent);
             h.cycle = m.intValue(MineralVatMenu::cycleSeconds);
@@ -97,28 +103,41 @@ public final class MineralVatMenu {
             m.validWhile(MineralVatMenu::stillValid);
             m.theme(HubMenu.THEME);
             m.title(TITLE_KEY);
-            m.layout(Layout.column(
-                    Layout.row(Layout.column(Layout.SMALL_GAP, Layout.label(CULTURE_KEY, SLOT_COLUMN),
-                            Layout.slots(h.specimen, 1, 1), Layout.label(VatMenu.UPGRADES_KEY, SLOT_COLUMN),
-                            Layout.slots(h.upgrades, MineralVatBlockEntity.UPGRADES, 1)),
+            m.layout(
+                    Layout.column(
+                            Layout.row(
+                                    Layout.column(Layout.SMALL_GAP,
+                                            Layout.row(
+                                                    Layout.column(Layout.SMALL_GAP,
+                                                            Layout.label(CULTURE_KEY, SLOT_COLUMN),
+                                                            Layout.slots(h.specimen, 1, 1),
+                                                            Layout.label(VatMenu.UPGRADES_KEY, SLOT_COLUMN),
+                                                            Layout.slots(h.upgrades, MineralVatBlockEntity.UPGRADES,
+                                                                    1)),
+                                                    Layout.column(Layout.SMALL_GAP,
+                                                            Layout.label(VatMenu.FILTER_KEY,
+                                                                    FILTER_COLUMNS * Layout.SLOT),
+                                                            Layout.filter(h.filter, FILTER_COLUMNS))),
+                                            Layout.status(h.mineral, LEFT_WIDTH), Layout.status(h.medium, LEFT_WIDTH)),
+                                    Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
+                                            Layout.value(h.lockedCards, VatMenu.LOCKED_CARDS_KEY, INFO_WIDTH,
+                                                    h.lockedCards),
+                                            Layout.value(h.chance, VatMenu.CHANCE_KEY, INFO_WIDTH, h.culturing),
+                                            Layout.value(h.cycle, VatMenu.CYCLE_KEY, INFO_WIDTH, h.culturing),
+                                            Layout.value(h.nutrient, VatMenu.NUTRIENT_KEY, INFO_WIDTH, h.culturing),
+                                            Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode,
+                                            Layout.status(h.rateNote, INFO_WIDTH))),
                             Layout.column(Layout.SMALL_GAP,
-                                    Layout.label(VatMenu.FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
-                                    Layout.filter(h.filter, FILTER_COLUMNS)),
-                            Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
-                                    Layout.value(h.lockedCards, VatMenu.LOCKED_CARDS_KEY, INFO_WIDTH, h.lockedCards),
-                                    Layout.value(h.chance, VatMenu.CHANCE_KEY, INFO_WIDTH, h.culturing),
-                                    Layout.value(h.cycle, VatMenu.CYCLE_KEY, INFO_WIDTH, h.culturing),
-                                    Layout.value(h.nutrient, VatMenu.NUTRIENT_KEY, INFO_WIDTH, h.culturing),
-                                    Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode,
-                                    Layout.status(h.rateNote, INFO_WIDTH))),
-                    Layout.column(Layout.SMALL_GAP, Layout.label(VatMenu.INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
-                            Layout.playerInventory())));
+                                    Layout.label(VatMenu.INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
+                                    Layout.playerInventory())));
         });
         specimen = h.specimen;
         upgrades = h.upgrades;
         cardNotes = h.cardNotes;
         filter = h.filter;
         status = h.status;
+        mineral = h.mineral;
+        medium = h.medium;
         culturing = h.culturing;
         chancePercent = h.chance;
         cycleSeconds = h.cycle;
@@ -185,6 +204,8 @@ public final class MineralVatMenu {
         SlotNotes<VatCardNote> cardNotes;
         FilterValue filter;
         EnumValue<MineralVatStatus> status;
+        EnumValue<MineralVatMineral> mineral;
+        EnumValue<MineralVatMedium> medium;
         IntValue culturing;
         IntValue chance;
         IntValue cycle;
