@@ -7,20 +7,26 @@ import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * The bio-forge and its materials (FM4 item 3): biomass (crafted from organic items), nitrate dust (the byproduct of
- * raw cinderite in the forge) and the four alloy ingots, bio-bronze, verdant steel, ember alloy and void alloy.
+ * The bio-forge and its materials (FM4 items 3 and 4): biomass (crafted from organic items), nitrate dust (the
+ * byproduct of raw cinderite in the forge), the four alloy ingots, bio-bronze, verdant steel, ember alloy and void
+ * alloy, bioplastic (smelted from biomass) and lab glass (bioplastic and glass, crafted).
  */
 public final class BioForgeContent {
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechFarms.MOD_ID, Registries.ITEM);
@@ -50,6 +56,22 @@ public final class BioForgeContent {
     public static final RegistryEntry<Item, Item> EMBER_ALLOY_INGOT = item("ember_alloy_ingot");
     public static final RegistryEntry<Item, Item> VOID_ALLOY_INGOT = item("void_alloy_ingot");
 
+    /** Two biomass smelted in the forge. */
+    public static final RegistryEntry<Item, Item> BIOPLASTIC = item("bioplastic");
+
+    /** Clear like glass, with a lab frame: drops nothing without silk touch, as glass does. */
+    public static final RegistryEntry<Block, TransparentBlock> LAB_GLASS = BLOCKS.register("lab_glass",
+            (ResourceLocation id) -> new TransparentBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
+                    .strength(0.3F).sound(SoundType.GLASS).noOcclusion().isValidSpawn(BioForgeContent::never)
+                    .isRedstoneConductor(BioForgeContent::never).isSuffocating(BioForgeContent::never)
+                    .isViewBlocking(BioForgeContent::never)));
+    public static final RegistryEntry<Item, BlockItem> LAB_GLASS_ITEM = blockItem("lab_glass", LAB_GLASS);
+
+    /** {@code c:plastics/bio}, under {@code c:plastics}. */
+    public static final TagKey<Item> PLASTICS_BIO = common("plastics/bio");
+    /** {@code c:plastics}. */
+    public static final TagKey<Item> PLASTICS = common("plastics");
+
     /** {@code c:dusts/nitrate}. */
     public static final TagKey<Item> DUSTS_NITRATE = common("dusts/nitrate");
 
@@ -74,6 +96,14 @@ public final class BioForgeContent {
     public static TagKey<Item> ingotTag(RegistryEntry<Item, Item> alloy) {
         String path = alloy.id().getPath();
         return common("ingots/" + path.substring(0, path.length() - "_ingot".length()));
+    }
+
+    private static boolean never(BlockState state, BlockGetter level, BlockPos pos) {
+        return false;
+    }
+
+    private static boolean never(BlockState state, BlockGetter level, BlockPos pos, EntityType<?> type) {
+        return false;
     }
 
     private static TagKey<Item> common(String path) {

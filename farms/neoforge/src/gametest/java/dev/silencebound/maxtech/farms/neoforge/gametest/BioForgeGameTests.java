@@ -89,6 +89,7 @@ public final class BioForgeGameTests {
             Map.entry("bio_forge_cinderite_nitrate",
                     helper -> smelts(helper, new ItemStack(MaterialContent.RAW_CINDERITE.get()), ItemStack.EMPTY,
                             MaterialContent.CINDERITE_INGOT.get(), BioForgeContent.NITRATE_DUST.get())),
+            Map.entry("bio_forge_bioplastic", BioForgeGameTests::bioplastic),
             Map.entry("bio_forge_fuel_runs_out", BioForgeGameTests::fuelRunsOut),
             Map.entry("bio_forge_save_mid_smelt", BioForgeGameTests::saveMidSmelt),
             Map.entry("bio_forge_hoppers", BioForgeGameTests::hoppers),
@@ -169,6 +170,29 @@ public final class BioForgeGameTests {
                         helper.assertValueEqual(forge.status(), BioForgeStatus.NO_RECIPE, "metal alone");
                     }
                     helper.assertFalse(helper.getBlockState(FORGE).getValue(BioForgeBlock.LIT), "dark when done");
+                }).thenSucceed();
+    }
+
+    /** Two biomass in one input slot smelt to one bioplastic; a single biomass makes none. */
+    private static void bioplastic(GameTestHelper helper) {
+        BioForgeBlockEntity forge = forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(BioForgeContent.BIOMASS.get(), 3));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount(),
+                        1, "bioplastic after one smelt"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            forge.slots().stack(BioForgeBlockEntity.RESULT).is(BioForgeContent.BIOPLASTIC.get()),
+                            "result " + forge.slots().stack(BioForgeBlockEntity.RESULT));
+                    helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).getCount(), 1,
+                            "two biomass used");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).isEmpty(), "no byproduct");
+                }).thenIdle(SMELT + 5).thenExecute(() -> {
+                    helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount(), 1,
+                            "one biomass left makes no second sheet");
+                    helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).getCount(), 1,
+                            "the last biomass stays");
                 }).thenSucceed();
     }
 

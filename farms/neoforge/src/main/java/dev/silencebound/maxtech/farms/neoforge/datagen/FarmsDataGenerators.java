@@ -98,6 +98,8 @@ final class FarmsDataGenerators {
             // Like the mixer, the bio-forge adds its slots, smelt and burning biomass in its own getDrops.
             add(BioForgeContent.BIO_FORGE.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(BioForgeContent.BIO_FORGE.get()))));
+            // Unlike glass, lab glass always drops itself (owner 2026-12-07).
+            dropSelf(BioForgeContent.LAB_GLASS.get());
             // A cage block drops itself, plain.
             dropSelf(FarmsContent.VAT_CAGE.get());
             // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
@@ -161,7 +163,8 @@ final class FarmsDataGenerators {
         protected Iterable<Block> getKnownBlocks() {
             List<Block> known = new ArrayList<>(List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
                     FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
-                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get()));
+                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(),
+                    BioForgeContent.LAB_GLASS.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

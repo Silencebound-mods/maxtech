@@ -1,0 +1,19 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "maxtech_farms:biomass"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:bioplastic"
+      }
+    }
+  ]
+}
