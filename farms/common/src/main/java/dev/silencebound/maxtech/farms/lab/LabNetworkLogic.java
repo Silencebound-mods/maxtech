@@ -40,7 +40,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<LabHubBlockEntity> hubs = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
-    private final ObjectArrayList<LabSpecimen> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
@@ -121,14 +121,14 @@ final class LabNetworkLogic implements NetworkLogic {
     }
 
     /**
-     * Looks at every tube's neighbours for hubs, ports, mixers, benches and vats, marks the tube faces towards them and
-     * hands what it found to the lab. Runs on topology and neighbour events only.
+     * Looks at every tube's neighbours for hubs, ports, mixers, benches and specimen blocks, marks the tube faces
+     * towards them and hands what it found to the lab. Runs on topology and neighbour events only.
      */
     private void rescan(Network network, LabNetwork lab) {
         hubs.clear();
         ports.clear();
         mixers.clear();
-        vats.clear();
+        specimens.clear();
         benches.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
@@ -140,11 +140,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 scanTube(tube, pos);
             }
         }
-        lab.update(hubs, ports, mixers, vats, benches);
+        lab.update(hubs, ports, mixers, specimens, benches);
         hubs.clear();
         ports.clear();
         mixers.clear();
-        vats.clear();
+        specimens.clear();
         benches.clear();
         lab.refreshContents(graph());
     }
@@ -199,18 +199,15 @@ final class LabNetworkLogic implements NetworkLogic {
                 GelVat vat = VatCage.vatAt(level, BlockPos.of(next)).orElse(null);
                 if (vat != null) {
                     faces |= bit;
-                    if (!vats.contains(vat)) {
-                        vats.add(vat);
+                    if (!specimens.contains(vat)) {
+                        specimens.add(vat);
                     }
                 }
-            } else {
-                // Other kinds of specimen block, found by their finders.
-                LabSpecimen specimen = LabSpecimenFinders.find(level, next, neighbour);
-                if (specimen != null) {
-                    faces |= bit;
-                    if (!vats.contains(specimen)) {
-                        vats.add(specimen);
-                    }
+            } else if (neighbour instanceof LabSpecimen specimen && !neighbour.isRemoved()) {
+                // Single-block kinds (the mineral vat) are their own block entity.
+                faces |= bit;
+                if (!specimens.contains(specimen)) {
+                    specimens.add(specimen);
                 }
             }
         }

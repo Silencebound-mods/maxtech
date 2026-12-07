@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bottom": "maxtech_farms:block/vat_floor",
+    "side": "maxtech_farms:block/vat_cage",
+    "top": "maxtech_farms:block/vat_collar"
+  }
+}

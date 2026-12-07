@@ -20,6 +20,11 @@ public enum VatCardNote implements MenuSlotNote {
         return (vat.lockedCards() >> (slot - GelVat.UPGRADE_FIRST) & 1) != 0 ? NEEDS_RESEARCH : NONE;
     }
 
+    /** The note of the {@code index}th upgrade slot (from 0) of a block whose locked cards are {@code lockedCards}. */
+    public static VatCardNote of(int lockedCards, int index) {
+        return (lockedCards >> index & 1) != 0 ? NEEDS_RESEARCH : NONE;
+    }
+
     @Override
     public String translationKey() {
         return key;

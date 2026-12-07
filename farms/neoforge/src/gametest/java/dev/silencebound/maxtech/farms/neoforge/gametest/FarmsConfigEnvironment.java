@@ -5,7 +5,10 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.material.MaterialMode;
+import dev.silencebound.maxtech.farms.material.MaterialSwitch;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.registries.Registries;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -43,6 +46,11 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
     private static final String RESEARCH_MODE = "research.mode";
     /** The overrides of a batch that sets nothing; a test that changes overrides mid-batch goes back to these. */
     static final Map<String, Object> BASE = Map.of(RESEARCH_MODE, "off");
+    /**
+     * The material switch, which lives in the common config: a batch that names it runs in that mode
+     * ({@link MaterialSwitch#overrideMode}), restored in teardown.
+     */
+    static final String MATERIALS_MODE = "materials.mode";
 
     /** Config values for {@code batch} that make every cycle succeed, for tests about costs, timing and loot. */
     static FarmsConfigEnvironment alwaysSucceeds(String batch) {
@@ -68,6 +76,10 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
         }
         Map<String, Object> overrides = new HashMap<>();
         for (int i = 0; i < paths.length; i++) {
+            if (paths[i].equals(MATERIALS_MODE)) {
+                MaterialSwitch.overrideMode(MaterialMode.valueOf(values[i].toUpperCase(Locale.ROOT)));
+                continue;
+            }
             Object parsed;
             try {
                 parsed = Integer.parseInt(values[i]);
@@ -84,6 +96,7 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
     @Override
     public void teardown(ServerLevel level, Object previous) {
         FarmsServerConfig.clearTestOverrides();
+        MaterialSwitch.overrideMode(null);
     }
 
     @Override

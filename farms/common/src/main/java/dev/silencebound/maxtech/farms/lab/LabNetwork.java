@@ -77,7 +77,7 @@ public final class LabNetwork {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     /** Every kind of specimen block in one list, in {@link #PLACEMENT_ORDER}. */
-    private final ObjectArrayList<LabSpecimen> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     /** Placement time, then position. */
     private static final Comparator<LabSpecimen> PLACEMENT_ORDER = Comparator.comparingLong(LabSpecimen::placedAt)
@@ -185,8 +185,8 @@ public final class LabNetwork {
     }
 
     /** Specimen blocks in this lab, every kind. */
-    public int vatCount() {
-        return vats.size();
+    public int specimenCount() {
+        return specimens.size();
     }
 
     /**
@@ -195,16 +195,16 @@ public final class LabNetwork {
      */
     public boolean isOverVatLimit(LabSpecimen vat) {
         int max = FarmsServerConfig.limitsMaxVatsPerLab();
-        if (max <= 0 || vats.size() <= max) {
+        if (max <= 0 || specimens.size() <= max) {
             return false;
         }
-        int index = vats.indexOf(vat);
+        int index = specimens.indexOf(vat);
         return index >= max;
     }
 
     /** The specimen blocks the lab took, as of its last look at the tubes, in placement order; live, read only. */
     ObjectArrayList<LabSpecimen> specimens() {
-        return vats;
+        return specimens;
     }
 
     /** The lab's rolls task: its specimens' batched rolls into the hub's output. */
@@ -348,7 +348,7 @@ public final class LabNetwork {
      * let go.
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
-            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundVats,
+            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundSpecimens,
             ObjectArrayList<ExperimentBenchBlockEntity> foundBenches) {
         dirty = false;
         LabHubBlockEntity chosen = null;
@@ -424,27 +424,27 @@ public final class LabNetwork {
             bench.setLab(this, true);
             benches.add(bench);
         }
-        boolean hadVats = !vats.isEmpty();
-        for (int i = 0; i < vats.size(); i++) {
-            LabSpecimen old = vats.get(i);
-            if (!foundVats.contains(old)) {
+        boolean hadSpecimens = !specimens.isEmpty();
+        for (int i = 0; i < specimens.size(); i++) {
+            LabSpecimen old = specimens.get(i);
+            if (!foundSpecimens.contains(old)) {
                 old.setLab(this, false);
             }
         }
-        vats.clear();
-        for (int i = 0; i < foundVats.size(); i++) {
-            LabSpecimen vat = foundVats.get(i);
-            if (vat.isFreeFor(this)) {
-                vat.setLab(this, true);
-                vats.add(vat);
+        specimens.clear();
+        for (int i = 0; i < foundSpecimens.size(); i++) {
+            LabSpecimen specimen = foundSpecimens.get(i);
+            if (specimen.isFreeFor(this)) {
+                specimen.setLab(this, true);
+                specimens.add(specimen);
             }
         }
-        // Placement order, saved with the vats, so the vat refused by limits.maxVatsPerLab is the newest, after a
+        // Placement order, saved with the blocks, so the block refused by limits.maxVatsPerLab is the newest, after a
         // reload too.
-        vats.sort(PLACEMENT_ORDER);
+        specimens.sort(PLACEMENT_ORDER);
         successors.clear();
-        // A lab without vats has nothing to roll: its task stays asleep and costs the group nothing.
-        if (hadVats || !vats.isEmpty()) {
+        // A lab without specimen blocks has nothing to roll: its task stays asleep and costs the group nothing.
+        if (hadSpecimens || !specimens.isEmpty()) {
             rolls.changed();
         }
     }
@@ -583,10 +583,10 @@ public final class LabNetwork {
             benches.get(i).setLab(this, false);
         }
         benches.clear();
-        for (int i = 0; i < vats.size(); i++) {
-            vats.get(i).setLab(this, false);
+        for (int i = 0; i < specimens.size(); i++) {
+            specimens.get(i).setLab(this, false);
         }
-        vats.clear();
+        specimens.clear();
         TaskGroup group = rolls.group();
         if (group != null) {
             group.remove(rolls);

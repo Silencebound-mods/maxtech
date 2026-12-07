@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
@@ -66,6 +67,8 @@ final class FarmsDataGenerators {
                 MaterialSwitchData.worldgenConditions());
         event.createProvider((output, registries) -> new MaterialSwitchData.StandInProvider(output, registries,
                 event.getExistingFileHelper()));
+        event.createProvider((output, registries) -> new MineralVatData.CultureProvider(output, registries,
+                event.getExistingFileHelper()));
     }
 
     private static void research(BootstrapContext<ResearchEntry> context) {
@@ -104,6 +107,10 @@ final class FarmsDataGenerators {
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(BioForgeContent.BIO_FORGE.get()))));
             // Unlike glass, lab glass always drops itself (owner 2026-12-07).
             dropSelf(BioForgeContent.LAB_GLASS.get());
+            // Like the mixer, the mineral vat adds its specimen, cards and settings in its own getDrops.
+            add(MineralVatContent.MINERAL_VAT.get(),
+                    LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                            .add(LootItem.lootTableItem(MineralVatContent.MINERAL_VAT.get()))));
             // A cage block drops itself, plain.
             dropSelf(FarmsContent.VAT_CAGE.get());
             // The controller drops itself; its getDrops adds the vat's settings, and the vat drops its contents.
@@ -167,8 +174,8 @@ final class FarmsDataGenerators {
         protected Iterable<Block> getKnownBlocks() {
             List<Block> known = new ArrayList<>(List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
                     FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
-                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(),
-                    BioForgeContent.LAB_GLASS.get()));
+                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(), BioForgeContent.LAB_GLASS.get(),
+                    MineralVatContent.MINERAL_VAT.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

@@ -704,7 +704,7 @@ public final class VatCageGameTests {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.lab().isPresent(), "the vat joined"))
                 .thenExecute(() -> {
                     LabNetwork lab = vat.lab().orElseThrow();
-                    helper.assertValueEqual(lab.vatCount(), 1, "vats in the lab");
+                    helper.assertValueEqual(lab.specimenCount(), 1, "vats in the lab");
                     helper.assertFalse(lab.isOverVatLimit(vat), "the vat is within the limit");
                 }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(() -> helper.assertValueEqual(VatStatus.of(vat), VatStatus.RUNNING, "status"))

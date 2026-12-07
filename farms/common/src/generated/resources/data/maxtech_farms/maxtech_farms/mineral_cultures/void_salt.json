@@ -1,0 +1,16 @@
+{
+  "medium": "advanced",
+  "outputs": [
+    {
+      "item": "maxtech_farms:void_salt",
+      "max": 2,
+      "stand_in_for": "c:gems/void_salt"
+    },
+    {
+      "chance": 0.05,
+      "item": "maxtech_farms:raw_vitrium",
+      "stand_in_for": "c:ingots/vitrium"
+    }
+  ],
+  "specimen": "maxtech_farms:void_bloom"
+}

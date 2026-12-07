@@ -120,6 +120,7 @@ final class MaterialSwitchData {
             tag(FarmsOre.VITRIUM.id(), MaterialTags.item("ingots", FarmsOre.VITRIUM), Tags.Items.GEMS_AMETHYST);
             item(FarmsOre.PHOSPHORITE.id(), MaterialTags.item("gems", FarmsOre.PHOSPHORITE), Items.BONE_MEAL);
             item(FarmsOre.VOID_SALT.id(), MaterialTags.item("gems", FarmsOre.VOID_SALT), Items.CHORUS_FRUIT);
+            item("nitrate", BioForgeContent.DUSTS_NITRATE, Items.GUNPOWDER);
             List<TagKey<Item>> alloyStandIns = List.of(Tags.Items.INGOTS_COPPER, Tags.Items.INGOTS_IRON,
                     Tags.Items.INGOTS_GOLD, Tags.Items.GEMS_DIAMOND);
             for (int i = 0; i < alloyStandIns.size(); i++) {

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.registry;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
@@ -67,6 +68,7 @@ public final class FarmsCreativeTab {
                                 output.accept(bed.get());
                             }
                         }
+                        output.accept(MineralVatContent.MINERAL_VAT_ITEM.get());
                         for (RegistryEntry<Item, ? extends Item> forge : BioForgeContent.items()) {
                             if (!MaterialSwitch.turnedOff(forge.get())) {
                                 output.accept(forge.get());

@@ -1,0 +1,16 @@
+{
+  "medium": "enriched",
+  "outputs": [
+    {
+      "item": "maxtech_farms:raw_cinderite",
+      "max": 2,
+      "stand_in_for": "c:ingots/cinderite"
+    },
+    {
+      "chance": 0.1,
+      "item": "maxtech_farms:nitrate_dust",
+      "stand_in_for": "c:dusts/nitrate"
+    }
+  ],
+  "specimen": "maxtech_farms:ember_fungus"
+}

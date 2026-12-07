@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "C": {
+      "item": "minecraft:cauldron"
+    },
+    "G": {
+      "item": "maxtech_farms:lab_glass"
+    },
+    "S": {
+      "item": "maxtech_farms:crystal_seed"
+    }
+  },
+  "pattern": [
+    "BGB",
+    "GSG",
+    "BCB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:mineral_vat"
+  }
+}

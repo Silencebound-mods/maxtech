@@ -91,6 +91,7 @@ final class FarmsModelProvider {
             MaterialData.blockModels(this);
             BedData.blockModels(this);
             BioForgeData.blockModels(this);
+            MineralVatData.blockModels(this);
         }
 
         private void fluid(Block fluid) {

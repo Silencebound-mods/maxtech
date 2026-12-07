@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.farms.lab;
 
 /**
- * A specimen block a lab takes beside its tubes and rolls in its one batched pass ({@link LabRolls}): the gel vat, and
- * later the mineral vat. The lab keeps every kind in one list in placement order, so {@code limits.maxVatsPerLab}
- * counts all kinds together (the newest blocks show the lab full, whatever their kind) and a lab short of nutrient or
- * MU pays the due specimens in that order (owner, 2026-12-07). What a kind rolls, what it costs and what gates it are
- * its own: the pass only asks.
+ * A specimen block a lab takes beside its tubes and rolls in its one batched pass ({@link LabRolls}): the gel vat and
+ * the mineral vat. A single-block kind is its own block entity, which the tubes find by type. The lab keeps every kind
+ * in one list in placement order, so {@code limits.maxVatsPerLab} counts all kinds together (the newest blocks show the
+ * lab full, whatever their kind) and a lab short of nutrient or MU pays the due specimens in that order (owner,
+ * 2026-12-07). What a kind rolls, what it costs and what gates it are its own: the pass only asks.
  * <p>
  * The pass methods take the pass's state ({@link LabPass}) and must not allocate on the way: they run for every
  * specimen of a lab once per pass. Server thread only.

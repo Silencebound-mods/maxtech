@@ -22,5 +22,6 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
         MaterialData.blockTags(this::tag);
         BedData.blockTags(this::tag);
         BioForgeData.blockTags(this::tag);
+        MineralVatData.blockTags(this::tag);
     }
 }
