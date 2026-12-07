@@ -1,0 +1,4 @@
+{
+  "replaces": "c:ingots/zinc",
+  "stand_in": "#c:ingots/copper"
+}

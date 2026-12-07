@@ -41,8 +41,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
     }
 
     @Override
-    protected void buildRecipes(RecipeOutput output, HolderLookup.Provider registries) {
+    protected void buildRecipes(RecipeOutput unswitched, HolderLookup.Provider registries) {
+        // Recipes whose result the vanilla material mode turns off get its condition here.
+        RecipeOutput output = MaterialSwitchData.gate(unswitched, registries);
         MaterialData.recipes(output);
+        MaterialSwitchData.recipes(output);
         BioForgeData.recipes(output, registries);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FarmsContent.SAMPLER.get()).pattern(" B ").pattern("IRI")
                 .pattern(" C ").define('B', Items.GLASS_BOTTLE).define('I', Tags.Items.INGOTS_IRON)

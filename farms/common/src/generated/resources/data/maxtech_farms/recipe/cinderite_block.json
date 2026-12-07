@@ -1,4 +1,13 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_farms:material_mode",
+      "modes": [
+        "full",
+        "light"
+      ]
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {

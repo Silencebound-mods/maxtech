@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.farms.material.MaterialSwitch;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
@@ -19,7 +20,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Farms' creative tab (PRD 8.2: one tab per mod), the only tab that lists Farms' items. Specimens are left out: a
- * specimen without data is no real item.
+ * specimen without data is no real item, and so are the items the material switch turns off
+ * ({@link MaterialSwitch#turnedOff}).
  */
 public final class FarmsCreativeTab {
     public static final String TITLE_KEY = "itemGroup." + MaxtechFarms.MOD_ID;
@@ -56,13 +58,19 @@ public final class FarmsCreativeTab {
                             }
                         }
                         for (RegistryEntry<Item, ? extends Item> material : MaterialContent.items()) {
-                            output.accept(material.get());
+                            if (!MaterialSwitch.turnedOff(material.get())) {
+                                output.accept(material.get());
+                            }
                         }
                         for (RegistryEntry<Item, ? extends Item> bed : BedContent.items()) {
-                            output.accept(bed.get());
+                            if (!MaterialSwitch.turnedOff(bed.get())) {
+                                output.accept(bed.get());
+                            }
                         }
                         for (RegistryEntry<Item, ? extends Item> forge : BioForgeContent.items()) {
-                            output.accept(forge.get());
+                            if (!MaterialSwitch.turnedOff(forge.get())) {
+                                output.accept(forge.get());
+                            }
                         }
                     }).build());
 

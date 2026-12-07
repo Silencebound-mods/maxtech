@@ -1,0 +1,4 @@
+{
+  "replaces": "c:ingots/bio_bronze",
+  "stand_in": "#c:ingots/copper"
+}

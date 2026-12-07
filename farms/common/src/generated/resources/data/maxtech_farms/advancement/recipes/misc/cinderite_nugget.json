@@ -1,4 +1,13 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_farms:material_mode",
+      "modes": [
+        "full",
+        "light"
+      ]
+    }
+  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
     "has_cinderite_ingot": {

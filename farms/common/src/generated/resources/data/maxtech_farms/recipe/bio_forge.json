@@ -6,9 +6,11 @@
       "tag": "c:player_workstations/furnaces"
     },
     "P": {
+      "type": "maxtech_farms:material",
       "tag": "c:gems/phosphorite"
     },
     "Z": {
+      "type": "maxtech_farms:material",
       "tag": "c:ingots/zinc"
     }
   },

@@ -72,8 +72,14 @@ public final class ConfigOreFeature extends Feature<NoneFeatureConfiguration> {
         return false;
     }
 
-    /** The veins of one chunk whose minimum corner is {@code origin}; false when it placed nothing. */
+    /**
+     * The veins of one chunk whose minimum corner is {@code origin}; false when it placed nothing. Places nothing
+     * outside the {@code full} material mode, also when a pack moved the feature into its own biome modifier.
+     */
     public boolean placeVeins(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
+        if (!MaterialSwitch.worldgen()) {
+            return false;
+        }
         int count = FarmsServerConfig.worldgenVeins(ore);
         int bottom = Math.max(FarmsServerConfig.worldgenMinY(ore), level.getMinBuildHeight());
         int top = Math.min(FarmsServerConfig.worldgenMaxY(ore), level.getMaxBuildHeight() - 1);
