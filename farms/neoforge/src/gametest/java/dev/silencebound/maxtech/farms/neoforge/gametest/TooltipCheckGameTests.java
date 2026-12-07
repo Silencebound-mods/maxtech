@@ -66,7 +66,8 @@ public final class TooltipCheckGameTests {
             TooltipCheckGameTests::cowSummary, "vat_drop_summary_reaches_tooltip",
             TooltipCheckGameTests::reachesTooltip, "vat_mineral_outputs_reach_tooltip",
             TooltipCheckGameTests::mineralOutputs, "research_locked_card_tooltip", TooltipCheckGameTests::lockedCard,
-            "research_specimen_needs_class", TooltipCheckGameTests::specimenNeedsClass);
+            "research_specimen_needs_class", TooltipCheckGameTests::specimenNeedsClass,
+            "research_locked_card_names_both_tabs", TooltipCheckGameTests::lockedCardBothTabs);
 
     private TooltipCheckGameTests() {
     }
@@ -184,7 +185,7 @@ public final class TooltipCheckGameTests {
         helper.succeed();
     }
 
-    /** A batch I card is locked with a crossed "Needs research" line until the snapshot has its entry. */
+    /** A batch I card is locked with a crossed "Needs research" line until the snapshot has its entries. */
     private static void lockedCard(GameTestHelper helper) {
         VatUpgradeItem card = (VatUpgradeItem) FarmsContent.vatUpgrade(VatUpgradeItem.Kind.BATCH, 1).get();
         ResourceLocation unlock = java.util.Objects.requireNonNull(FarmsGates.ofCard(VatUpgradeItem.Kind.BATCH, 1))
@@ -195,13 +196,66 @@ public final class TooltipCheckGameTests {
                     VatUpgradeItem.LOCKED_KEY);
             helper.assertFalse(check.met(), "crossed");
             helper.assertTrue(key(check.text(), VatUpgradeItem.NEEDS_RESEARCH_KEY), "needs research line");
-            snapshot(helper, unlock);
+            snapshotAll(helper, List.of(unlock,
+                    java.util.Objects.requireNonNull(FarmsGates.ofMineralCard(VatUpgradeItem.Kind.BATCH, 1)).unlock()));
             helper.assertValueEqual(checks(card.tooltip(access(helper)).build().rows(0)), 0, "researched: no line");
             helper.assertValueEqual(checks(card.tooltip(null).build().rows(0)), 0, "server side: no line");
         } finally {
             UnlockSnapshots.clear();
         }
         helper.succeed();
+    }
+
+    /**
+     * A speed III card names the cell each vat kind still needs, with its tab: both while neither is researched, the
+     * Minerals one once the Mobs one is, none once both are.
+     */
+    private static void lockedCardBothTabs(GameTestHelper helper) {
+        VatUpgradeItem card = (VatUpgradeItem) FarmsContent.vatUpgrade(VatUpgradeItem.Kind.SPEED, 3).get();
+        ResourceLocation mobs = java.util.Objects.requireNonNull(FarmsGates.ofCard(VatUpgradeItem.Kind.SPEED, 3))
+                .unlock();
+        ResourceLocation minerals = java.util.Objects
+                .requireNonNull(FarmsGates.ofMineralCard(VatUpgradeItem.Kind.SPEED, 3)).unlock();
+        try {
+            snapshotAll(helper, List.of());
+            helper.assertValueEqual(cellsNamed(helper, card),
+                    List.of("research.maxtech_farms.mobs/speed_2", "gui.maxtech_farms.research.tab.mobs",
+                            "research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals"),
+                    "both cells with their tabs");
+            snapshotAll(helper, List.of(mobs));
+            helper.assertValueEqual(cellsNamed(helper, card),
+                    List.of("research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals"),
+                    "only the Minerals cell");
+            snapshotAll(helper, List.of(mobs, minerals));
+            helper.assertValueEqual(checks(card.tooltip(access(helper)).build().rows(0)), 0, "both: no line");
+        } finally {
+            UnlockSnapshots.clear();
+        }
+        helper.succeed();
+    }
+
+    /** The entry and tab name keys in the card's "Needs research" line, in order. */
+    private static List<String> cellsNamed(GameTestHelper helper, VatUpgradeItem card) {
+        TooltipLayout.Check check = onlyCheck(helper, card.tooltip(access(helper)).build().rows(0),
+                VatUpgradeItem.LOCKED_KEY);
+        helper.assertTrue(key(check.text(), VatUpgradeItem.NEEDS_RESEARCH_KEY), "needs research line");
+        List<String> keys = new java.util.ArrayList<>();
+        collectNames(check.text(), keys);
+        return keys;
+    }
+
+    private static void collectNames(Component text, List<String> keys) {
+        if (text.getContents() instanceof TranslatableContents contents) {
+            String key = contents.getKey();
+            if (key.startsWith("research.") || key.startsWith("gui.maxtech_farms.research.tab.")) {
+                keys.add(key);
+            }
+            for (Object arg : contents.getArgs()) {
+                if (arg instanceof Component component) {
+                    collectNames(component, keys);
+                }
+            }
+        }
     }
 
     /** An iron golem (class IV here) specimen gets "Needs: Class IV researched" until the class is researched. */
@@ -233,13 +287,19 @@ public final class TooltipCheckGameTests {
 
     /** Gives the client side a snapshot of Farms' tree with only {@code unlock}'s granting entries completed. */
     private static void snapshot(GameTestHelper helper, @Nullable ResourceLocation unlock) {
+        snapshotAll(helper, unlock == null ? List.of() : List.of(unlock));
+    }
+
+    /** A client snapshot in which exactly the entries granting {@code unlocks} are complete. */
+    private static void snapshotAll(GameTestHelper helper, List<ResourceLocation> unlocks) {
         ResearchTree index = FarmsResearch.TREE.index(access(helper));
         BitSet bits = new BitSet();
-        if (unlock != null) {
+        for (ResourceLocation unlock : unlocks) {
+            int before = bits.cardinality();
             for (ResearchTree.Entry entry : index.granting(unlock)) {
                 bits.set(entry.index());
             }
-            helper.assertTrue(!bits.isEmpty(), unlock + " is granted by an entry");
+            helper.assertTrue(bits.cardinality() > before, unlock + " is granted by an entry");
         }
         UnlockSnapshots.accept(new UnlockSnapshot(FarmsResearch.TREE.id(), true, index.entries().size(), bits),
                 access(helper));

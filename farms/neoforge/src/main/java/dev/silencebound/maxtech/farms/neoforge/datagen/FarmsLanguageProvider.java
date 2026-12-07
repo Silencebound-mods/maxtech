@@ -566,6 +566,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
         add("tooltip.maxtech_farms.vat_upgrade.locked", "Locked");
         add("tooltip.maxtech_farms.vat_upgrade.needs_research", "Needs research: %s");
+        add("tooltip.maxtech_farms.vat_upgrade.cell", "%s (%s)");
+        add("tooltip.maxtech_farms.vat_upgrade.or", "%s / %s");
         add("tooltip.maxtech_farms.specimen.stability", "Stability");
         add("tooltip.maxtech_farms.specimen.growth", "Growth");
         add("tooltip.maxtech_farms.specimen.gain", "Gain");
