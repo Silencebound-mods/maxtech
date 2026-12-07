@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
+import dev.silencebound.maxtech.farms.mineral.MineralVatNote;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
@@ -177,6 +178,9 @@ public final class MineralResearchGameTests {
         helper.startSequence().thenIdle(MineralVatGameTests.cycle() + 20).thenExecute(() -> {
             helper.assertTrue(vat.isMineralLocked(), "locked without the Minerals cell");
             helper.assertValueEqual(MineralVatStatus.of(vat), MineralVatStatus.NEEDS_RESEARCH, "the status");
+            helper.assertValueEqual(MineralVatNote.of(vat),
+                    tier == MediumTier.ADVANCED ? MineralVatNote.CELL_ADVANCED : MineralVatNote.CELL_ENRICHED,
+                    "the note names the cell");
             helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "no cycle");
             helper.assertValueEqual(hub.storage().tank().amount(), 4000L, "nothing paid");
             grant(helper, owner, cell);

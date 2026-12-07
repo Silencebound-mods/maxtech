@@ -11,7 +11,6 @@ import dev.silencebound.maxtech.farms.vat.RateLock;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatCardNote;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
-import dev.silencebound.maxtech.farms.vat.VatRateNote;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
@@ -67,7 +66,8 @@ public final class MineralVatMenu {
     public final IntValue mu;
     public final EnumValue<RateMode> rate;
     public final IntValue lockedCards;
-    public final EnumValue<VatRateNote> rateNote;
+    public final EnumValue<MineralVatTank> tank;
+    public final EnumValue<MineralVatNote> note;
     public final @Nullable CycleAction<RateMode> rateSwitch;
 
     public final MenuDefinition<MineralVatBlockEntity> definition;
@@ -92,8 +92,8 @@ public final class MineralVatMenu {
             h.mu = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, mu(vat)));
             h.rate = m.enumValue(RateMode.class, MineralVatBlockEntity::rateMode);
             h.lockedCards = m.intValue(vat -> Integer.bitCount(vat.lockedCards()));
-            h.rateNote = m.enumValue(VatRateNote.class,
-                    vat -> VatRateNote.of(vat.setRate(), vat.isRateLocked(), vat.showsBoosted()));
+            h.tank = m.enumValue(MineralVatTank.class, MineralVatTank::of);
+            h.note = m.enumValue(MineralVatNote.class, MineralVatNote::of);
             h.rateSwitch = withSwitch ? m.cycle(h.rate, MineralVatBlockEntity::setRateMode) : null;
             CycleAction<RateMode> action = h.rateSwitch;
             Layout rateNode = action == null
@@ -118,15 +118,16 @@ public final class MineralVatMenu {
                                                             Layout.label(VatMenu.FILTER_KEY,
                                                                     FILTER_COLUMNS * Layout.SLOT),
                                                             Layout.filter(h.filter, FILTER_COLUMNS))),
-                                            Layout.status(h.mineral, LEFT_WIDTH), Layout.status(h.medium, LEFT_WIDTH)),
+                                            Layout.status(h.mineral, LEFT_WIDTH), Layout.status(h.medium, LEFT_WIDTH),
+                                            Layout.status(h.tank, LEFT_WIDTH)),
                                     Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
+                                            Layout.status(h.note, INFO_WIDTH),
                                             Layout.value(h.lockedCards, VatMenu.LOCKED_CARDS_KEY, INFO_WIDTH,
                                                     h.lockedCards),
                                             Layout.value(h.chance, VatMenu.CHANCE_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.cycle, VatMenu.CYCLE_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.nutrient, VatMenu.NUTRIENT_KEY, INFO_WIDTH, h.culturing),
-                                            Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode,
-                                            Layout.status(h.rateNote, INFO_WIDTH))),
+                                            Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode)),
                             Layout.column(Layout.SMALL_GAP,
                                     Layout.label(VatMenu.INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
                                     Layout.playerInventory())));
@@ -145,7 +146,8 @@ public final class MineralVatMenu {
         mu = h.mu;
         rate = h.rate;
         lockedCards = h.lockedCards;
-        rateNote = h.rateNote;
+        tank = h.tank;
+        note = h.note;
         rateSwitch = h.rateSwitch;
     }
 
@@ -217,7 +219,8 @@ public final class MineralVatMenu {
         IntValue mu;
         EnumValue<RateMode> rate;
         IntValue lockedCards;
-        EnumValue<VatRateNote> rateNote;
+        EnumValue<MineralVatTank> tank;
+        EnumValue<MineralVatNote> note;
         @Nullable
         CycleAction<RateMode> rateSwitch;
     }
