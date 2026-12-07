@@ -36,7 +36,10 @@ import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.Tags;
 
-/** Datagen for the bio-forge, biomass, nitrate and the alloys (FM4 item 3): models, names, tags and recipes. */
+/**
+ * Datagen for the bio-forge, biomass, nitrate, the alloys, bioplastic and lab glass (FM4 items 3 and 4): models, names,
+ * tags and recipes.
+ */
 final class BioForgeData {
     /** Organic items biomass is crafted from. */
     private static final int BIOMASS_INPUTS = 4;
@@ -58,6 +61,10 @@ final class BioForgeData {
                 state -> ConfiguredModel.builder().modelFile(state.getValue(BioForgeBlock.LIT) ? lit : idle)
                         .rotationY(((int) state.getValue(BioForgeBlock.FACING).toYRot() + 180) % 360).build());
         states.simpleBlockItem(forge, idle);
+        // Lab glass is a translucent cube; the sprite is mostly clear, so the faces blend rather than cut out.
+        Block glass = BioForgeContent.LAB_GLASS.get();
+        states.simpleBlockWithItem(glass, states.models().cubeAll("lab_glass", states.modLoc("block/lab_glass"))
+                .renderType("minecraft:translucent"));
     }
 
     private static BlockModelBuilder forgeModel(BlockStateProvider states, String name, boolean lit) {
@@ -96,9 +103,10 @@ final class BioForgeData {
         add.accept("block.maxtech_farms.bio_forge", "Bio-Forge");
         add.accept("container.maxtech_farms.bio_forge", "Bio-Forge");
         add.accept("recipe_category.maxtech_farms.bio_forge", "Bio-Forge");
+        add.accept("block.maxtech_farms.lab_glass", "Lab Glass");
         Map<String, String> items = Map.of("biomass", "Biomass", "nitrate_dust", "Nitrate Dust", "bio_bronze_ingot",
                 "Bio-Bronze Ingot", "verdant_steel_ingot", "Verdant Steel Ingot", "ember_alloy_ingot",
-                "Ember Alloy Ingot", "void_alloy_ingot", "Void Alloy Ingot");
+                "Ember Alloy Ingot", "void_alloy_ingot", "Void Alloy Ingot", "bioplastic", "Bioplastic");
         items.forEach((id, name) -> add.accept("item." + MaxtechFarms.MOD_ID + "." + id, name));
         add.accept(BioForgeMenu.INPUTS_KEY, "Inputs");
         add.accept(BioForgeMenu.BYPRODUCT_KEY, "Byproduct");
@@ -125,6 +133,7 @@ final class BioForgeData {
 
     static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
         tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(BioForgeContent.BIO_FORGE.get());
+        tag.apply(Tags.Blocks.GLASS_BLOCKS).add(BioForgeContent.LAB_GLASS.get());
     }
 
     /** {@code c:ingots/<alloy>} for each alloy and {@code c:dusts/nitrate}, under their parent tags. */
@@ -136,6 +145,9 @@ final class BioForgeData {
         }
         tag.apply(BioForgeContent.DUSTS_NITRATE).add(BioForgeContent.NITRATE_DUST.get());
         tag.apply(Tags.Items.DUSTS).addTag(BioForgeContent.DUSTS_NITRATE);
+        tag.apply(BioForgeContent.PLASTICS_BIO).add(BioForgeContent.BIOPLASTIC.get());
+        tag.apply(BioForgeContent.PLASTICS).addTag(BioForgeContent.PLASTICS_BIO);
+        tag.apply(Tags.Items.GLASS_BLOCKS).add(BioForgeContent.LAB_GLASS_ITEM.get());
     }
 
     // ---- recipes
@@ -167,5 +179,12 @@ final class BioForgeData {
                 .unlockedBy("has_zinc",
                         InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(zinc)))
                 .save(output, MaxtechFarms.id("bio_forge"));
+        // One bioplastic sheet turns four plain glass blocks into four lab glass.
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.BUILDING_BLOCKS, BioForgeContent.LAB_GLASS_ITEM.get(), 4)
+                .requires(BioForgeContent.PLASTICS_BIO).requires(Ingredient.of(Tags.Items.GLASS_BLOCKS_COLORLESS), 4)
+                .unlockedBy("has_bioplastic",
+                        InventoryChangeTrigger.TriggerInstance
+                                .hasItems(ItemPredicate.Builder.item().of(BioForgeContent.PLASTICS_BIO)))
+                .save(output, MaxtechFarms.id("lab_glass"));
     }
 }

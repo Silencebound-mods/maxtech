@@ -40,6 +40,9 @@ public final class BioForgeRecipes {
      */
     public static final int DEFAULT_TICKS = 200;
 
+    /** Biomass one bioplastic sheet takes. */
+    private static final int BIOPLASTIC_BIOMASS = 2;
+
     private static final TagKey<Item> INGOTS_COPPER = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("c", "ingots/copper"));
     private static final TagKey<Item> INGOTS_IRON = TagKey.create(Registries.ITEM,
@@ -81,8 +84,8 @@ public final class BioForgeRecipes {
 
     /**
      * Farms' own bio-forge recipes, by id: the four alloys (metals by {@code c:} tags, flux biomass, bone meal or void
-     * salt) and raw cinderite, which gives its ingot and nitrate dust. Datagen writes these; the unit tests match them.
-     * Call after registration.
+     * salt), raw cinderite, which gives its ingot and nitrate dust, and bioplastic from biomass. Datagen writes these;
+     * the unit tests match them. Call after registration.
      */
     public static Map<ResourceLocation, MachineRecipe> builtIn(HolderGetter<Item> items) {
         Map<ResourceLocation, MachineRecipe> recipes = new LinkedHashMap<>();
@@ -105,6 +108,10 @@ public final class BioForgeRecipes {
                 MachineRecipeBuilder.of(TYPE, items).input(MaterialContent.RAW_CINDERITE.get(), 1)
                         .output(MaterialContent.CINDERITE_INGOT.get(), 1).output(BioForgeContent.NITRATE_DUST.get(), 1)
                         .duration(DEFAULT_TICKS).build());
+        // Bioplastic from biomass alone: two make one sheet.
+        recipes.put(MaxtechFarms.id("bio_forge/bioplastic"),
+                MachineRecipeBuilder.of(TYPE, items).input(BioForgeContent.BIOMASS.get(), BIOPLASTIC_BIOMASS)
+                        .output(BioForgeContent.BIOPLASTIC.get(), 1).duration(DEFAULT_TICKS).build());
         return recipes;
     }
 }
