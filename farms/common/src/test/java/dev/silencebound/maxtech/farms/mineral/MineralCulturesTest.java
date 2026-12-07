@@ -97,6 +97,27 @@ class MineralCulturesTest {
         assertEquals(MediumTier.ENRICHED, Objects.requireNonNull(parsed.get(ResourceLocation.parse(EMBER))).medium());
     }
 
+    /** Crystal tables go by tier, one per tier, and never count as a specimen's culture. */
+    @Test
+    void crystalTablesGoByTier() {
+        String seed = "{\"specimen\": \"maxtech_farms:crystal_seed\", \"medium\": \"";
+        Map<ResourceLocation, JsonElement> files = Map.of(ResourceLocation.parse("a:basic"),
+                JsonParser.parseString(seed + "basic\", \"outputs\": [{\"item\": \"maxtech_farms:dull_crystal\"}]}"),
+                ResourceLocation.parse("a:enriched"),
+                JsonParser
+                        .parseString(seed + "enriched\", \"outputs\": [{\"item\": \"maxtech_farms:clear_crystal\"}]}"),
+                ResourceLocation.parse("b:enriched"),
+                JsonParser.parseString(seed + "enriched\", \"outputs\": [{\"item\": \"minecraft:diamond\"}]}"));
+        Map<MediumTier, MineralCulture> crystals = MineralCultures.parseCrystals(files);
+        assertEquals(2, crystals.size());
+        assertEquals(ResourceLocation.parse("maxtech_farms:dull_crystal"),
+                Objects.requireNonNull(crystals.get(MediumTier.BASIC)).outputs().get(0).item());
+        assertEquals(ResourceLocation.parse("minecraft:diamond"),
+                Objects.requireNonNull(crystals.get(MediumTier.ENRICHED)).outputs().get(0).item());
+        assertNull(crystals.get(MediumTier.ADVANCED));
+        assertTrue(MineralCultures.parseAll(files).isEmpty());
+    }
+
     private static MineralCulture parse(String text) {
         return MineralCultures.parse(JsonParser.parseString(text)).getOrThrow();
     }

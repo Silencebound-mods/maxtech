@@ -7,6 +7,8 @@ import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MaterialTags;
 import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.material.CrystalSeedItem;
+import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralCulture;
 import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.mineral.MineralOutput;
@@ -38,7 +40,10 @@ import net.minecraft.data.tags.IntrinsicHolderTagsProvider.IntrinsicTagAppender;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.common.Tags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
@@ -48,7 +53,10 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 import org.jspecify.annotations.Nullable;
 
-/** Datagen for the mineral vat (FM4 item 8): model, names, tag, recipe and the shipped culture tables. */
+/**
+ * Datagen for the mineral vat (FM4 item 8) and the cultured crystals (FM4 item 9): models, names, tags, recipe and the
+ * shipped culture and crystal tables.
+ */
 final class MineralVatData {
     private MineralVatData() {
     }
@@ -94,11 +102,11 @@ final class MineralVatData {
         add.accept("block.maxtech_farms.mineral_vat", "Mineral Vat");
         add.accept(MineralVatMenu.TITLE_KEY, "Mineral Vat");
         add.accept(MineralVatMenu.CULTURE_KEY, "Culture");
-        add.accept(MineralVatBlock.REFUSED_KEY, "The mineral vat takes mineral specimens only");
+        add.accept(MineralVatBlock.REFUSED_KEY, "The mineral vat takes mineral specimens and crystal seeds only");
         for (MineralVatStatus status : MineralVatStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case EMPTY -> "No culture";
-                case NO_CULTURE -> "No outputs known for this mineral";
+                case NO_CULTURE -> "No outputs known for this culture";
                 case NO_LAB -> "Not connected to a lab hub";
                 case LAB_FULL -> "Lab full: over the server's vat limit";
                 case NEEDS_RESEARCH -> "Needs research for this mineral";
@@ -115,6 +123,7 @@ final class MineralVatData {
                 case PHOSPHORITE -> "Mineral: Phosphorite";
                 case CINDERITE -> "Mineral: Cinderite";
                 case VOID_SALT -> "Mineral: Void Salt";
+                case CRYSTAL_SEED -> "Mineral: Crystal Seed";
                 case OTHER -> "Mineral: unknown";
             });
         }
@@ -123,11 +132,29 @@ final class MineralVatData {
                 add.accept(line.translationKey(), "Medium: none needed");
                 continue;
             }
+            String seed = switch (line) {
+                case SEED_NONE -> "Medium: any, none in the tank";
+                case SEED_BASIC -> "Medium: basic, grows dull crystal";
+                case SEED_ENRICHED -> "Medium: enriched, grows clear crystal";
+                case SEED_ADVANCED -> "Medium: advanced, grows radiant crystal";
+                default -> null;
+            };
+            if (seed != null) {
+                add.accept(line.translationKey(), seed);
+                continue;
+            }
             String name = line.name().toLowerCase(Locale.ROOT);
             String need = name.substring(0, name.indexOf('_'));
             String tank = name.substring(name.indexOf('_') + 1);
             add.accept(line.translationKey(), "Medium: " + need + " (tank: " + tank + ")");
         }
+        add.accept(CrystalContent.DULL_CRYSTAL.get().getDescriptionId(), "Dull Crystal");
+        add.accept(CrystalContent.CLEAR_CRYSTAL.get().getDescriptionId(), "Clear Crystal");
+        add.accept(CrystalContent.RADIANT_CRYSTAL.get().getDescriptionId(), "Radiant Crystal");
+        add.accept(CrystalSeedItem.GROWS_KEY, "Grows in a mineral vat:");
+        add.accept(CrystalSeedItem.TIER_KEY + "basic", " Basic medium: Dull Crystal");
+        add.accept(CrystalSeedItem.TIER_KEY + "enriched", " Enriched medium: Clear Crystal");
+        add.accept(CrystalSeedItem.TIER_KEY + "advanced", " Advanced medium: Radiant Crystal");
         add.accept(MineralPanelLines.STABILITY_KEY, "Stability %s");
         add.accept(MineralPanelLines.ROLLS_KEY, "%s rolls/h");
         String config = MaxtechFarms.MOD_ID + ".configuration.minerals";
@@ -140,6 +167,21 @@ final class MineralVatData {
         add.accept(config + ".muPerCycle", "MU per cycle");
         add.accept(config + ".muPerCycle.tooltip",
                 "MU one mineral vat cycle takes from the hub's store; scales with batch cards.");
+    }
+
+    static void itemModels(ItemModelProvider items) {
+        for (RegistryEntry<Item, Item> crystal : CrystalContent.items()) {
+            items.basicItem(crystal.get());
+        }
+    }
+
+    /** {@code c:gems/<crystal>} for each crystal, all three under {@code c:gems}. */
+    static void itemTags(Function<TagKey<Item>, IntrinsicTagAppender<Item>> tag) {
+        for (MediumTier tier : MediumTier.values()) {
+            Item crystal = CrystalContent.of(tier).get();
+            tag.apply(CrystalContent.tag(tier)).add(crystal);
+            tag.apply(Tags.Items.GEMS).addTag(CrystalContent.tag(tier));
+        }
     }
 
     static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
@@ -188,6 +230,19 @@ final class MineralVatData {
                     output(MaterialContent.VOID_SALT.get(), 1, 2, 1.0F, MaterialTags.item("gems", FarmsOre.VOID_SALT)),
                     output(MaterialContent.RAW_VITRIUM.get(), 1, 1, 0.05F,
                             MaterialTags.item("ingots", FarmsOre.VITRIUM)));
+            for (MediumTier tier : MediumTier.values()) {
+                crystal(tier);
+            }
+        }
+
+        /**
+         * The crystal tables (owner 2026-12-07): a crystal seed grows only the crystal of the tank's tier, one per
+         * cycle.
+         */
+        private void crystal(MediumTier tier) {
+            unconditional(MaxtechFarms.id("crystal_" + tier.name().toLowerCase(Locale.ROOT)),
+                    new MineralCulture(MineralCultures.CRYSTAL_SEED, tier,
+                            List.of(output(CrystalContent.of(tier).get(), 1, 1, 1.0F, null))));
         }
 
         private void culture(MineralBed bed, MediumTier medium, MineralOutput... outputs) {

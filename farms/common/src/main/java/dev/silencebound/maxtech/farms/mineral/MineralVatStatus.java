@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 public enum MineralVatStatus implements MenuStatus {
     /** No mineral specimen. */
     EMPTY("empty", Tone.OFF),
-    /** A mineral no datapack has a culture table for. */
+    /** A mineral no datapack has a culture table for, or a crystal seed with no table for the tank's tier. */
     NO_CULTURE("no_culture", Tone.ERROR),
     /** Not joined to a lab with a hub. */
     NO_LAB("no_lab", Tone.WARN),
@@ -41,8 +41,7 @@ public enum MineralVatStatus implements MenuStatus {
         if (vat.mineral().isEmpty()) {
             return EMPTY;
         }
-        MineralCulture culture = vat.culture();
-        if (culture == null) {
+        if (!vat.hasCulture()) {
             return NO_CULTURE;
         }
         LabNetwork lab = vat.lab().orElse(null);
@@ -59,6 +58,11 @@ public enum MineralVatStatus implements MenuStatus {
         MediumTier medium = hub.storage().mediumTier().orElse(null);
         if (medium == null || hub.storage().tank().amount() <= 0) {
             return NO_MEDIUM;
+        }
+        MineralCulture culture = vat.culture(medium);
+        if (culture == null) {
+            // A crystal seed in a tier no datapack has a crystal table for.
+            return NO_CULTURE;
         }
         if (!MineralVatBlockEntity.grows(culture, medium)) {
             return culture.medium() == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;

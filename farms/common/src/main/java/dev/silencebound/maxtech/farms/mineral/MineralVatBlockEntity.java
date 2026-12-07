@@ -2,10 +2,12 @@ package dev.silencebound.maxtech.farms.mineral;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabPass;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
@@ -44,12 +46,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -59,8 +63,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The mineral vat (Farms PRD 5.3, FM4 item 8; owner 2026-12-07): one block that holds one mineral specimen, four
- * upgrade slots (speed and batch cards), a drop filter and a rate ({@link RateMode}), with the gel vat's kind of screen
+ * The mineral vat (Farms PRD 5.3, FM4 item 8; owner 2026-12-07): one block that holds one mineral specimen or crystal
+ * seed (FM4 item 9: it stays, like a specimen, and grows the crystal of the tank's tier each cycle), four upgrade slots
+ * (speed and batch cards), a drop filter and a rate ({@link RateMode}), with the gel vat's kind of screen
  * ({@link MineralVatMenu}). It never ticks and does no work itself: beside a lab tube it joins that lab
  * ({@link LabNetwork}) as a {@link LabSpecimen}, and the lab's one batched pass rolls its culture's outputs
  * ({@link MineralCulture}, from a datapack table per mineral) once per cycle into the hub's output. Minerals have no
@@ -156,10 +161,18 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         super(MineralVatContent.MINERAL_VAT_ENTITY.get(), pos, state);
     }
 
-    /** Whether {@code stack} can go into a mineral vat: a mineral specimen. */
+    /** Whether {@code stack} can go into a mineral vat: a mineral specimen or a crystal seed. */
     public static boolean accepts(ItemStack stack) {
+        if (stack.is(BedContent.CRYSTAL_SEED.get())) {
+            return true;
+        }
         Specimen data = stack.getItem() instanceof SpecimenItem ? SpecimenItem.data(stack) : null;
         return data != null && data.kind() == SpecimenKind.MINERAL;
+    }
+
+    /** Whether the vat holds a crystal seed, which grows the crystal of the tank's tier (FM4 item 9). */
+    public boolean isSeed() {
+        return specimen().is(BedContent.CRYSTAL_SEED.get());
     }
 
     /** The vat's slots: the specimen ({@link #SPECIMEN}) and the upgrades. */
@@ -198,17 +211,67 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         slots.set(SPECIMEN, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
     }
 
-    /** The specimen's mineral (its target, the living specimen block it was sampled from); empty without one. */
+    /**
+     * The specimen's mineral (its target, the living specimen block it was sampled from), or
+     * {@link MineralCultures#CRYSTAL_SEED} for a crystal seed, which counts as a mineral of its own; empty without one.
+     */
     public Optional<ResourceLocation> mineral() {
+        if (isSeed()) {
+            return Optional.of(MineralCultures.CRYSTAL_SEED);
+        }
         Specimen data = accepts(specimen()) ? SpecimenItem.data(specimen()) : null;
         return data == null ? Optional.empty() : Optional.of(data.target());
     }
 
     /**
+     * What the vat shows growing, in its block and on its panel: the mineral, or for a seed the crystal the tank's tier
+     * grows (the seed itself while it grows none); empty without a culture.
+     */
+    public Optional<ResourceLocation> grows() {
+        if (isSeed()) {
+            return Optional.of(grownId(culture()));
+        }
+        return mineral();
+    }
+
+    /** The first output of a seed's crystal table, as the crystal it grows; the seed's id for none. */
+    private static ResourceLocation grownId(@Nullable MineralCulture crystal) {
+        Item item = crystal == null || crystal.outputs().isEmpty() ? null : crystal.outputs().get(0).resolve();
+        return item == null ? MineralCultures.CRYSTAL_SEED : BuiltInRegistries.ITEM.getKey(item);
+    }
+
+    /** The tier in the lab's tank, or null without a lab, a hub or any medium. */
+    private @Nullable MediumTier tankTier() {
+        LabNetwork current = lab;
+        LabHubBlockEntity hub = current == null || !current.isAlive() ? null : current.hubOrNull();
+        return hub == null || hub.storage().tank().amount() <= 0 ? null : hub.storage().mediumTier().orElse(null);
+    }
+
+    /**
+     * Whether the vat holds something it can grow: a mineral specimen with a culture table, or a crystal seed while any
+     * datapack has a crystal table (which one grows depends on the tank).
+     */
+    public boolean hasCulture() {
+        return isSeed() ? MineralCultures.hasCrystals() : culture() != null;
+    }
+
+    /**
+     * The culture that grows in {@code medium}: a seed's crystal table of exactly that tier, or the specimen's culture
+     * whatever the medium (the caller checks {@link #grows(MineralCulture, MediumTier)}); null for none.
+     */
+    public @Nullable MineralCulture culture(@Nullable MediumTier medium) {
+        return isSeed() ? MineralCultures.crystal(medium) : culture();
+    }
+
+    /**
      * The culture of the specimen, from the loaded datapacks; null without a mineral specimen or without a table for
-     * it. Looked up again after a slot change or a datapack load only.
+     * it. Looked up again after a slot change or a datapack load only. For a crystal seed, the crystal table of the
+     * tier in the lab's tank, or null while the tank is empty.
      */
     public @Nullable MineralCulture culture() {
+        if (isSeed()) {
+            return MineralCultures.crystal(tankTier());
+        }
         int generation = MineralCultures.generation();
         if (!cultureKnown || cultureGeneration != generation) {
             cultureKnown = true;
@@ -307,7 +370,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return culture() != null && refreshResearch(pass.level());
+        return hasCulture() && refreshResearch(pass.level());
     }
 
     @Override
@@ -383,12 +446,16 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public int successChance(LabPass pass) {
-        return culture() == null ? -1 : pass.chanceAt(stability());
+        return hasCulture() ? pass.chanceAt(stability()) : -1;
     }
 
     @Override
     public void succeed(LabPass pass) {
         MineralRolls.roll(this, pass);
+        // A tank of another tier changes a seed's crystal without waking the lab: the panel and the block follow here.
+        if (isSeed() && !grownId(MineralCultures.crystal(pass.medium())).equals(panel.mineral())) {
+            refreshLook();
+        }
     }
 
     // ---- numbers
@@ -615,8 +682,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     // Gates are one object per unlock id.
     @SuppressWarnings("ReferenceEquality")
     private void resolveGates() {
-        MineralCulture current = culture();
-        FarmsGate ofMineral = current == null ? null : FarmsGates.ofMineral(current.specimen());
+        ResourceLocation id = hasCulture() ? mineral().orElse(null) : null;
+        FarmsGate ofMineral = id == null ? null : FarmsGates.ofMineral(id);
         FarmsGate.Cache mineral = mineralGate;
         if (ofMineral == null) {
             mineralGate = null;
@@ -796,16 +863,16 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         }
     }
 
-    /** The mineral to draw in the vat, from the last update on a client; the server reads {@link #mineral()}. */
+    /** What to draw in the vat, from the last update on a client; the server reads {@link #grows()}. */
     public Optional<ResourceLocation> shownMineral() {
         return Optional.ofNullable(shown);
     }
 
-    /** The mineral only; the vat's state stays on the server. */
+    /** What grows ({@link #grows()}) and the panel only; the vat's state stays on the server. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        mineral().ifPresent(id -> tag.putString(SHOWN, id.toString()));
+        grows().ifPresent(id -> tag.putString(SHOWN, id.toString()));
         if (mineral().isPresent()) {
             // The first update of a vat that never ran has no panel yet.
             panel.update(this, MineralVatStatus.of(this));

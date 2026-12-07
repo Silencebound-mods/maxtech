@@ -57,7 +57,7 @@ public class SpecimenItem extends Item {
         return Component.literal(specimen.target().toString());
     }
 
-    /** A mineral specimen's name from its target: its bed's mineral, the block's name, or the id. */
+    /** A mineral specimen's name from its target: its bed's mineral, the block's or the item's name, or the id. */
     public static Component mineralName(ResourceLocation target) {
         Block block = BuiltInRegistries.BLOCK.getOptional(target).orElse(null);
         if (block instanceof LivingSpecimenBlock living) {
@@ -65,6 +65,10 @@ public class SpecimenItem extends Item {
         }
         if (block != null && !block.defaultBlockState().isAir()) {
             return block.getName();
+        }
+        // A mineral vat's crystal seed shows the crystal it grows, an item.
+        if (BuiltInRegistries.ITEM.containsKey(target)) {
+            return BuiltInRegistries.ITEM.get(target).getDescription();
         }
         return Component.literal(target.toString());
     }
