@@ -1,0 +1,41 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_farms:material_mode",
+      "modes": [
+        "light",
+        "vanilla"
+      ]
+    }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_crystal_seed": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:crystal_seed"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:starter_specimen/cinderite"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_crystal_seed"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:starter_specimen/cinderite"
+    ]
+  }
+}

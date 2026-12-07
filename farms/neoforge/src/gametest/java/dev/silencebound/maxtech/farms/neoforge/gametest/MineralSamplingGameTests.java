@@ -67,7 +67,8 @@ public final class MineralSamplingGameTests {
             Map.entry("mineral_sampling_cancel_costs_nothing", MineralSamplingGameTests::cancelCostsNothing),
             Map.entry("mineral_sampling_ignores_other_blocks", MineralSamplingGameTests::ignoresOtherBlocks),
             Map.entry("mineral_sampling_upgrade_recipe", MineralSamplingGameTests::upgradeRecipe),
-            Map.entry("mineral_sampling_card", MineralSamplingGameTests::card));
+            Map.entry("mineral_sampling_card", MineralSamplingGameTests::card),
+            Map.entry("mineral_sampling_starter_recipes", MineralSamplingGameTests::starterRecipes));
 
     private MineralSamplingGameTests() {
     }
@@ -243,7 +244,7 @@ public final class MineralSamplingGameTests {
         helper.assertValueEqual(key(name), "item.maxtech_farms.specimen.named", "name key");
         Object[] args = ((TranslatableContents) name.getContents()).getArgs();
         helper.assertValueEqual(args.length == 1 && args[0] instanceof Component arg ? key(arg) : "?",
-                "block.maxtech_farms.ember_fungus", "named after the block");
+                SpecimenItem.MINERAL_KEY + "cinderite", "named after the mineral");
         helper.succeed();
     }
 
@@ -255,6 +256,45 @@ public final class MineralSamplingGameTests {
         for (Component sibling : component.getSiblings()) {
             keys(sibling, out);
         }
+    }
+
+    /**
+     * Each bed's starter recipe (light and vanilla modes only, so read from its file on this full-mode server) makes a
+     * fresh mineral specimen of the bed's living specimen from a vial, a crystal seed and two items of its dimension.
+     */
+    private static void starterRecipes(GameTestHelper helper) {
+        Map<MineralBed, List<net.minecraft.world.item.Item>> inputs = Map.of(MineralBed.PHOSPHORITE,
+                List.of(Items.MOSS_BLOCK, Items.BONE_MEAL), MineralBed.CINDERITE,
+                List.of(Items.CRIMSON_FUNGUS, Items.MAGMA_CREAM), MineralBed.VOID_SALT,
+                List.of(Items.CHORUS_FLOWER, Items.ENDER_PEARL));
+        var ops = helper.getLevel().registryAccess()
+                .createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+        for (Map.Entry<MineralBed, List<net.minecraft.world.item.Item>> entry : inputs.entrySet()) {
+            MineralBed bed = entry.getKey();
+            ResourceLocation file = MaxtechFarms.id("recipe/starter_specimen/" + bed.getSerializedName() + ".json");
+            var resource = helper.getLevel().getServer().getResourceManager().getResource(file);
+            helper.assertTrue(resource.isPresent(), "starter recipe file " + file);
+            com.google.gson.JsonElement json;
+            try (java.io.Reader reader = resource.orElseThrow().openAsReader()) {
+                json = com.google.gson.JsonParser.parseReader(reader);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            net.minecraft.world.item.crafting.Recipe<?> parsed = net.minecraft.world.item.crafting.Recipe.CODEC
+                    .parse(ops, json).getOrThrow();
+            if (!(parsed instanceof net.minecraft.world.item.crafting.CraftingRecipe recipe)) {
+                helper.fail("not a crafting recipe: " + file);
+                return;
+            }
+            CraftingInput grid = CraftingInput.of(2, 2,
+                    List.of(new ItemStack(FarmsContent.VIAL.get()), new ItemStack(BedContent.CRYSTAL_SEED.get()),
+                            new ItemStack(entry.getValue().get(0)), new ItemStack(entry.getValue().get(1))));
+            helper.assertTrue(recipe.matches(grid, helper.getLevel()), "starter inputs match for " + bed);
+            ItemStack result = recipe.assemble(grid, helper.getLevel().registryAccess());
+            helper.assertValueEqual(Objects.<Object>requireNonNullElse(SpecimenItem.data(result), "none"),
+                    SamplerItem.specimenOf(BedContent.specimen(bed).get()), "starter specimen of " + bed);
+        }
+        helper.succeed();
     }
 
     private static String key(Component component) {

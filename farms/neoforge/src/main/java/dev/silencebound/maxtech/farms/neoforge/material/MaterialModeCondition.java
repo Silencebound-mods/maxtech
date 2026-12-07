@@ -23,6 +23,9 @@ public record MaterialModeCondition(List<MaterialMode> modes) implements ICondit
             List.of(MaterialMode.FULL, MaterialMode.LIGHT));
     /** While Farms' ores and beds generate: {@code full}. */
     public static final MaterialModeCondition WORLDGEN = new MaterialModeCondition(List.of(MaterialMode.FULL));
+    /** While Farms' ores and beds do not generate: {@code light} and {@code vanilla} (starter mineral specimens). */
+    public static final MaterialModeCondition NO_WORLDGEN = new MaterialModeCondition(
+            List.of(MaterialMode.LIGHT, MaterialMode.VANILLA));
 
     public MaterialModeCondition {
         modes = List.copyOf(modes);

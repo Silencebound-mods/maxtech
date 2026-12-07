@@ -1,0 +1,37 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_farms:material_mode",
+      "modes": [
+        "light",
+        "vanilla"
+      ]
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "maxtech_farms:vial"
+    },
+    {
+      "item": "maxtech_farms:crystal_seed"
+    },
+    {
+      "item": "minecraft:moss_block"
+    },
+    {
+      "item": "minecraft:bone_meal"
+    }
+  ],
+  "result": {
+    "components": {
+      "maxtech_farms:specimen": {
+        "kind": "mineral",
+        "target": "maxtech_farms:phosphor_moss"
+      }
+    },
+    "count": 1,
+    "id": "maxtech_farms:specimen"
+  }
+}

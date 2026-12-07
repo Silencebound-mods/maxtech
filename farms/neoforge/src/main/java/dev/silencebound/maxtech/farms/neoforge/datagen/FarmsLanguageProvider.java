@@ -511,6 +511,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("specimen.maxtech_farms.kind.animal", "Animal");
         add("specimen.maxtech_farms.kind.crop", "Crop");
         add("specimen.maxtech_farms.kind.mineral", "Mineral");
+        add("specimen.maxtech_farms.mineral.phosphorite", "Phosphorite");
+        add("specimen.maxtech_farms.mineral.cinderite", "Cinderite");
+        add("specimen.maxtech_farms.mineral.void_salt", "Void Salt");
         add("specimen.maxtech_farms.kind.mob", "Mob");
         add("specimen.maxtech_farms.kind.sapling", "Sapling");
         add("specimen.maxtech_farms.trait.frugal", "Frugal");

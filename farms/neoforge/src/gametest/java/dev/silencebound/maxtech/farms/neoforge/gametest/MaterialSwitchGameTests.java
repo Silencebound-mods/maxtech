@@ -134,12 +134,19 @@ public final class MaterialSwitchGameTests {
             ResourceLocation id = MaxtechFarms
                     .id(path.substring(RECIPES.length() + 1, path.length() - ".json".length()));
             Optional<RecipeHolder<?>> loaded = level.getRecipeManager().byKey(id);
+            if (id.getPath().startsWith("starter_specimen/")) {
+                helper.assertFalse(loaded.isPresent(), "starter recipe " + id + " does not load in full mode");
+                loaded = Optional.of(starterHolder(id));
+            }
             helper.assertTrue(loaded.isPresent(), "recipe " + id + " loads in full mode");
             Item result = loaded.get().value().getResultItem(level.registryAccess()).getItem();
             List<ICondition> conditions = conditions(file.getValue());
+            // Starter mineral specimens stand in for the beds, so they load only where beds do not generate.
+            boolean starter = id.getPath().startsWith("starter_specimen/");
             for (MaterialMode mode : MaterialMode.values()) {
                 boolean loads = in(mode, () -> materialConditionsHold(conditions));
-                helper.assertValueEqual(loads, !MaterialSwitch.turnedOff(result, mode),
+                helper.assertValueEqual(loads,
+                        !MaterialSwitch.turnedOff(result, mode) && !(starter && mode == MaterialMode.FULL),
                         id + " (makes " + result + ") loads in " + mode.getSerializedName());
             }
             if (!in(MaterialMode.VANILLA, () -> materialConditionsHold(conditions))) {
@@ -148,6 +155,15 @@ public final class MaterialSwitchGameTests {
         }
         helper.assertTrue(gated > 0 && gated < files.size(), "some recipes but not all are off in vanilla: " + gated);
         helper.succeed();
+    }
+
+    /** A starter specimen recipe stands for its result, a specimen; it is not loaded in the full mode test server. */
+    private static RecipeHolder<?> starterHolder(ResourceLocation id) {
+        return new RecipeHolder<>(id,
+                new net.minecraft.world.item.crafting.ShapelessRecipe("",
+                        net.minecraft.world.item.crafting.CraftingBookCategory.MISC,
+                        new ItemStack(dev.silencebound.maxtech.farms.registry.FarmsContent.SPECIMEN.get()),
+                        net.minecraft.core.NonNullList.create()));
     }
 
     private static boolean materialConditionsHold(List<ICondition> conditions) {
@@ -295,8 +311,9 @@ public final class MaterialSwitchGameTests {
     }
 
     /**
-     * Every default stand-in is loaded, and the bio-forge's recipe takes copper and bone meal for zinc and phosphorite
-     * in {@code vanilla} only, Farms' own materials in the other modes only.
+     * Every default stand-in is loaded; the bio-forge's and the sampler mineral upgrade's recipes take Farms' own zinc
+     * and phosphorite in {@code full}, copper and bone meal in {@code vanilla}, and either in {@code light}, which has
+     * no ores to mine.
      */
     private static void standIn(GameTestHelper helper) {
         for (TagKey<Item> material : List.of(MaterialTags.item("ingots", FarmsOre.ZINC),
@@ -312,14 +329,30 @@ public final class MaterialSwitchGameTests {
                 .map(holder -> (CraftingRecipe) holder.value()).orElseThrow();
         CraftingInput vanilla = forgeGrid(Items.COPPER_INGOT, Items.BONE_MEAL);
         CraftingInput farms = forgeGrid(MaterialContent.ZINC_INGOT.get(), MaterialContent.PHOSPHORITE.get());
+        CraftingRecipe upgrade = level.getRecipeManager().byKey(MaxtechFarms.id("sampler_mineral_upgrade_1"))
+                .map(holder -> (CraftingRecipe) holder.value()).orElseThrow();
+        CraftingInput copper = upgradeGrid(Items.COPPER_INGOT);
+        CraftingInput zinc = upgradeGrid(MaterialContent.ZINC_INGOT.get());
         for (MaterialMode mode : MaterialMode.values()) {
-            boolean standIns = mode == MaterialMode.VANILLA;
+            boolean standIns = mode != MaterialMode.FULL;
+            boolean own = mode != MaterialMode.VANILLA;
             helper.assertValueEqual(in(mode, () -> forge.matches(vanilla, level)), standIns,
                     "copper and bone meal make a bio-forge in " + mode.getSerializedName());
-            helper.assertValueEqual(in(mode, () -> forge.matches(farms, level)), !standIns,
+            helper.assertValueEqual(in(mode, () -> forge.matches(farms, level)), own,
                     "zinc and phosphorite make a bio-forge in " + mode.getSerializedName());
+            helper.assertValueEqual(in(mode, () -> upgrade.matches(copper, level)), standIns,
+                    "copper makes a mineral upgrade in " + mode.getSerializedName());
+            helper.assertValueEqual(in(mode, () -> upgrade.matches(zinc, level)), own,
+                    "zinc makes a mineral upgrade in " + mode.getSerializedName());
         }
         helper.succeed();
+    }
+
+    private static CraftingInput upgradeGrid(Item metal) {
+        ItemStack m = new ItemStack(metal);
+        ItemStack seed = new ItemStack(BedContent.CRYSTAL_SEED.get());
+        return CraftingInput.of(3, 3, List.of(ItemStack.EMPTY, m, ItemStack.EMPTY, m.copy(), seed, m.copy(),
+                ItemStack.EMPTY, m.copy(), ItemStack.EMPTY));
     }
 
     private static CraftingInput forgeGrid(Item metal, Item mineral) {

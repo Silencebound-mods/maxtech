@@ -6,7 +6,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.resources.ResourceLocation;
@@ -76,16 +78,21 @@ public final class StandIns {
     }
 
     /**
-     * What a recipe asking for {@code material} takes in {@code mode}: the stand-in in {@code vanilla} when there is
-     * one whose item exists, else the tag itself.
+     * What a recipe asking for {@code material} takes in {@code mode}: the tag itself in {@code full}; the stand-in in
+     * {@code vanilla}; either in {@code light}, which generates no ores, so recipes can be made before a mineral vat
+     * makes the material. Just the tag when there is no stand-in or its item does not exist.
      */
     public static Ingredient ingredient(TagKey<Item> material, MaterialMode mode) {
-        if (mode == MaterialMode.VANILLA) {
+        if (mode != MaterialMode.FULL) {
             Optional<StandIn> standIn = get(material);
             if (standIn.isPresent()) {
                 Optional<Ingredient> ingredient = standIn.get().ingredient();
                 if (ingredient.isPresent()) {
-                    return ingredient.get();
+                    if (mode == MaterialMode.VANILLA) {
+                        return ingredient.get();
+                    }
+                    return Ingredient.fromValues(Stream.concat(Stream.of(new Ingredient.TagValue(material)),
+                            Arrays.stream(ingredient.get().getValues())));
                 }
             }
         }
