@@ -4,6 +4,9 @@ import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.lab.LabPass;
+import dev.silencebound.maxtech.farms.lab.LabSpecimen;
+import dev.silencebound.maxtech.farms.lab.MobRolls;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
@@ -58,10 +61,10 @@ import org.jspecify.annotations.Nullable;
  * with the controller, which saves it ({@link #CODEC}); when the controller breaks the specimen and cards drop and the
  * controller's item keeps the filter and rate. The vat forms only with one controller at the lower centre of a side of
  * a filled box (owner 2026-12-06), and says otherwise what it lacks ({@link #need}). It never ticks and does no work
- * itself: with a lab tube beside any of its blocks it joins that lab ({@link LabNetwork}), whose rolls task rolls the
- * specimen's mob loot table once per cycle and puts the drops the filter passes into the lab hub's output; the drops it
- * does not pass are discarded (PRD 9), and the cycle costs the same either way. A vat beside two lab networks belongs
- * to the first that took it. Server thread only.
+ * itself: with a lab tube beside any of its blocks it joins that lab ({@link LabNetwork}) as a {@link LabSpecimen},
+ * whose rolls task rolls ({@link MobRolls}) the specimen's mob loot table once per cycle and puts the drops the filter
+ * passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the cycle costs the same
+ * either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
  * <p>
  * Size (owner 2026-12-05): the vat runs only while its cage is a filled box exactly the specimen's {@link VatSize}
  * ({@link VatSizes}); a mob over {@code vat.maxSize} fits only shrunk, with a shrink card in the vat. Otherwise it
@@ -73,7 +76,7 @@ import org.jspecify.annotations.Nullable;
  * pass ({@link #refreshResearch}); the answers are kept in {@link FarmsGate.Cache}s, so asking allocates nothing. A vat
  * nobody placed has no team and passes only with research off.
  */
-public final class GelVat implements Owned {
+public final class GelVat implements Owned, LabSpecimen {
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -278,12 +281,43 @@ public final class GelVat implements Owned {
         return core;
     }
 
+    @Override
+    public long anchorPos() {
+        return core;
+    }
+
+    @Override
+    public boolean readyToRoll(LabPass pass) {
+        return MobRolls.readyToRoll(this, pass);
+    }
+
+    @Override
+    public int cycleTicks(LabPass pass) {
+        return MobRolls.cycleTicks(this, pass);
+    }
+
+    @Override
+    public boolean quote(LabPass pass) {
+        return MobRolls.quote(this, pass);
+    }
+
+    @Override
+    public int successChance(LabPass pass) {
+        return MobRolls.successChance(this, pass);
+    }
+
+    @Override
+    public void succeed(LabPass pass) {
+        MobRolls.succeed(this, pass);
+    }
+
     /** The level the vat is in, once known. */
     public Optional<ServerLevel> level() {
         return Optional.ofNullable(level);
     }
 
     /** Whether the vat still exists: false once its last block broke or it merged into another vat. */
+    @Override
     public boolean isAlive() {
         return alive;
     }
@@ -487,6 +521,7 @@ public final class GelVat implements Owned {
      * panel ({@link VatPanel}), sent with the core block when either changed. Called after every change of the vat,
      * when the lab's state may have changed and when the lab sets a cycle's time.
      */
+    @Override
     public void refreshLook() {
         ServerLevel current = level;
         if (current == null || !alive || pending != null) {
@@ -587,6 +622,7 @@ public final class GelVat implements Owned {
     }
 
     /** Game time the vat was first loaded; -1 before. Orders a lab's vats. */
+    @Override
     public long placedAt() {
         return placedAt;
     }
@@ -993,17 +1029,20 @@ public final class GelVat implements Owned {
      * keeps its last rate between the thresholds); called by the lab's pass only, so the rate never changes between
      * passes. Returns the decision.
      */
+    @Override
     public boolean updateBoost(int fillPercent, int boostAbove, int normalBelow) {
         boosting = rateMode().boosts(boosting, fillPercent, boostAbove, normalBelow);
         return boosting;
     }
 
     /** Game time of the specimen's next roll, or -1 before its first cycle; for the lab's rolls. */
+    @Override
     public long nextRoll() {
         return nextRoll;
     }
 
     /** Sets the next roll's game time (-1: no cycle yet); called by the lab's rolls and GameTests only. */
+    @Override
     public void setNextRoll(long gameTime) {
         long value = Math.max(-1, gameTime);
         if (value != nextRoll) {
@@ -1019,6 +1058,7 @@ public final class GelVat implements Owned {
     }
 
     /** Whether {@code network} may take the vat: it belongs to no other live lab. */
+    @Override
     public boolean isFreeFor(LabNetwork network) {
         LabNetwork current = lab;
         return current == null || current == network || !current.isAlive();
@@ -1028,6 +1068,7 @@ public final class GelVat implements Owned {
      * {@code network} found the vat beside its tubes ({@code joined}) or no longer does; a vat let go of has the tubes
      * beside it look again, so another lab beside it may take it. Called by the lab only.
      */
+    @Override
     public void setLab(LabNetwork network, boolean joined) {
         if (joined) {
             if (lab != network) {

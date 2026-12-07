@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -62,8 +61,9 @@ import org.jspecify.annotations.Nullable;
  * Experiment benches beside the tubes run on the hub's MU and medium; the lab tells them when the hub, its tank or the
  * config changes, so a paused run needs no timer.
  * <p>
- * The gel vats beside the tubes are the lab's specimens; {@link #rolls()} rolls them all in one batched pass per cycle
- * into the hub's output. A vat beside two lab networks belongs to the first that took it. Server thread only.
+ * The specimen blocks beside the tubes ({@link LabSpecimen}: gel vats, and any other kind) are the lab's specimens;
+ * {@link #rolls()} rolls them all in one batched pass per cycle into the hub's output. A block beside two lab networks
+ * belongs to the first that took it. Server thread only.
  */
 public final class LabNetwork {
     private static final Direction[] SIDES = Direction.values();
@@ -76,11 +76,12 @@ public final class LabNetwork {
     private final ObjectArrayList<LabHubBlockEntity> refused = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
-    private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
+    /** Every kind of specimen block in one list, in {@link #PLACEMENT_ORDER}. */
+    private final ObjectArrayList<LabSpecimen> vats = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     /** Placement time, then position. */
-    private static final Comparator<GelVat> PLACEMENT_ORDER = Comparator.comparingLong(GelVat::placedAt)
-            .thenComparingLong(GelVat::core);
+    private static final Comparator<LabSpecimen> PLACEMENT_ORDER = Comparator.comparingLong(LabSpecimen::placedAt)
+            .thenComparingLong(LabSpecimen::anchorPos);
     /** The live labs of the server, woken when the config changes. Server thread. */
     private static final Set<LabNetwork> LIVE = Collections.newSetFromMap(new WeakHashMap<>());
     private final LabRolls rolls;
@@ -183,16 +184,16 @@ public final class LabNetwork {
         }
     }
 
-    /** Gel vats in this lab. */
+    /** Specimen blocks in this lab, every kind. */
     public int vatCount() {
         return vats.size();
     }
 
     /**
-     * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}), so the lab does not
-     * roll it; vats the lab took earlier come first. Server thread.
+     * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}, every kind of
+     * specimen block counted together), so the lab does not roll it; blocks placed earlier come first. Server thread.
      */
-    public boolean isOverVatLimit(GelVat vat) {
+    public boolean isOverVatLimit(LabSpecimen vat) {
         int max = FarmsServerConfig.limitsMaxVatsPerLab();
         if (max <= 0 || vats.size() <= max) {
             return false;
@@ -201,8 +202,8 @@ public final class LabNetwork {
         return index >= max;
     }
 
-    /** The vats the lab took, as of its last look at the tubes; live, read only. */
-    ObjectArrayList<GelVat> vats() {
+    /** The specimen blocks the lab took, as of its last look at the tubes, in placement order; live, read only. */
+    ObjectArrayList<LabSpecimen> specimens() {
         return vats;
     }
 
@@ -347,7 +348,7 @@ public final class LabNetwork {
      * let go.
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
-            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVat> foundVats,
+            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundVats,
             ObjectArrayList<ExperimentBenchBlockEntity> foundBenches) {
         dirty = false;
         LabHubBlockEntity chosen = null;
@@ -425,14 +426,14 @@ public final class LabNetwork {
         }
         boolean hadVats = !vats.isEmpty();
         for (int i = 0; i < vats.size(); i++) {
-            GelVat old = vats.get(i);
+            LabSpecimen old = vats.get(i);
             if (!foundVats.contains(old)) {
                 old.setLab(this, false);
             }
         }
         vats.clear();
         for (int i = 0; i < foundVats.size(); i++) {
-            GelVat vat = foundVats.get(i);
+            LabSpecimen vat = foundVats.get(i);
             if (vat.isFreeFor(this)) {
                 vat.setLab(this, true);
                 vats.add(vat);

@@ -40,7 +40,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<LabHubBlockEntity> hubs = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
-    private final ObjectArrayList<GelVat> vats = new ObjectArrayList<>();
+    private final ObjectArrayList<LabSpecimen> vats = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
@@ -201,6 +201,15 @@ final class LabNetworkLogic implements NetworkLogic {
                     faces |= bit;
                     if (!vats.contains(vat)) {
                         vats.add(vat);
+                    }
+                }
+            } else {
+                // Other kinds of specimen block, found by their finders.
+                LabSpecimen specimen = LabSpecimenFinders.find(level, next, neighbour);
+                if (specimen != null) {
+                    faces |= bit;
+                    if (!vats.contains(specimen)) {
+                        vats.add(specimen);
                     }
                 }
             }
