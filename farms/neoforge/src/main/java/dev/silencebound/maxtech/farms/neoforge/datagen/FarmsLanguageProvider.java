@@ -178,6 +178,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.sampler_speed_upgrade_1", "Sampler Speed Upgrade I");
         add("item.maxtech_farms.sampler_speed_upgrade_2", "Sampler Speed Upgrade II");
         add("item.maxtech_farms.sampler_speed_upgrade_3", "Sampler Speed Upgrade III");
+        add("item.maxtech_farms.sampler_mineral_upgrade_1", "Sampler Mineral Upgrade");
         add("item.maxtech_farms.specimen", "Specimen");
         add("item.maxtech_farms.vial", "Vial");
         add("item.maxtech_farms.vat_speed_upgrade_1", "Gel Vat Speed Upgrade I");
@@ -501,6 +502,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");
         add("message.maxtech_farms.sampler.player", "Players can't be sampled");
+        add("message.maxtech_farms.sampler.no_mineral_upgrade", "The sampler needs the mineral upgrade");
         add("specimen.maxtech_farms.danger_class.i", "Class I");
         add("specimen.maxtech_farms.danger_class.ii", "Class II");
         add("specimen.maxtech_farms.danger_class.iii", "Class III");
@@ -525,6 +527,10 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.speed_value", "x%s");
         add("tooltip.maxtech_farms.sampler.usage", "Hold use on a mob to take a specimen");
         add("tooltip.maxtech_farms.sampler.vial", "Uses one vial from your inventory per sample");
+        add("tooltip.maxtech_farms.sampler.mineral", "Minerals");
+        add("tooltip.maxtech_farms.sampler.mineral_value", "living specimens");
+        add("tooltip.maxtech_farms.sampler.usage_mineral",
+                "Hold use on a mob or a living mineral specimen to take a specimen");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
         add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");
@@ -539,6 +545,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.specimen.gain", "Gain");
         add("tooltip.maxtech_farms.specimen.strength", "Strength");
         add("tooltip.maxtech_farms.specimen.no_traits", "No traits");
+        add("tooltip.maxtech_farms.specimen.bed.overworld", "Overworld bed");
+        add("tooltip.maxtech_farms.specimen.bed.nether", "Nether bed");
+        add("tooltip.maxtech_farms.specimen.bed.end", "End bed");
         add("tooltip.maxtech_farms.specimen.per_cycle", "Per cycle");
         add("tooltip.maxtech_farms.specimen.needs", "Needs");
         add("tooltip.maxtech_farms.specimen.class_researched", "%s researched");

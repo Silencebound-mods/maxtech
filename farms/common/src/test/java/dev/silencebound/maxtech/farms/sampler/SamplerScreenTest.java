@@ -139,11 +139,14 @@ class SamplerScreenTest {
         assertEquals(20, SamplerUpgrades.useTicks(40, 200));
         assertEquals(13, SamplerUpgrades.useTicks(40, 300));
         assertEquals(1, SamplerUpgrades.useTicks(40, 100_000));
-        assertTrue(SamplerUpgrades.canApply(0, 1));
-        assertTrue(SamplerUpgrades.canApply(1, 3));
-        assertFalse(SamplerUpgrades.canApply(2, 2), "the same tier is not an upgrade");
-        assertFalse(SamplerUpgrades.canApply(3, 1), "a lower tier is not an upgrade");
-        assertFalse(SamplerUpgrades.canApply(0, 4));
+        SamplerUpgrades.Kind range = SamplerUpgrades.Kind.RANGE;
+        assertTrue(SamplerUpgrades.canApply(range, 0, 1));
+        assertTrue(SamplerUpgrades.canApply(range, 1, 3));
+        assertFalse(SamplerUpgrades.canApply(range, 2, 2), "the same tier is not an upgrade");
+        assertFalse(SamplerUpgrades.canApply(range, 3, 1), "a lower tier is not an upgrade");
+        assertFalse(SamplerUpgrades.canApply(range, 0, 4));
+        assertTrue(SamplerUpgrades.canApply(SamplerUpgrades.Kind.MINERAL, 0, 1));
+        assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.MINERAL, 0, 2), "the mineral upgrade has one tier");
     }
 
     @Test

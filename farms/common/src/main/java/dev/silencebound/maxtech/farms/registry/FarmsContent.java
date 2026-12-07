@@ -92,6 +92,13 @@ public final class FarmsContent {
                     () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(1, SamplerUpgrades.MAX_TIER))
                             .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
+    /** The sampler's mineral upgrade tier, 1; absent when not upgraded. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> SAMPLER_MINERAL_TIER = COMPONENTS
+            .register("sampler_mineral_tier",
+                    () -> DataComponentType.<Integer>builder()
+                            .persistent(Codec.intRange(1, SamplerUpgrades.Kind.MINERAL.maxTier()))
+                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     /** The medium a canister holds; absent on an empty one. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
@@ -115,7 +122,7 @@ public final class FarmsContent {
         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
             List<RegistryEntry<Item, UpgradeItem>> tiers = new ArrayList<>();
             UPGRADES.put(kind, tiers);
-            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+            for (int tier = 1; tier <= kind.maxTier(); tier++) {
                 int fixedTier = tier;
                 tiers.add(ITEMS.register("sampler_" + kind.id() + "_upgrade_" + tier,
                         (ResourceLocation id) -> new UpgradeItem(new Item.Properties().stacksTo(16), kind, fixedTier)));
@@ -212,7 +219,7 @@ public final class FarmsContent {
         return Objects.requireNonNull(VAT_UPGRADES.get(kind)).get(tier - 1);
     }
 
-    /** The upgrade item for {@code kind} at {@code tier} (1 to 3). */
+    /** The upgrade item for {@code kind} at {@code tier} (1 to {@link SamplerUpgrades.Kind#maxTier()}). */
     public static RegistryEntry<Item, UpgradeItem> upgrade(SamplerUpgrades.Kind kind, int tier) {
         return Objects.requireNonNull(UPGRADES.get(kind)).get(tier - 1);
     }

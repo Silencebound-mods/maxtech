@@ -71,7 +71,8 @@ public final class CreativeTabGameTests {
                 FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 3).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 1).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 2).get(),
-                FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 3).get()));
+                FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 3).get(),
+                FarmsContent.upgrade(SamplerUpgrades.Kind.MINERAL, 1).get()));
         for (VatUpgradeItem.Kind kind : VatUpgradeItem.Kind.values()) {
             for (int tier = 1; tier <= kind.maxTier(); tier++) {
                 expected.add(FarmsContent.vatUpgrade(kind, tier).get());

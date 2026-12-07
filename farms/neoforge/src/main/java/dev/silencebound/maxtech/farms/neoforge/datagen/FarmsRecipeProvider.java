@@ -2,7 +2,11 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.material.FarmsOre;
+import dev.silencebound.maxtech.farms.material.MaterialTags;
 import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
@@ -55,6 +59,13 @@ final class FarmsRecipeProvider extends RecipeProvider {
         vial(output, "gold", Tags.Items.NUGGETS_GOLD);
         upgrade(output, SamplerUpgrades.Kind.RANGE, Tags.Items.ENDER_PEARLS);
         upgrade(output, SamplerUpgrades.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
+        // The mineral upgrade (FM4): zinc around a crystal seed, in the other upgrades' pattern. Zinc is a material
+        // ingredient, so the vanilla material mode takes its stand-in (copper by default).
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(SamplerUpgrades.Kind.MINERAL, 1).get())
+                .pattern(" Z ").pattern("ZSZ").pattern(" Z ")
+                .define('Z', MaterialIngredient.of(MaterialTags.item("ingots", FarmsOre.ZINC)))
+                .define('S', BedContent.CRYSTAL_SEED.get()).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get()))
+                .save(output);
         vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
         // The player-kill card: bones and gold around an emerald, in the speed and batch cards' pattern.
@@ -146,7 +157,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
     /** An upgrade item: four of the tier's metal around the kind's centre ingredient (copper, iron, diamond). */
     private void upgrade(RecipeOutput output, SamplerUpgrades.Kind kind, TagKey<Item> centre) {
         List<TagKey<Item>> metals = List.of(Tags.Items.INGOTS_COPPER, Tags.Items.INGOTS_IRON, Tags.Items.GEMS_DIAMOND);
-        for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+        for (int tier = 1; tier <= kind.maxTier(); tier++) {
             TagKey<Item> metal = metals.get(tier - 1);
             ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(kind, tier).get()).pattern(" M ")
                     .pattern("MCM").pattern(" M ").define('M', metal).define('C', centre)

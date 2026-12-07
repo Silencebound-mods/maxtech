@@ -132,7 +132,7 @@ final class FarmsModelProvider {
             basicItem(NutrientFluids.ADVANCED_BUCKET.get());
             basicItem(FarmsContent.VIAL.get());
             for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
-                for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                for (int tier = 1; tier <= kind.maxTier(); tier++) {
                     basicItem(FarmsContent.upgrade(kind, tier).get());
                 }
             }

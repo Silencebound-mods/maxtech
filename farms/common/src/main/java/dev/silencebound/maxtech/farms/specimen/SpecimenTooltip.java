@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.specimen;
 
 import dev.silencebound.maxtech.farms.lab.DropSummary;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
+import dev.silencebound.maxtech.farms.material.LivingSpecimenBlock;
+import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipChip;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
@@ -16,15 +18,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A specimen's tooltip card: the sampled mob's portrait, a tag with its danger class, four 10-cell meters (Stability,
- * Growth, Gain, Strength) and a chip per trait. A kind that is not a mob (not sampled yet) shows its item and a grey
- * kind tag. Pure; any thread.
+ * Growth, Gain, Strength) and a chip per trait. A mineral shows its living specimen block, a grey Mineral tag (minerals
+ * have no danger class) and the dimension of its bed. Other kinds (not sampled yet) show their item and a grey kind
+ * tag. Pure; any thread.
  */
 public final class SpecimenTooltip {
     private static final int[] CLASS_COLOURS = {0x55FF55, 0xFFFF55, 0xFFAA00, 0xFF5555, 0xFF55FF};
     private static final int KIND_COLOUR = 0xAAAAAA;
+    /** Lang key prefix of a mineral's bed line: {@code tooltip.maxtech_farms.specimen.bed.nether}, "Nether bed". */
+    public static final String BED_KEY = "tooltip.maxtech_farms.specimen.bed.";
     private static final int STABILITY_COLOUR = 0x9B8CF0;
     private static final int GROWTH_COLOUR = 0x5CE08A;
     private static final int GAIN_COLOUR = 0xF0AA3C;
@@ -87,6 +94,10 @@ public final class SpecimenTooltip {
         } else {
             tooltip.tag(Component.translatable(specimen.kind().translationKey()), KIND_COLOUR);
         }
+        MineralBed bed = bedOf(specimen);
+        if (bed != null) {
+            tooltip.line(Component.translatable(BED_KEY + bed.dimension()).withStyle(ChatFormatting.GOLD));
+        }
         value(tooltip, "stability", specimen.stability(), STABILITY_COLOUR);
         value(tooltip, "growth", specimen.growth(), GROWTH_COLOUR);
         value(tooltip, "gain", specimen.gain(), GAIN_COLOUR);
@@ -129,11 +140,25 @@ public final class SpecimenTooltip {
                 Component.literal(Integer.toString(value)), value, CELLS, colour);
     }
 
+    /** The bed of a mineral specimen whose target is a living specimen block; null for anything else. */
+    private static @Nullable MineralBed bedOf(Specimen specimen) {
+        if (specimen.kind() != SpecimenKind.MINERAL) {
+            return null;
+        }
+        Block block = BuiltInRegistries.BLOCK.getOptional(specimen.target()).orElse(null);
+        return block instanceof LivingSpecimenBlock living ? living.bed() : null;
+    }
+
     private static TooltipPortrait portrait(Specimen specimen, ItemStack self) {
         if (specimen.kind() == SpecimenKind.MOB) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(specimen.target()).orElse(null);
             if (type != null) {
                 return TooltipPortrait.entity(type, self);
+            }
+        } else if (specimen.kind() == SpecimenKind.MINERAL) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(specimen.target()).orElse(null);
+            if (block != null && !block.defaultBlockState().isAir()) {
+                return TooltipPortrait.block(block.defaultBlockState());
             }
         } else {
             Item item = BuiltInRegistries.ITEM.getOptional(specimen.target()).orElse(null);

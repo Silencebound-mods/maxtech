@@ -39,21 +39,20 @@ public class UpgradeItem extends Item {
         Consumer<Component> builder = portLines::add;
         builder.accept(Component
                 .translatable("tooltip.maxtech_farms.upgrade.effect",
-                        Component.translatable("tooltip.maxtech_farms.sampler."
-                                + (kind == SamplerUpgrades.Kind.RANGE ? "range" : "speed")),
-                        effect(kind, tier))
+                        Component.translatable("tooltip.maxtech_farms.sampler." + kind.id()), effect(kind, tier))
                 .withStyle(ChatFormatting.GRAY));
         builder.accept(
                 Component.translatable("tooltip.maxtech_farms.upgrade.usage").withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    /** What {@code kind} at {@code tier} does, as a line: "Range +50%" or "Scan speed x1.5". */
+    /** What {@code kind} at {@code tier} does, as a value: "+50%", "x1.5" or "living specimens". */
     public static MutableComponent effect(SamplerUpgrades.Kind kind, int tier) {
-        if (kind == SamplerUpgrades.Kind.RANGE) {
-            return Component.translatable("tooltip.maxtech_farms.sampler.range_value",
+        return switch (kind) {
+            case RANGE -> Component.translatable("tooltip.maxtech_farms.sampler.range_value",
                     SamplerUpgrades.rangeBonusPercent(tier));
-        }
-        return Component.translatable("tooltip.maxtech_farms.sampler.speed_value",
-                SamplerUpgrades.speedFactorText(tier));
+            case SPEED -> Component.translatable("tooltip.maxtech_farms.sampler.speed_value",
+                    SamplerUpgrades.speedFactorText(tier));
+            case MINERAL -> Component.translatable("tooltip.maxtech_farms.sampler.mineral_value");
+        };
     }
 }

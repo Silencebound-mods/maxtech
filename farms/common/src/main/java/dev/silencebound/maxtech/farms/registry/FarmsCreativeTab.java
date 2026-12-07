@@ -48,7 +48,7 @@ public final class FarmsCreativeTab {
                         output.accept(FarmsContent.SAMPLER.get());
                         output.accept(FarmsContent.VIAL.get());
                         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
-                            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                            for (int tier = 1; tier <= kind.maxTier(); tier++) {
                                 output.accept(FarmsContent.upgrade(kind, tier).get());
                             }
                         }
