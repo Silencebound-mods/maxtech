@@ -28,6 +28,7 @@ dependencies {
     }
     // Unit tests run inside FML with Lib and Farms loaded; they compile against Farms' common and Lib's api.
     testImplementation(project(":farms:common"))
+    // modApi, not the plain project dependency Storage uses: Farms sees Lib's public api only (farms/CLAUDE.md).
     testImplementation(project(":lib:common", "modApi"))
     testImplementation(project(":lib:neoforge", "modApi"))
 }

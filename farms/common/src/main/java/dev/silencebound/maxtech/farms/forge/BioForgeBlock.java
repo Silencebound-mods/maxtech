@@ -74,6 +74,7 @@ public final class BioForgeBlock extends Block implements EntityBlock {
             BlockHitResult hit) {
         if (!level.isClientSide() && player instanceof ServerPlayer server
                 && level.getBlockEntity(pos) instanceof BioForgeBlockEntity forge) {
+            forge.wake();
             BioForgeMenu.MENU.open(server, forge);
         }
         return InteractionResult.SUCCESS;

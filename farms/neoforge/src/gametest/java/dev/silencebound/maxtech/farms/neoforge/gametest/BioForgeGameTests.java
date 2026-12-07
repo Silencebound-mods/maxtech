@@ -4,8 +4,10 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeBlock;
 import dev.silencebound.maxtech.farms.forge.BioForgeBlockEntity;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.forge.BioForgeMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeStatus;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskSchedulers;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -32,6 +34,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -90,6 +95,9 @@ public final class BioForgeGameTests {
             Map.entry("bio_forge_sides", BioForgeGameTests::sides),
             Map.entry("bio_forge_drops_with_contents", BioForgeGameTests::dropsWithContents),
             Map.entry("bio_forge_idle_sleeps", BioForgeGameTests::idleSleeps),
+            Map.entry("bio_forge_output_full_byproduct", BioForgeGameTests::byproductFull),
+            Map.entry("bio_forge_output_full_result", BioForgeGameTests::resultFull),
+            Map.entry("bio_forge_menu", BioForgeGameTests::menu),
             Map.entry("bio_forge_biomass_recipe", BioForgeGameTests::biomassRecipe));
 
     private BioForgeGameTests() {
@@ -267,8 +275,10 @@ public final class BioForgeGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(count(top, Items.COPPER_INGOT) + count(top, Items.BONE_MEAL), 0,
                             "the upper hopper emptied");
-                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.FUEL).getCount() <= 1,
-                            "biomass came in from the side");
+                    helper.assertValueEqual(count(hopperAt(helper, side), BioForgeContent.BIOMASS.get()), 0,
+                            "the side hopper emptied into the forge");
+                    helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.FUEL).getCount(), 1,
+                            "one biomass burned, one waits in the fuel slot");
                     helper.assertValueEqual(count(bottom, BioForgeContent.BIOMASS.get()), 0,
                             "the lower hopper takes no fuel");
                 }).thenSucceed();
@@ -351,7 +361,7 @@ public final class BioForgeGameTests {
         helper.assertTrue(
                 ((EntityBlock) BioForgeContent.BIO_FORGE.get()).getTicker(helper.getLevel(),
                         helper.getBlockState(FORGE), BioForgeContent.BIO_FORGE_ENTITY.get()) == null,
-                "the forge registers a ticker");
+                "the forge registers no ticker");
         TaskGroup group = TaskSchedulers.newGroup(helper.getLevel());
         forge.useTasks(level -> group);
         long[] runs = new long[1];
@@ -381,6 +391,120 @@ public final class BioForgeGameTests {
                 }).thenSucceed();
     }
 
+    /**
+     * A full byproduct slot (nitrate at 64) keeps raw cinderite from smelting: nothing is consumed, nothing is made;
+     * clearing the slot wakes the forge and the smelt finishes.
+     */
+    private static void byproductFull(GameTestHelper helper) {
+        BioForgeBlockEntity forge = forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(MaterialContent.RAW_CINDERITE.get(), 2));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
+        forge.slots().set(BioForgeBlockEntity.BYPRODUCT, new ItemStack(BioForgeContent.NITRATE_DUST.get(), 64));
+        blockedThenCleared(helper, forge, BioForgeBlockEntity.BYPRODUCT);
+    }
+
+    /** The same with another alloy in the result slot: the smelt waits until the slot is empty. */
+    private static void resultFull(GameTestHelper helper) {
+        BioForgeBlockEntity forge = forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(MaterialContent.RAW_CINDERITE.get(), 2));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
+        forge.slots().set(BioForgeBlockEntity.RESULT, new ItemStack(BioForgeContent.VERDANT_STEEL_INGOT.get()));
+        blockedThenCleared(helper, forge, BioForgeBlockEntity.RESULT);
+    }
+
+    /**
+     * With slot {@code blocked} full, the forge settles in OUTPUT_FULL with inputs, fuel and the blocking stack intact;
+     * when the slot is emptied a smelt finishes (raw cinderite smelts alone).
+     */
+    private static void blockedThenCleared(GameTestHelper helper, BioForgeBlockEntity forge, int blocked) {
+        ItemStack held = forge.slots().stack(blocked).copy();
+        helper.startSequence().thenIdle(SMELT + QUIET).thenExecute(() -> {
+            helper.assertValueEqual(forge.status(), BioForgeStatus.OUTPUT_FULL, "status with a full slot");
+            helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).getCount(), 2,
+                    "no input consumed");
+            helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.FUEL).getCount(), 1, "no biomass burned");
+            helper.assertValueEqual(forge.burnLeft(), 0, "nothing burns");
+            helper.assertTrue(ItemStack.matches(forge.slots().stack(blocked), held), "the blocking stack is kept");
+            helper.assertValueEqual(forge.progress(), 0, "no progress");
+            forge.slots().set(blocked, ItemStack.EMPTY);
+        }).thenWaitUntil(() -> helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).getCount(),
+                1, "one raw cinderite smelted")).thenExecute(() -> {
+                    helper.assertTrue(
+                            forge.slots().stack(BioForgeBlockEntity.RESULT).is(MaterialContent.CINDERITE_INGOT.get()),
+                            "cinderite ingot made");
+                    helper.assertTrue(
+                            forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).is(BioForgeContent.NITRATE_DUST.get()),
+                            "nitrate made");
+                }).thenSucceed();
+    }
+
+    /**
+     * Shift-click routing: biomass lands in the fuel slot, copper in an input, a stick nowhere; the result and
+     * byproduct slots take nothing from a player and give their stacks back on a shift-click.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void menu(GameTestHelper helper) {
+        BioForgeBlockEntity forge = forge(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        try (MenuTesting.Session<BioForgeBlockEntity> session = MenuTesting.open(BioForgeMenu.MENU, player, forge)) {
+            player.getInventory().setItem(9, new ItemStack(BioForgeContent.BIOMASS.get(), 3));
+            player.getInventory().setItem(10, new ItemStack(Items.COPPER_INGOT, 2));
+            player.getInventory().setItem(11, new ItemStack(Items.STICK, 4));
+            for (int slot = 0; slot < 3; slot++) {
+                session.shiftClickPlayerSlot(slot);
+            }
+            helper.assertTrue(ItemStack.matches(forge.slots().stack(BioForgeBlockEntity.FUEL),
+                    new ItemStack(BioForgeContent.BIOMASS.get(), 3)), "biomass in the fuel slot");
+            helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).is(Items.COPPER_INGOT),
+                    "copper in an input");
+            helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.RESULT).isEmpty(), "nothing in the result");
+            helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).isEmpty(), "nothing in byproduct");
+            helper.assertValueEqual(inventoryCount(player, Items.STICK), 4, "the sticks stay with the player");
+            AbstractContainerMenu container = session.menu();
+            int machine = 0;
+            for (Slot slot : container.slots) {
+                if (!(slot.container instanceof Inventory)) {
+                    machine++;
+                    int index = slot.getContainerSlot();
+                    if (index == BioForgeBlockEntity.RESULT || index == BioForgeBlockEntity.BYPRODUCT) {
+                        helper.assertFalse(slot.mayPlace(new ItemStack(Items.COPPER_INGOT)),
+                                "output slot " + index + " takes items");
+                        helper.assertFalse(slot.mayPlace(new ItemStack(BioForgeContent.BIOMASS.get())),
+                                "output slot " + index + " takes biomass");
+                    }
+                }
+            }
+            helper.assertValueEqual(machine, BioForgeBlockEntity.SIZE, "machine slots in the menu");
+            forge.slots().set(BioForgeBlockEntity.RESULT, new ItemStack(BioForgeContent.BIO_BRONZE_INGOT.get(), 3));
+            forge.slots().set(BioForgeBlockEntity.BYPRODUCT, new ItemStack(BioForgeContent.NITRATE_DUST.get(), 5));
+            for (Slot slot : container.slots) {
+                if (!(slot.container instanceof Inventory) && (slot.getContainerSlot() == BioForgeBlockEntity.RESULT
+                        || slot.getContainerSlot() == BioForgeBlockEntity.BYPRODUCT)) {
+                    container.quickMoveStack(player, slot.index);
+                }
+            }
+            helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.RESULT).isEmpty(), "result taken");
+            helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).isEmpty(), "byproduct taken");
+            helper.assertValueEqual(inventoryCount(player, BioForgeContent.BIO_BRONZE_INGOT.get()), 3,
+                    "bio-bronze in the inventory");
+            helper.assertValueEqual(inventoryCount(player, BioForgeContent.NITRATE_DUST.get()), 5,
+                    "nitrate in the inventory");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    private static int inventoryCount(ServerPlayer player, Item item) {
+        int total = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
     /** Four organic items of different tags (seeds, crop, fruit, berry) craft biomass; a stick among them does not. */
     private static void biomassRecipe(GameTestHelper helper) {
         var recipes = helper.getLevel().getRecipeManager();
@@ -395,6 +519,10 @@ public final class BioForgeGameTests {
         Optional<?> none = recipes.getRecipeFor(RecipeType.CRAFTING, stick, helper.getLevel());
         helper.assertTrue(none.isEmpty(), "a stick crafts biomass");
         helper.succeed();
+    }
+
+    private static HopperBlockEntity hopperAt(GameTestHelper helper, BlockPos pos) {
+        return GameTestHelpers.getBlockEntity(helper, pos, HopperBlockEntity.class);
     }
 
     private static int count(HopperBlockEntity hopper, Item item) {

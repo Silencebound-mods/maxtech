@@ -189,6 +189,14 @@ public final class BioForgeBlockEntity extends BlockEntity {
                 RangedResourceHandler.ofSingleIndex(all, FUEL), RangedResourceHandler.of(all, RESULT, SIZE)};
     }
 
+    /**
+     * Queues one step, as a slot change does. The screen calls it on opening, so a forge left asleep across a datapack
+     * reload (recipes changed, status stale) looks the recipe up again.
+     */
+    public void wake() {
+        task.wake();
+    }
+
     /** The five slots; see the slot constants. */
     public ItemSlots slots() {
         return slots;
@@ -389,7 +397,11 @@ public final class BioForgeBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether every output of {@code recipe} at its full count fits its slot; rolled back, so nothing moves. */
+    /**
+     * Whether every output of {@code recipe} at its full count fits its slot; rolled back, so nothing moves. Stricter
+     * than {@link #finish}: a byproduct with a chance below 1 also needs room for its full count, so a full byproduct
+     * slot blocks the smelt even on a roll of 0. That keeps a smelt from ever ending half done; do not relax it.
+     */
     private boolean roomFor(MachineRecipe recipe) {
         ResourceHandler<ItemResource> handler = HubHandlers.machineItems(slots);
         try (Transaction transaction = Transaction.openRoot()) {

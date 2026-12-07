@@ -39,7 +39,8 @@ class RecipeTypes(unittest.TestCase):
                    "minecraft:blasting", "maxtech_storage:lithograph", "maxtech_storage:assembler",
                    "maxtech_storage:fabricator", "maxtech_storage:component_copying",
                    "maxtech_storage:universal_terminal", "maxtech_farms:mixer", "maxtech_farms:vial",
-                   "maxtech_farms:sampler_upgrade", "maxtech_lib:facade"}
+                   "maxtech_farms:sampler_upgrade", "maxtech_lib:facade",
+                   "maxtech_farms:bio_forge"}
         self.assertEqual(covered, types, "a new recipe type needs a test here")
 
     def test_crafting_shaped(self):
@@ -108,6 +109,12 @@ class RecipeTypes(unittest.TestCase):
         r = recipe("maxtech_farms:mixer/advanced_medium")
         self.assertEqual((r.inputs[1].kind, r.inputs[1].id, r.inputs[1].amount), ("fluid_tag", "c:water", 1000))
         self.assertEqual((r.outputs[0].kind, r.outputs[0].id), ("fluid", "maxtech_farms:advanced_medium"))
+
+    def test_bio_forge(self):
+        r = recipe("maxtech_farms:bio_forge/cinderite_ingot_and_nitrate")
+        self.assertEqual(r.machine, "maxtech_farms:bio_forge")
+        self.assertEqual([s.id for s in r.outputs], ["maxtech_farms:cinderite_ingot", "maxtech_farms:nitrate_dust"])
+        self.assertEqual(r.details, ["10 s"])
 
     def test_vial(self):
         r = recipe("maxtech_farms:vial_from_iron_nugget")

@@ -24,7 +24,9 @@ CRAFTING_TYPES = {"minecraft:crafting_shaped", "minecraft:crafting_shapeless", "
 COOKING_TYPES = {"minecraft:smelting": "Furnace", "minecraft:blasting": "Blast Furnace"}
 # Lib's MachineRecipe JSON; the machine is the block of the same id.
 MACHINE_TYPES = {"maxtech_storage:lithograph", "maxtech_storage:assembler", "maxtech_storage:fabricator",
-                 "maxtech_farms:mixer"}
+                 "maxtech_farms:mixer", "maxtech_farms:bio_forge"}
+# Machine types that burn biomass instead of energy: only the time is shown.
+FUELLED_TYPES = {"maxtech_farms:bio_forge"}
 
 MOD_NAMES = {"ae2": "Applied Energistics 2", "ars_nouveau": "Ars Nouveau", "create": "Create",
              "mekanism": "Mekanism", "thaumaturge": "Thaumaturge", "refinedstorage": "Refined Storage"}
@@ -157,7 +159,9 @@ def parse(recipe_id: str, data: dict, repo: Repo) -> Recipe:
             recipe.outputs.append(Slot("fluid", entry["resource"]["id"], amount=entry["amount"]))
         duration = data["duration"]
         energy = data.get("energy_per_tick", 0)
-        recipe.details = [f"{duration / 20:g} s", f"{energy} MU/t", f"{energy * duration:,} MU"]
+        recipe.details = [f"{duration / 20:g} s"]
+        if kind not in FUELLED_TYPES:
+            recipe.details += [f"{energy} MU/t", f"{energy * duration:,} MU"]
         if "mode" in data:
             recipe.details.insert(0, f"Mode: {data['mode']}")
         if "research" in data:
