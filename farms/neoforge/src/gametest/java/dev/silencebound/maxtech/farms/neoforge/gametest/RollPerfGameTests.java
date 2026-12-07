@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
@@ -47,10 +49,10 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 
 /**
- * Budgets for a lab with many specimens (Farms PRD 13.2): one batched pass rolls 128 gel vats into the hub, and the
- * same lab between cycles costs its task group nothing, batch upgrades in every vat or not. Each test has its own
- * environment batch, so no other Farms test shares the task group while it measures; the lab is taken apart at the end
- * so it rolls nothing in later batches.
+ * Budgets for a lab with many specimens (Farms PRD 13.2): one batched pass rolls 128 gel vats (or 64 gel and 64 mineral
+ * vats) into the hub, and the same lab between cycles costs its task group nothing, batch upgrades in every vat or not.
+ * Each test has its own environment batch, so no other Farms test shares the task group while it measures; the lab is
+ * taken apart at the end so it rolls nothing in later batches.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RollPerfGameTests {
@@ -61,6 +63,7 @@ public final class RollPerfGameTests {
     private static final String IDLE = "perf_farms_rolls_idle";
     private static final String BATCH_X8 = "perf_farms_rolls_batch_x8";
     private static final String BATCH_X8_YIELD = "perf_farms_rolls_batch_x8_yield4";
+    private static final String MIXED = "perf_farms_rolls_mixed";
     /** The server's yield multiplier in the yield case: four times the table rolls of batch x8. */
     private static final int YIELD = 4;
     /** Batch upgrade III: eight kills per cycle. */
@@ -95,12 +98,15 @@ public final class RollPerfGameTests {
                 MaxtechFarms.id(BATCH_X8), () -> (Consumer<GameTestHelper>) RollPerfGameTests::batchX8);
         event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
                 MaxtechFarms.id(BATCH_X8_YIELD), () -> (Consumer<GameTestHelper>) RollPerfGameTests::batchX8Yield);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(MIXED), () -> (Consumer<GameTestHelper>) RollPerfGameTests::mixed);
     }
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         register(event, BATCH, 400);
         register(event, IDLE, SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200);
+        register(event, MIXED, 400);
         // A cheaper roll, so one pass of 128 vats on mixed rates fits the hub's tank.
         register(event, MODES, 400, new FarmsConfigEnvironment(MODES,
                 "success.curve;success.maxPercent;rolls.nutrientPerRoll;research.mode", "1=100;100;40;tree"));
@@ -135,7 +141,7 @@ public final class RollPerfGameTests {
     private static void batch(GameTestHelper helper) {
         LabHubBlockEntity hub = build(helper);
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertValueEqual(lab(helper).specimenCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
         }).thenExecute(() -> {
             LabRolls rolls = lab(helper).rolls();
@@ -166,6 +172,46 @@ public final class RollPerfGameTests {
     }
 
     /**
+     * One batched pass over 64 gel vats and 64 mineral vats (phosphorite cultures): every specimen rolls, each kind
+     * pays its own price, within the batch budget.
+     */
+    private static void mixed(GameTestHelper helper) {
+        LabHubBlockEntity hub = build(helper, new ArrayList<>(), true);
+        long nutrient = VATS / 2
+                * (FarmsServerConfig.rollsNutrientPerRoll() + FarmsServerConfig.mineralsNutrientPerCycle());
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertValueEqual(lab(helper).specimenCount(), VATS, "specimen blocks in the lab");
+            helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
+        }).thenExecute(() -> {
+            LabRolls rolls = lab(helper).rolls();
+            PerfBudget.measureUnder(helper, MIXED, BATCH_BUDGET_NANOS, () -> {
+                long[] times = new long[ROUNDS];
+                for (int round = 0; round < ROUNDS; round++) {
+                    refill(hub);
+                    long now = helper.getLevel().getGameTime();
+                    rolls.setNextRolls(now);
+                    long before = rolls.rolled();
+                    long start = System.nanoTime();
+                    rolls.runNow(now);
+                    times[round] = System.nanoTime() - start;
+                    helper.assertValueEqual(rolls.rolled() - before, (long) VATS, "specimens rolled in one pass");
+                    helper.assertValueEqual(16_000L - hub.storage().tank().amount(), nutrient, "nutrient for one pass");
+                    helper.assertTrue(RollGameTests.count(hub, Items.BEEF) >= VATS / 2, "every cow dropped beef");
+                    helper.assertTrue(RollGameTests.count(hub, MaterialContent.PHOSPHORITE.get()) >= VATS / 2,
+                            "every culture gave phosphorite");
+                }
+                Arrays.sort(times);
+                long median = times[ROUNDS / 2];
+                LOGGER.info("{}: {} specimens of two kinds, median pass {} ms (budget {} ms).", MIXED, VATS,
+                        millis(median), millis(BATCH_BUDGET_NANOS));
+                return median;
+            }, median -> "one pass over " + VATS + " specimens of two kinds takes " + millis(median) + " ms, over the "
+                    + millis(BATCH_BUDGET_NANOS) + " ms budget");
+            tearDown(helper);
+        }).thenSucceed();
+    }
+
+    /**
      * One batched pass over 128 specimens on Normal, Boost and Auto in turn: each pays the nutrient of the rate its
      * cycle ran at, within the batch budget.
      */
@@ -177,7 +223,7 @@ public final class RollPerfGameTests {
             vats.get(i).setRateMode(modes[i % modes.length]);
         }
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertValueEqual(lab(helper).specimenCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
         }).thenExecute(() -> {
             LabRolls rolls = lab(helper).rolls();
@@ -237,7 +283,7 @@ public final class RollPerfGameTests {
         }
         int kills = FarmsServerConfig.upgradesBatchKills(BATCH_TIER);
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertValueEqual(lab(helper).specimenCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
         }).thenExecute(() -> {
             LabRolls rolls = lab(helper).rolls();
@@ -323,7 +369,7 @@ public final class RollPerfGameTests {
             return mean;
         });
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertValueEqual(lab(helper).specimenCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
         }).thenExecute(() -> lab(helper).rolls().setNextRolls(helper.getLevel().getGameTime() + 100_000))
                 .thenExecute(() -> lab(helper).rolls().wake()).thenIdle(SETTLE_TICKS)
@@ -343,6 +389,14 @@ public final class RollPerfGameTests {
 
     /** {@link #build(GameTestHelper)}, adding the vats to {@code vats}. */
     private static LabHubBlockEntity build(GameTestHelper helper, List<GelVat> vats) {
+        return build(helper, vats, false);
+    }
+
+    /**
+     * {@link #build(GameTestHelper, List)}; with {@code mixed}, the vat below or above each tube block is a mineral vat
+     * with a phosphorite culture instead, so half the specimens are of each kind.
+     */
+    private static LabHubBlockEntity build(GameTestHelper helper, List<GelVat> vats, boolean mixed) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
                 LabHubBlockEntity.class);
@@ -361,7 +415,12 @@ public final class RollPerfGameTests {
                 boolean odd = x % 2 == 1;
                 vats.add(
                         RollGameTests.vatAt(helper, odd ? new BlockPos(x, 1, z + 1) : new BlockPos(x, 1, z - 1), null));
-                vats.add(RollGameTests.vatAt(helper, odd ? new BlockPos(x, 0, z) : new BlockPos(x, 2, z), null));
+                BlockPos second = odd ? new BlockPos(x, 0, z) : new BlockPos(x, 2, z);
+                if (mixed) {
+                    MineralVatGameTests.mineralVat(helper, second, MineralBed.PHOSPHORITE);
+                } else {
+                    vats.add(RollGameTests.vatAt(helper, second, null));
+                }
             }
         }
         // Research is on in these batches: the vats belong to a player whose team has the batch upgrades, so every

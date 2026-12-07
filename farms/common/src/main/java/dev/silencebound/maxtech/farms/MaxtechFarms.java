@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.mixer.MixerMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeRecipes;
 import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
@@ -46,6 +48,7 @@ public final class MaxtechFarms {
         MaterialContent.init();
         BedContent.init();
         BioForgeContent.init();
+        MineralVatContent.init();
         MaterialWorldgen.init();
         NutrientFluids.init();
         MixerRecipes.init();
@@ -56,6 +59,7 @@ public final class MaxtechFarms {
         MixerMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         BioForgeMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         VatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
+        MineralVatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
         VatReadings.init();
         MobDrops.init();
         MultiblockPreviews.register(VatCage.TYPE, VatCage.PREVIEW);

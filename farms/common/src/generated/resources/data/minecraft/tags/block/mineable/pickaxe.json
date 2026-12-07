@@ -28,6 +28,7 @@
     "maxtech_farms:medium_void_crystal_bud",
     "maxtech_farms:large_void_crystal_bud",
     "maxtech_farms:void_crystal_cluster",
-    "maxtech_farms:bio_forge"
+    "maxtech_farms:bio_forge",
+    "maxtech_farms:mineral_vat"
   ]
 }

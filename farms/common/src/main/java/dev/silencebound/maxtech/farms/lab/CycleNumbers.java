@@ -65,7 +65,7 @@ public final class CycleNumbers {
      * {@code base} ticks at {@code boostPercent} and {@code speedPercent} of the normal rate, times
      * {@code growthPercent} / 100, each step rounded down, at least 1.
      */
-    static int cycleTicks(int base, int boostPercent, int speedPercent, int growthPercent) {
+    public static int cycleTicks(int base, int boostPercent, int speedPercent, int growthPercent) {
         long ticks = base;
         if (boostPercent > 100) {
             ticks = ticks * 100 / boostPercent;
@@ -122,7 +122,7 @@ public final class CycleNumbers {
      * {@code kills} at {@code perKill} each, times {@code classPercent}, {@code ratePercent} and
      * {@code strengthPercent} / 100 in turn, each step rounded down; saturates at {@link Long#MAX_VALUE}.
      */
-    static long cost(long perKill, int kills, int classPercent, int ratePercent, int strengthPercent) {
+    public static long cost(long perKill, int kills, int classPercent, int ratePercent, int strengthPercent) {
         long cost = RollCost.forSpecimen(perKill, kills, classPercent);
         if (ratePercent != 100) {
             cost = RollCost.forSpecimen(cost, 1, ratePercent);

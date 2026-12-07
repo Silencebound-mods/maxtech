@@ -1,0 +1,78 @@
+package dev.silencebound.maxtech.farms.mineral;
+
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
+
+/** The status line of the mineral vat's screen: the first state that applies, in declaration order. */
+public enum MineralVatStatus implements MenuStatus {
+    /** No mineral specimen. */
+    EMPTY("empty", Tone.OFF),
+    /** A mineral no datapack has a culture table for. */
+    NO_CULTURE("no_culture", Tone.ERROR),
+    /** Not joined to a lab with a hub. */
+    NO_LAB("no_lab", Tone.WARN),
+    /** The lab already has the server's most specimen blocks ({@code limits.maxVatsPerLab}). */
+    LAB_FULL("lab_full", Tone.ERROR),
+    /** The team of the vat's owner has not researched growing this mineral. */
+    NEEDS_RESEARCH("needs_research", Tone.ERROR),
+    /** The hub's tank holds no medium. */
+    NO_MEDIUM("no_medium", Tone.WARN),
+    /** The culture needs enriched medium or better; the vat idles. */
+    NEEDS_ENRICHED("needs_enriched", Tone.WARN),
+    /** The culture needs advanced medium; the vat idles. */
+    NEEDS_ADVANCED("needs_advanced", Tone.WARN),
+    /** The hub's output is full: the lab rolls nothing until something is taken out. */
+    PAUSED("paused", Tone.WARN),
+    /** None of the above. */
+    RUNNING("running", Tone.OK);
+
+    private final String key;
+    private final Tone tone;
+
+    MineralVatStatus(String name, Tone tone) {
+        this.key = "gui.maxtech_farms.mineral_vat.status." + name;
+        this.tone = tone;
+    }
+
+    /** The state {@code vat} is in. Server thread. */
+    public static MineralVatStatus of(MineralVatBlockEntity vat) {
+        if (vat.mineral().isEmpty()) {
+            return EMPTY;
+        }
+        MineralCulture culture = vat.culture();
+        if (culture == null) {
+            return NO_CULTURE;
+        }
+        LabNetwork lab = vat.lab().orElse(null);
+        LabHubBlockEntity hub = lab == null ? null : lab.hub().orElse(null);
+        if (lab == null || hub == null) {
+            return NO_LAB;
+        }
+        if (lab.isOverVatLimit(vat)) {
+            return LAB_FULL;
+        }
+        if (vat.isMineralLocked()) {
+            return NEEDS_RESEARCH;
+        }
+        MediumTier medium = hub.storage().mediumTier().orElse(null);
+        if (medium == null || hub.storage().tank().amount() <= 0) {
+            return NO_MEDIUM;
+        }
+        if (!MineralVatBlockEntity.grows(culture, medium)) {
+            return culture.medium() == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;
+        }
+        return lab.rolls().isPaused() ? PAUSED : RUNNING;
+    }
+
+    @Override
+    public String translationKey() {
+        return key;
+    }
+
+    @Override
+    public Tone tone() {
+        return tone;
+    }
+}

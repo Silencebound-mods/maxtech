@@ -59,6 +59,9 @@ public final class FarmsServerConfig {
     private static final IntSupplier MIXER_MU_PER_TICK;
     private static final IntSupplier BIO_FORGE_SMELT_TICKS;
     private static final IntSupplier BIO_FORGE_BIOMASS_BURN_TICKS;
+    private static final IntSupplier MINERALS_CYCLE_TICKS;
+    private static final LongSupplier MINERALS_NUTRIENT_PER_CYCLE;
+    private static final LongSupplier MINERALS_MU_PER_CYCLE;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -186,6 +189,16 @@ public final class FarmsServerConfig {
         BIO_FORGE_BIOMASS_BURN_TICKS = BUILDER
                 .comment("Ticks one biomass burns as bio-forge fuel; the default lasts four smelts.")
                 .defineInRange("biomassBurnTicks", CONFIG.intDefault("bioForge.biomassBurnTicks"), 1, 1_000_000);
+        BUILDER.pop();
+        BUILDER.push("minerals");
+        MINERALS_CYCLE_TICKS = BUILDER.comment("Ticks between two cycles of a mineral vat's culture.")
+                .defineInRange("cycleTicks", CONFIG.intDefault("minerals.cycleTicks"), 20, 72_000);
+        MINERALS_NUTRIENT_PER_CYCLE = BUILDER
+                .comment("Nutrient one mineral vat cycle takes from the hub's tank, in mB; scales with batch cards.")
+                .defineInRange("nutrientPerCycle", CONFIG.longDefault("minerals.nutrientPerCycle"), 0L, 1_000_000L);
+        MINERALS_MU_PER_CYCLE = BUILDER
+                .comment("MU one mineral vat cycle takes from the hub's store; scales with batch cards.")
+                .defineInRange("muPerCycle", CONFIG.longDefault("minerals.muPerCycle"), 0L, 1L << 30);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -565,6 +578,21 @@ public final class FarmsServerConfig {
      */
     public static int bioForgeBiomassBurnTicks() {
         return loadedInt(BIO_FORGE_BIOMASS_BURN_TICKS, "bioForge.biomassBurnTicks");
+    }
+
+    /** Ticks of one mineral vat cycle ({@code minerals.cycleTicks}); the preset default while none is loaded. */
+    public static int mineralsCycleTicks() {
+        return loadedInt(MINERALS_CYCLE_TICKS, "minerals.cycleTicks");
+    }
+
+    /** Nutrient in mB of one mineral vat cycle ({@code minerals.nutrientPerCycle}); the preset default while none. */
+    public static long mineralsNutrientPerCycle() {
+        return loadedOr(MINERALS_NUTRIENT_PER_CYCLE, "minerals.nutrientPerCycle");
+    }
+
+    /** MU of one mineral vat cycle ({@code minerals.muPerCycle}); the preset default while none is loaded. */
+    public static long mineralsMuPerCycle() {
+        return loadedOr(MINERALS_MU_PER_CYCLE, "minerals.muPerCycle");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

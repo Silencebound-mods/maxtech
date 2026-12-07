@@ -1,0 +1,23 @@
+{
+  "specimen": "maxtech_farms:test_certain",
+  "medium": "basic",
+  "outputs": [
+    {
+      "item": "maxtech_farms:phosphorite",
+      "stand_in_for": "c:gems/phosphorite"
+    },
+    {
+      "item": "maxtech_farms:raw_zinc",
+      "min": 2,
+      "max": 2,
+      "stand_in_for": "c:ingots/zinc"
+    },
+    {
+      "item": "maxtech_farms:nitrate_dust",
+      "stand_in_for": "c:dusts/nitrate"
+    },
+    {
+      "item": "maxtech_farms:biomass"
+    }
+  ]
+}

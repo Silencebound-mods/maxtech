@@ -1,0 +1,784 @@
+package dev.silencebound.maxtech.farms.mineral;
+
+import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.lab.LabPass;
+import dev.silencebound.maxtech.farms.lab.LabSpecimen;
+import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.RateLock;
+import dev.silencebound.maxtech.farms.vat.RateMode;
+import dev.silencebound.maxtech.farms.vat.VatSettings;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import dev.silencebound.maxtech.farms.vat.VatUpgrades;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
+import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.research.Gate;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.save.SaveViews;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.api.security.Owned;
+import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeKind;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeSlots;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The mineral vat (Farms PRD 5.3, FM4 item 8; owner 2026-12-07): one block that holds one mineral specimen, four
+ * upgrade slots (speed and batch cards), a drop filter and a rate ({@link RateMode}), with the gel vat's kind of screen
+ * ({@link MineralVatMenu}). It never ticks and does no work itself: beside a lab tube it joins that lab
+ * ({@link LabNetwork}) as a {@link LabSpecimen}, and the lab's one batched pass rolls its culture's outputs
+ * ({@link MineralCulture}, from a datapack table per mineral) once per cycle into the hub's output. Minerals have no
+ * danger class: a culture grows only in a medium of at least its tier (phosphorite basic, cinderite enriched, void salt
+ * advanced) and otherwise pays nothing and rolls nothing ({@link MineralVatStatus}). A cycle's length and price come
+ * from {@code minerals.*} in the config, its success from the specimen's stability on the class I curve.
+ * <p>
+ * Research is checked for the team of the player who placed the vat, as on the gel vat: an upgrade card or a rate the
+ * team has not researched counts nothing, and {@link FarmsGates#ofMineral} is the gate of growing the culture at all
+ * (none yet). The block drops itself with the specimen, the cards, the filter and the rate; never with its cycle, its
+ * owner or its place in the lab's order, which the placed block starts afresh. Server thread only.
+ */
+public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
+    /** The specimen slot. */
+    public static final int SPECIMEN = 0;
+    /** The first of the upgrade slots. */
+    public static final int UPGRADE_FIRST = 1;
+    /** Upgrade slots per vat, as on the gel vat. */
+    public static final int UPGRADES = 4;
+    /** All slots. */
+    public static final int SIZE = UPGRADE_FIRST + UPGRADES;
+    /** The upgrade slots: speed and batch cards; player-kill and shrink cards are for mobs. */
+    public static final UpgradeSlots.Spec UPGRADE_SLOTS = UpgradeSlots.spec(UPGRADES).accept(VatUpgrades.SPEED)
+            .accept(VatUpgrades.BATCH).reloadsWith(FarmsServerConfig::generation).build();
+    /** The slots' shape, from which a client menu builds its empty copy too. */
+    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
+            .input(SPECIMEN, SPECIMEN + 1, MineralVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
+            .input(UPGRADE_FIRST, SIZE, UPGRADE_SLOTS::accepts).limit(UPGRADE_FIRST, SIZE, 1);
+
+    private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceTypes.ITEM,
+            GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS);
+    private static final String ITEMS = "items";
+    private static final String FILTER = "filter";
+    private static final String NEXT_ROLL = "next_roll";
+    private static final String RATE_MODE = "rate_mode";
+    private static final String BOOSTING = "boosting";
+    private static final String PLACED_AT = "placed_at";
+    private static final String OWNER = "owner";
+
+    private final ItemSlots slots = SHAPE.build(this::slotChanged);
+    private final UpgradeSlots upgrades = UPGRADE_SLOTS.over(slots, UPGRADE_FIRST);
+    private SlotFilter<ItemKey> filter = GelVat.NO_FILTER;
+    private RateMode chosenRate = RateMode.NORMAL;
+    private boolean boosting;
+    private long nextRoll = -1;
+    private long placedAt = -1;
+    private OwnerRecord owner = OwnerRecord.UNOWNED;
+    private @Nullable LabNetwork lab;
+    /** False once the block is removed or its chunk unloads. */
+    private boolean alive = true;
+    /** The culture of the specimen, looked up again after a slot change or a datapack load; null for none. */
+    private @Nullable MineralCulture culture;
+    private boolean cultureKnown;
+    private int cultureGeneration = -1;
+    /** The specimen's values, read once after each slot change. */
+    private boolean numbersKnown;
+    private int stability;
+    private int growth = Specimen.MIN_VALUE;
+    private int strength = Specimen.MIN_VALUE;
+    /** Whether the gates below were picked since the slots, the owner or the config last changed. */
+    private boolean researchKnown;
+    private int researchGeneration;
+    private FarmsGate.@Nullable Cache mineralGate;
+    private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
+    private FarmsGate.@Nullable Cache rateGate;
+    private boolean mineralLocked;
+    private boolean rateLocked;
+    /** One bit per upgrade slot whose card the owner's team has not researched. */
+    private int lockedCards;
+    private boolean gatedTotalsKnown;
+    private int gatedGeneration;
+    private int gatedSpeed;
+    private int gatedKills;
+    /** The gates the vat waits on: the mineral's, one per locked card and the rate's; null where none. */
+    private final @Nullable Gate[] waitingOn = new Gate[UPGRADES + 2];
+    private final @Nullable Gate[] wanted = new Gate[UPGRADES + 2];
+    private final Runnable researchWake = this::researchMayHaveChanged;
+
+    public MineralVatBlockEntity(BlockPos pos, BlockState state) {
+        super(MineralVatContent.MINERAL_VAT_ENTITY.get(), pos, state);
+    }
+
+    /** Whether {@code stack} can go into a mineral vat: a mineral specimen. */
+    public static boolean accepts(ItemStack stack) {
+        Specimen data = stack.getItem() instanceof SpecimenItem ? SpecimenItem.data(stack) : null;
+        return data != null && data.kind() == SpecimenKind.MINERAL;
+    }
+
+    /** The vat's slots: the specimen ({@link #SPECIMEN}) and the upgrades. */
+    public ItemSlots slots() {
+        return slots;
+    }
+
+    /** The specimen in the vat, possibly empty; live, read only. */
+    public ItemStack specimen() {
+        return slots.stack(SPECIMEN);
+    }
+
+    /** Puts one of {@code stack} in when the vat is empty; returns whether it went in. */
+    public boolean insert(ItemStack stack) {
+        if (!specimen().isEmpty() || slots.unknown(SPECIMEN) || !accepts(stack)) {
+            return false;
+        }
+        setSpecimen(stack.copyWithCount(1));
+        return true;
+    }
+
+    /** Takes the specimen out; empty when there is none. */
+    public ItemStack take() {
+        ItemStack taken = specimen().copy();
+        if (!taken.isEmpty()) {
+            setSpecimen(ItemStack.EMPTY);
+        }
+        return taken;
+    }
+
+    /** Replaces the specimen (one item or empty); for the block, the screen and GameTests. */
+    public void setSpecimen(ItemStack stack) {
+        if (slots.unknown(SPECIMEN)) {
+            slots.discardUnknown(SPECIMEN);
+        }
+        slots.set(SPECIMEN, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
+    /** The specimen's mineral (its target, the living specimen block it was sampled from); empty without one. */
+    public Optional<ResourceLocation> mineral() {
+        Specimen data = accepts(specimen()) ? SpecimenItem.data(specimen()) : null;
+        return data == null ? Optional.empty() : Optional.of(data.target());
+    }
+
+    /**
+     * The culture of the specimen, from the loaded datapacks; null without a mineral specimen or without a table for
+     * it. Looked up again after a slot change or a datapack load only.
+     */
+    public @Nullable MineralCulture culture() {
+        int generation = MineralCultures.generation();
+        if (!cultureKnown || cultureGeneration != generation) {
+            cultureKnown = true;
+            cultureGeneration = generation;
+            Specimen data = accepts(specimen()) ? SpecimenItem.data(specimen()) : null;
+            culture = data == null ? null : MineralCultures.get(data.target());
+        }
+        return culture;
+    }
+
+    /** Whether {@code medium} lets the culture grow: at least its tier. False without a medium or a culture. */
+    public static boolean grows(MineralCulture culture, @Nullable MediumTier medium) {
+        return medium != null && medium.compareTo(culture.medium()) >= 0;
+    }
+
+    private void slotChanged(int slot) {
+        setChanged();
+        numbersKnown = false;
+        upgrades.invalidate();
+        gatedTotalsKnown = false;
+        researchKnown = false;
+        if (slot == SPECIMEN) {
+            cultureKnown = false;
+            nextRoll = -1;
+        }
+        // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running one is kept otherwise.
+        changed();
+    }
+
+    /** Something the lab depends on changed: its rolls look again. */
+    private void changed() {
+        LabNetwork current = lab;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
+    }
+
+    // ---- lab
+
+    @Override
+    public boolean isAlive() {
+        return alive && !isRemoved();
+    }
+
+    @Override
+    public long placedAt() {
+        return placedAt;
+    }
+
+    /** Sets the place in the lab's order, as if first loaded at {@code gameTime}; GameTests only. */
+    @VisibleForTesting
+    public void setPlacedAt(long gameTime) {
+        placedAt = gameTime;
+        setChanged();
+    }
+
+    @Override
+    public long anchorPos() {
+        return worldPosition.asLong();
+    }
+
+    @Override
+    public boolean isFreeFor(LabNetwork network) {
+        LabNetwork current = lab;
+        return current == null || current == network || !current.isAlive();
+    }
+
+    /** A vat let go of has the tubes beside it look again, so another lab beside it may take it. */
+    @Override
+    public void setLab(LabNetwork network, boolean joined) {
+        if (joined) {
+            lab = network;
+        } else if (lab == network) {
+            lab = null;
+            if (level != null && isAlive()) {
+                LabTubes.neighbourChanged(level, worldPosition);
+            }
+        }
+    }
+
+    /** The lab network the vat belongs to, or empty while none took it. */
+    public Optional<LabNetwork> lab() {
+        LabNetwork current = lab;
+        return current == null || !current.isAlive() ? Optional.empty() : Optional.of(current);
+    }
+
+    @Override
+    public boolean readyToRoll(LabPass pass) {
+        return culture() != null && refreshResearch(pass.level());
+    }
+
+    @Override
+    public long nextRoll() {
+        return nextRoll;
+    }
+
+    @Override
+    public void setNextRoll(long gameTime) {
+        long value = Math.max(-1, gameTime);
+        if (value != nextRoll) {
+            nextRoll = value;
+            setChanged();
+        }
+    }
+
+    @Override
+    public boolean updateBoost(int fillPercent, int boostAbove, int normalBelow) {
+        boosting = rateMode().boosts(boosting, fillPercent, boostAbove, normalBelow);
+        return boosting;
+    }
+
+    /** The block shows no state of its own; its screen reads the state live. */
+    @Override
+    public void refreshLook() {
+    }
+
+    @Override
+    public int cycleTicks(LabPass pass) {
+        return MineralRolls.cycleTicks(this, pass.floorTicks());
+    }
+
+    @Override
+    public boolean quote(LabPass pass) {
+        return MineralRolls.quote(this, pass);
+    }
+
+    @Override
+    public int successChance(LabPass pass) {
+        return culture() == null ? -1 : pass.chanceAt(stability());
+    }
+
+    @Override
+    public void succeed(LabPass pass) {
+        MineralRolls.roll(this, pass);
+    }
+
+    // ---- numbers
+
+    /** The specimen's stability, 0 without one. */
+    public int stability() {
+        readNumbers();
+        return stability;
+    }
+
+    /** The specimen's Growth, {@link Specimen#MIN_VALUE} without one. */
+    public int growth() {
+        readNumbers();
+        return growth;
+    }
+
+    /** The specimen's Strength, {@link Specimen#MIN_VALUE} without one. */
+    public int strength() {
+        readNumbers();
+        return strength;
+    }
+
+    private void readNumbers() {
+        if (numbersKnown) {
+            return;
+        }
+        numbersKnown = true;
+        Specimen data = SpecimenItem.data(specimen());
+        stability = data == null ? 0 : data.stability();
+        growth = data == null ? Specimen.MIN_VALUE : data.growth();
+        strength = data == null ? Specimen.MIN_VALUE : data.strength();
+    }
+
+    /** The vat's upgrade slots on Lib's upgrade api. */
+    public UpgradeSlots upgrades() {
+        return upgrades;
+    }
+
+    /** Cycle speed in percent of the researched speed cards; 100 for none. */
+    public int speedPercent() {
+        return gatedTotals() ? gatedSpeed : (int) upgrades.total(VatUpgrades.SPEED);
+    }
+
+    /** Rolls per cycle of the researched batch cards; 1 for none. */
+    public int kills() {
+        return gatedTotals() ? gatedKills : (int) upgrades.total(VatUpgrades.BATCH);
+    }
+
+    // ---- filter and rate
+
+    /** The drop filter: outputs it does not pass are discarded. */
+    public SlotFilter<ItemKey> filter() {
+        return filter;
+    }
+
+    /** Replaces the drop filter (the gel vat's shape); the screen's edits. */
+    public void setFilter(SlotFilter<ItemKey> value) {
+        if (!value.hasShape(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS)) {
+            throw new IllegalArgumentException("A mineral vat filter has the gel vat's shape, got " + value);
+        }
+        if (!value.equals(filter)) {
+            filter = value;
+            setChanged();
+        }
+    }
+
+    /** Whether the filter passes every output, so the pass need not test them. */
+    public boolean keepsEveryDrop() {
+        return filter.mode() == PortFilter.Mode.DENY && filter.isBlank();
+    }
+
+    /** The rate the vat is set to: the pack's locked rate if any, else the player's choice; before research. */
+    public RateMode setRate() {
+        RateMode locked = FarmsServerConfig.ratesLockedMode().mode();
+        return locked != null ? locked : chosenRate;
+    }
+
+    /** The rate the vat runs at: Normal while the owner's team has not researched the rate it is set to. */
+    public RateMode rateMode() {
+        RateMode base = setRate();
+        if (base == RateMode.NORMAL) {
+            return base;
+        }
+        ensureResearch();
+        return rateLocked ? RateMode.NORMAL : base;
+    }
+
+    /** Whether the vat runs Normal although set to another rate, for lack of research. */
+    public boolean isRateLocked() {
+        if (setRate() == RateMode.NORMAL) {
+            return false;
+        }
+        ensureResearch();
+        return rateLocked;
+    }
+
+    /** The rate the player chose. */
+    public RateMode chosenRate() {
+        return chosenRate;
+    }
+
+    /** Sets the player's rate from the screen; ignored for a rate the owner's team has not researched. */
+    public void setRateMode(RateMode mode) {
+        FarmsGate gate = FarmsGates.ofRate(mode);
+        if (mode != chosenRate && gate != null && level instanceof ServerLevel server && !gate.test(server, owner)) {
+            return;
+        }
+        setChosenRate(mode);
+    }
+
+    /** Sets the saved rate without asking research; for tests, the showcase and a placed item's settings. */
+    public void setChosenRate(RateMode mode) {
+        if (mode == chosenRate || FarmsServerConfig.ratesLockedMode() != RateLock.OFF) {
+            return;
+        }
+        chosenRate = mode;
+        researchKnown = false;
+        setChanged();
+        changed();
+    }
+
+    /** Whether the cycles run boosted, as the lab's last pass decided. */
+    public boolean isBoosting() {
+        return boosting;
+    }
+
+    /** Whether the screen shows the numbers boosted: on Boost always, on Auto while the cycles run boosted. */
+    public boolean showsBoosted() {
+        return switch (rateMode()) {
+            case NORMAL -> false;
+            case BOOST -> true;
+            case AUTO -> boosting;
+        };
+    }
+
+    /** The filter and rate the block's item keeps; empty when they are a new vat's. */
+    public Optional<VatSettings> settings() {
+        VatSettings settings = new VatSettings(filter, chosenRate);
+        return settings.isDefault() ? Optional.empty() : Optional.of(settings);
+    }
+
+    // ---- research
+
+    @Override
+    public OwnerRecord ownerRecord() {
+        return owner;
+    }
+
+    /** Sets who owns the vat, the player who placed it; research is checked for that player's team. */
+    public void setOwner(OwnerRecord value) {
+        if (!value.equals(owner)) {
+            owner = value;
+            researchKnown = false;
+            stopWaiting();
+            setChanged();
+            changed();
+        }
+    }
+
+    /** Whether the owner's team has not researched growing this mineral, as last asked. */
+    public boolean isMineralLocked() {
+        ensureResearch();
+        return mineralLocked;
+    }
+
+    /** One bit per upgrade slot whose card the owner's team has not researched, as last asked. */
+    public int lockedCards() {
+        ensureResearch();
+        return lockedCards;
+    }
+
+    /**
+     * Asks research again for the mineral, the cards and the rate, for the lab's pass and the screen; a pass that
+     * changes nothing compares a few fields and allocates nothing. Returns whether the mineral may grow.
+     */
+    public boolean refreshResearch(ServerLevel at) {
+        int generation = FarmsServerConfig.generation();
+        if (!researchKnown || researchGeneration != generation) {
+            researchKnown = true;
+            researchGeneration = generation;
+            resolveGates();
+        }
+        FarmsGate.Cache mineral = mineralGate;
+        boolean locked = mineral != null && !mineral.test(at, owner);
+        wanted[0] = locked && mineral != null ? mineral.gate().deciding(at.getServer()) : null;
+        int cards = 0;
+        for (int i = 0; i < UPGRADES; i++) {
+            FarmsGate.Cache card = cardGates[i];
+            if (card != null && !card.test(at, owner)) {
+                cards |= 1 << i;
+                wanted[i + 1] = card.gate().deciding(at.getServer());
+            } else {
+                wanted[i + 1] = null;
+            }
+        }
+        FarmsGate.Cache rate = rateGate;
+        boolean rateOff = rate != null && !rate.test(at, owner);
+        wanted[UPGRADES + 1] = rateOff && rate != null ? rate.gate().deciding(at.getServer()) : null;
+        if (rateOff != rateLocked) {
+            rateLocked = rateOff;
+            // The running cycle was timed at the other rate: the next pass starts a fresh one.
+            setNextRoll(-1);
+        }
+        if (locked && !mineralLocked) {
+            setNextRoll(-1);
+        }
+        mineralLocked = locked;
+        if (cards != lockedCards) {
+            lockedCards = cards;
+            gatedTotalsKnown = false;
+        }
+        waitOn();
+        return !locked;
+    }
+
+    private void ensureResearch() {
+        if (!researchKnown && level instanceof ServerLevel server) {
+            refreshResearch(server);
+        }
+    }
+
+    // Gates are one object per unlock id.
+    @SuppressWarnings("ReferenceEquality")
+    private void resolveGates() {
+        MineralCulture current = culture();
+        FarmsGate ofMineral = current == null ? null : FarmsGates.ofMineral(current.specimen());
+        FarmsGate.Cache mineral = mineralGate;
+        if (ofMineral == null) {
+            mineralGate = null;
+        } else if (mineral == null || mineral.gate() != ofMineral) {
+            mineralGate = ofMineral.cache();
+        }
+        FarmsGate ofRate = FarmsGates.ofRate(setRate());
+        FarmsGate.Cache rate = rateGate;
+        if (ofRate == null) {
+            rateGate = null;
+        } else if (rate == null || rate.gate() != ofRate) {
+            rateGate = ofRate.cache();
+        }
+        for (int i = 0; i < UPGRADES; i++) {
+            FarmsGate ofCard = slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
+                    ? FarmsGates.ofCard(card.kind(), card.tier())
+                    : null;
+            FarmsGate.Cache cache = cardGates[i];
+            if (ofCard == null) {
+                cardGates[i] = null;
+            } else if (cache == null || cache.gate() != ofCard) {
+                cardGates[i] = ofCard.cache();
+            }
+        }
+    }
+
+    private boolean gatedTotals() {
+        ensureResearch();
+        if (lockedCards == 0) {
+            return false;
+        }
+        int generation = FarmsServerConfig.generation();
+        if (!gatedTotalsKnown || gatedGeneration != generation) {
+            gatedTotalsKnown = true;
+            gatedGeneration = generation;
+            gatedSpeed = (int) gatedTotal(VatUpgrades.SPEED);
+            gatedKills = (int) gatedTotal(VatUpgrades.BATCH);
+        }
+        return true;
+    }
+
+    // Kinds are one object each.
+    @SuppressWarnings("ReferenceEquality")
+    private long gatedTotal(UpgradeKind kind) {
+        long sum = 0;
+        int cards = 0;
+        for (int i = 0; i < UPGRADES; i++) {
+            ItemStack stack = slots.stack(UPGRADE_FIRST + i);
+            if ((lockedCards & 1 << i) == 0 && UPGRADE_SLOTS.accepts(stack)
+                    && stack.getItem() instanceof VatUpgradeItem card && card.upgradeKind() == kind) {
+                sum += kind.contribution(card.upgradeValue(), 1);
+                cards++;
+            }
+        }
+        return kind.total(sum, cards);
+    }
+
+    // Gates are one object per unlock id.
+    @SuppressWarnings("ReferenceEquality")
+    private void waitOn() {
+        boolean same = true;
+        for (int i = 0; i < waitingOn.length; i++) {
+            if (waitingOn[i] != wanted[i]) {
+                same = false;
+                break;
+            }
+        }
+        if (same) {
+            return;
+        }
+        stopWaiting();
+        for (int i = 0; i < wanted.length; i++) {
+            Gate gate = wanted[i];
+            if (gate != null) {
+                Waiters.add(gate, this, researchWake);
+            }
+            waitingOn[i] = gate;
+        }
+    }
+
+    private void stopWaiting() {
+        Waiters.removeAll(this);
+        Arrays.fill(waitingOn, null);
+    }
+
+    private void researchMayHaveChanged() {
+        stopWaiting();
+        researchKnown = false;
+        changed();
+    }
+
+    // ---- life cycle
+
+    /** The placing player owns the vat; the placed item's contents and settings were loaded before. */
+    void placedBy(OwnerRecord placer) {
+        if (!owner.isOwned()) {
+            setOwner(placer);
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        alive = true;
+        if (level instanceof ServerLevel server) {
+            if (placedAt < 0) {
+                placedAt = server.getGameTime();
+                setChanged();
+            }
+            // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab.
+            LabTubes.neighbourChanged(server, worldPosition);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        leave();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        leave();
+        super.onChunkUnloaded();
+    }
+
+    /** The block is gone or unloading: it stops waiting on research and its lab looks again. */
+    private void leave() {
+        alive = false;
+        stopWaiting();
+        researchKnown = false;
+        LabNetwork current = lab;
+        lab = null;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
+    }
+
+    /** Whether the vat holds nothing worth keeping on its dropped item: no items and a new vat's settings. */
+    public boolean isPristine() {
+        for (int slot = 0; slot < SIZE; slot++) {
+            if (!slots.stack(slot).isEmpty() || slots.unknown(slot)) {
+                return false;
+            }
+        }
+        return slots.overflow().isEmpty() && settings().isEmpty();
+    }
+
+    /** The vat's item with what it holds, for drops. */
+    public ItemStack toItemStack(HolderLookup.Provider registries) {
+        ItemStack stack = new ItemStack(getBlockState().getBlock());
+        writeContents(stack, registries);
+        return stack;
+    }
+
+    /**
+     * Puts the specimen, the cards, the filter and the rate on {@code stack} (its block entity data); nothing for a
+     * pristine vat. The cycle, the owner and the place in the lab's order stay behind.
+     */
+    public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
+        if (isPristine()) {
+            return;
+        }
+        CompoundTag tag = new CompoundTag();
+        saveContents(TagValueOutput.wrap(PortSaving.reporter(this), registries, tag));
+        stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), tag));
+    }
+
+    private void saveContents(ValueOutput out) {
+        slots.save(SaveViews.output(out.child(ITEMS)));
+        if (!filter.equals(GelVat.NO_FILTER)) {
+            out.store(FILTER, FILTER_CODEC, filter);
+        }
+        if (chosenRate != RateMode.NORMAL) {
+            out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        saveContents(out);
+        if (nextRoll >= 0) {
+            out.putLong(NEXT_ROLL, nextRoll);
+        }
+        if (boosting) {
+            out.putBoolean(BOOSTING, true);
+        }
+        if (placedAt >= 0) {
+            out.putLong(PLACED_AT, placedAt);
+        }
+        if (owner.isOwned()) {
+            out.store(OWNER, UUIDUtil.CODEC, owner.owner());
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        ValueInput in = TagValueInput.create(PortSaving.reporter(this), registries, tag);
+        in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
+        filter = in.read(FILTER, FILTER_CODEC).orElse(GelVat.NO_FILTER);
+        chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        // Read after the slots, whose load starts a fresh cycle.
+        nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
+        boosting = Nbt.getBooleanOr(in, BOOSTING, false);
+        long savedAt = Nbt.getLongOr(in, PLACED_AT, -1);
+        if (savedAt >= 0) {
+            placedAt = savedAt;
+        }
+        OwnerRecord saved = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
+        if (saved.isOwned() || !owner.isOwned()) {
+            owner = saved;
+        }
+        cultureKnown = false;
+        numbersKnown = false;
+        upgrades.invalidate();
+        gatedTotalsKnown = false;
+        researchKnown = false;
+    }
+
+    private static RateMode parseRate(String name) {
+        for (RateMode mode : RateMode.values()) {
+            if (mode.name().equalsIgnoreCase(name)) {
+                return mode;
+            }
+        }
+        return RateMode.NORMAL;
+    }
+}

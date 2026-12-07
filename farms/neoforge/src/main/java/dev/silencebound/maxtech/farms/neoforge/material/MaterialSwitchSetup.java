@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.material.StandIns;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.Map;
@@ -21,7 +22,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /**
  * Registers the material switch's condition and ingredient types and loads the stand-in files
- * ({@link StandIns#DIRECTORY}) with the server's datapacks.
+ * ({@link StandIns#DIRECTORY}) and the mineral vat's culture tables ({@link MineralCultures#DIRECTORY}) with the
+ * server's datapacks.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class MaterialSwitchSetup {
@@ -42,6 +44,7 @@ public final class MaterialSwitchSetup {
     @SubscribeEvent
     static void addReloadListener(AddReloadListenerEvent event) {
         event.addListener(new StandInLoader());
+        event.addListener(new CultureLoader());
     }
 
     private static final class StandInLoader extends SimpleJsonResourceReloadListener {
@@ -53,6 +56,18 @@ public final class MaterialSwitchSetup {
         protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources,
                 ProfilerFiller profiler) {
             StandIns.load(files);
+        }
+    }
+
+    private static final class CultureLoader extends SimpleJsonResourceReloadListener {
+        CultureLoader() {
+            super(new Gson(), MineralCultures.DIRECTORY);
+        }
+
+        @Override
+        protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources,
+                ProfilerFiller profiler) {
+            MineralCultures.load(files);
         }
     }
 }

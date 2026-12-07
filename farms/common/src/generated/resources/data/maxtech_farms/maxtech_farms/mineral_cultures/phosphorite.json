@@ -1,0 +1,16 @@
+{
+  "medium": "basic",
+  "outputs": [
+    {
+      "item": "maxtech_farms:phosphorite",
+      "max": 2,
+      "stand_in_for": "c:gems/phosphorite"
+    },
+    {
+      "chance": 0.5,
+      "item": "maxtech_farms:raw_zinc",
+      "stand_in_for": "c:ingots/zinc"
+    }
+  ],
+  "specimen": "maxtech_farms:phosphor_moss"
+}

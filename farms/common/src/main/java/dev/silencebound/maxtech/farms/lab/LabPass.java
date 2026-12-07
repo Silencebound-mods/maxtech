@@ -77,6 +77,45 @@ public final class LabPass {
         loot.add(stack);
     }
 
+    /** The hub's medium tier, or null without a medium; set while the pass quotes and rolls. */
+    public @Nullable MediumTier medium() {
+        return medium;
+    }
+
+    /** The pass's seeded random, for the rolls of its successful cycles. */
+    public RandomSource random() {
+        return random;
+    }
+
+    /** The server's yield in basis points ({@link CycleNumbers#yieldBasisPoints}), read once per pass. */
+    public long baseYield() {
+        return baseYield;
+    }
+
+    /** Nutrient of a boosted cycle in percent of a normal one ({@code rates.boostNutrientPercent}). */
+    public int boostNutrientPercent() {
+        return boostNutrient;
+    }
+
+    /** Nutrient and MU at Strength 10 in percent ({@code traits.strengthPercentAt10}). */
+    public int strengthPercentAt10() {
+        return strengthAtTen;
+    }
+
+    /**
+     * The chance in {@link SuccessCurve#CERTAIN} parts that a paid cycle of a specimen at {@code stability} succeeds on
+     * the class I curve, for kinds without danger classes; -1 before the pass has paid.
+     */
+    public int chanceAt(int stability) {
+        SuccessCurve current = curve;
+        return current == null ? -1 : current.chance(stability, DangerClass.I, 0, maxPercent);
+    }
+
+    /** Counts {@code count} items a specimen's drop filter discarded. */
+    public void discarded(long count) {
+        discarded += count;
+    }
+
     /** Clears what one pass left; the counters over every pass stay. */
     void endPass() {
         loot.clear();

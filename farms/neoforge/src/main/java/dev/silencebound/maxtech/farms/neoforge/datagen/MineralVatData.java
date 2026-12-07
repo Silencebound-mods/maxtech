@@ -1,0 +1,148 @@
+package dev.silencebound.maxtech.farms.neoforge.datagen;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.material.BedContent;
+import dev.silencebound.maxtech.farms.material.FarmsOre;
+import dev.silencebound.maxtech.farms.material.MaterialContent;
+import dev.silencebound.maxtech.farms.material.MaterialTags;
+import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.mineral.MineralCulture;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
+import dev.silencebound.maxtech.farms.mineral.MineralOutput;
+import dev.silencebound.maxtech.farms.mineral.MineralVatBlock;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
+import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import net.minecraft.advancements.critereon.InventoryChangeTrigger;
+import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.PackOutput;
+import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.ShapedRecipeBuilder;
+import net.minecraft.data.tags.IntrinsicHolderTagsProvider.IntrinsicTagAppender;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.common.data.JsonCodecProvider;
+import org.jspecify.annotations.Nullable;
+
+/** Datagen for the mineral vat (FM4 item 8): model, names, tag, recipe and the shipped culture tables. */
+final class MineralVatData {
+    private MineralVatData() {
+    }
+
+    /** A plain cube from the gel vat's textures: cage sides, collar top, plate floor. */
+    static void blockModels(BlockStateProvider states) {
+        Block vat = MineralVatContent.MINERAL_VAT.get();
+        states.simpleBlockWithItem(vat,
+                states.models().cubeBottomTop("mineral_vat", states.modLoc("block/vat_cage"),
+                        states.modLoc("block/vat_floor"), states.modLoc("block/vat_collar"))
+                        .renderType("minecraft:cutout"));
+    }
+
+    static void translations(BiConsumer<String, String> add) {
+        add.accept("block.maxtech_farms.mineral_vat", "Mineral Vat");
+        add.accept(MineralVatMenu.TITLE_KEY, "Mineral Vat");
+        add.accept(MineralVatMenu.CULTURE_KEY, "Culture");
+        add.accept(MineralVatBlock.REFUSED_KEY, "The mineral vat takes mineral specimens only");
+        for (MineralVatStatus status : MineralVatStatus.values()) {
+            add.accept(status.translationKey(), switch (status) {
+                case EMPTY -> "No culture";
+                case NO_CULTURE -> "No outputs known for this mineral";
+                case NO_LAB -> "Not connected to a lab hub";
+                case LAB_FULL -> "Lab full: over the server's vat limit";
+                case NEEDS_RESEARCH -> "Needs research for this mineral";
+                case NO_MEDIUM -> "No medium in the hub";
+                case NEEDS_ENRICHED -> "Needs enriched medium or better";
+                case NEEDS_ADVANCED -> "Needs advanced medium";
+                case PAUSED -> "Paused: hub output full";
+                case RUNNING -> "Culturing";
+            });
+        }
+        String config = MaxtechFarms.MOD_ID + ".configuration.minerals";
+        add.accept(config, "Mineral vats");
+        add.accept(config + ".cycleTicks", "Cycle (ticks)");
+        add.accept(config + ".cycleTicks.tooltip", "Ticks between two cycles of a mineral vat's culture.");
+        add.accept(config + ".nutrientPerCycle", "Nutrient per cycle (mB)");
+        add.accept(config + ".nutrientPerCycle.tooltip",
+                "Nutrient one mineral vat cycle takes from the hub's tank, in mB; scales with batch cards.");
+        add.accept(config + ".muPerCycle", "MU per cycle");
+        add.accept(config + ".muPerCycle.tooltip",
+                "MU one mineral vat cycle takes from the hub's store; scales with batch cards.");
+    }
+
+    static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
+        tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(MineralVatContent.MINERAL_VAT.get());
+    }
+
+    /**
+     * The vat from FM4 materials (open choice 4): bio-bronze corners, lab glass sides, a crystal seed in the middle and
+     * a cauldron below. Bio-bronze is a material ingredient, so the vanilla mode takes copper.
+     */
+    static void recipes(RecipeOutput output) {
+        TagKey<Item> bronze = BioForgeContent.ingotTag(BioForgeContent.BIO_BRONZE_INGOT);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MineralVatContent.MINERAL_VAT_ITEM.get()).pattern("BGB")
+                .pattern("GSG").pattern("BCB").define('B', MaterialIngredient.of(bronze))
+                .define('G', BioForgeContent.LAB_GLASS_ITEM.get()).define('S', BedContent.CRYSTAL_SEED.get())
+                .define('C', Items.CAULDRON)
+                .unlockedBy("has_lab_glass",
+                        InventoryChangeTrigger.TriggerInstance
+                                .hasItems(ItemPredicate.Builder.item().of(BioForgeContent.LAB_GLASS_ITEM.get())))
+                .save(output, MaxtechFarms.id("mineral_vat"));
+    }
+
+    /**
+     * The shipped culture tables (owner 2026-12-07): phosphorite gives phosphorite and zinc, cinderite raw cinderite
+     * and now and then nitrate, void salt void salt and now and then raw vitrium. The numbers are data, so packs tune
+     * them per mineral with the outputs.
+     */
+    static final class CultureProvider extends JsonCodecProvider<MineralCulture> {
+        CultureProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries,
+                ExistingFileHelper files) {
+            super(output, PackOutput.Target.DATA_PACK, MineralCultures.DIRECTORY, PackType.SERVER_DATA,
+                    MineralCulture.CODEC, registries, MaxtechFarms.MOD_ID, files);
+        }
+
+        @Override
+        protected void gather() {
+            culture(MineralBed.PHOSPHORITE, MediumTier.BASIC,
+                    output(MaterialContent.PHOSPHORITE.get(), 1, 2, 1.0F,
+                            MaterialTags.item("gems", FarmsOre.PHOSPHORITE)),
+                    output(MaterialContent.RAW_ZINC.get(), 1, 1, 0.5F, MaterialTags.item("ingots", FarmsOre.ZINC)));
+            culture(MineralBed.CINDERITE, MediumTier.ENRICHED,
+                    output(MaterialContent.RAW_CINDERITE.get(), 1, 2, 1.0F,
+                            MaterialTags.item("ingots", FarmsOre.CINDERITE)),
+                    output(BioForgeContent.NITRATE_DUST.get(), 1, 1, 0.1F, BioForgeContent.DUSTS_NITRATE));
+            culture(MineralBed.VOID_SALT, MediumTier.ADVANCED,
+                    output(MaterialContent.VOID_SALT.get(), 1, 2, 1.0F, MaterialTags.item("gems", FarmsOre.VOID_SALT)),
+                    output(MaterialContent.RAW_VITRIUM.get(), 1, 1, 0.05F,
+                            MaterialTags.item("ingots", FarmsOre.VITRIUM)));
+        }
+
+        private void culture(MineralBed bed, MediumTier medium, MineralOutput... outputs) {
+            unconditional(MaxtechFarms.id(bed.ore().id()),
+                    new MineralCulture(BedContent.specimen(bed).id(), medium, List.of(outputs)));
+        }
+
+        private static MineralOutput output(Item item, int min, int max, float chance,
+                @Nullable TagKey<Item> standInFor) {
+            return new MineralOutput(BuiltInRegistries.ITEM.getKey(item), min, max,
+                    Math.round(chance * SuccessCurve.CERTAIN), standInFor);
+        }
+    }
+}

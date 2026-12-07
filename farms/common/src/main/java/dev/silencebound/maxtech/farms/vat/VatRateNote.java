@@ -26,6 +26,17 @@ public enum VatRateNote implements MenuStatus {
         return VatMenu.boosted(vat) ? BOOSTING : NONE;
     }
 
+    /**
+     * The line of a specimen block set to {@code set}, which runs Normal for lack of research when {@code locked}, and
+     * whose screen shows boosted numbers when {@code boosted}.
+     */
+    public static VatRateNote of(RateMode set, boolean locked, boolean boosted) {
+        if (locked) {
+            return set == RateMode.AUTO ? AUTO_LOCKED : BOOST_LOCKED;
+        }
+        return boosted ? BOOSTING : NONE;
+    }
+
     @Override
     public String translationKey() {
         return key;

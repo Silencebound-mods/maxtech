@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -57,6 +58,14 @@ public final class FarmsGates {
             case PLAYER_KILL -> PLAYER_KILL;
             case SHRINK -> null;
         };
+    }
+
+    /**
+     * The gate of growing the mineral {@code mineral} (a mineral specimen's target) in a mineral vat; null for none.
+     * The Minerals tab has no entries yet, so every mineral grows without research.
+     */
+    public static @Nullable FarmsGate ofMineral(ResourceLocation mineral) {
+        return null;
     }
 
     /** The gate of the rate {@code mode}; null for Normal. */
