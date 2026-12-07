@@ -1,0 +1,69 @@
+package dev.silencebound.maxtech.farms.lab;
+
+/**
+ * A specimen block a lab takes beside its tubes and rolls in its one batched pass ({@link LabRolls}): the gel vat, and
+ * later the mineral vat. The lab keeps every kind in one list in placement order, so {@code limits.maxVatsPerLab}
+ * counts all kinds together (the newest blocks show the lab full, whatever their kind) and a lab short of nutrient or
+ * MU pays the due specimens in that order (owner, 2026-12-07). What a kind rolls, what it costs and what gates it are
+ * its own: the pass only asks.
+ * <p>
+ * The pass methods take the pass's state ({@link LabPass}) and must not allocate on the way: they run for every
+ * specimen of a lab once per pass. Server thread only.
+ */
+public interface LabSpecimen {
+    /** Whether the block still exists; a gone one is skipped until the lab's tubes look again. */
+    boolean isAlive();
+
+    /** Game time the block was first loaded, -1 before; orders the lab's specimens, saved with the block. */
+    long placedAt();
+
+    /** The block's position as a {@code BlockPos.asLong()} value; orders specimens placed in the same tick. */
+    long anchorPos();
+
+    /** Whether {@code network} may take the block: it belongs to no other live lab. */
+    boolean isFreeFor(LabNetwork network);
+
+    /** {@code network} found the block beside its tubes ({@code joined}) or no longer does. Called by the lab only. */
+    void setLab(LabNetwork network, boolean joined);
+
+    /**
+     * Whether the block holds something the pass can roll now (a specimen it can make, research done, the block
+     * complete); one that cannot waits for its own change, with no timer. Asked once per specimen and pass.
+     */
+    boolean readyToRoll(LabPass pass);
+
+    /** Game time of the next roll, or -1 before the first cycle. */
+    long nextRoll();
+
+    /** Sets the next roll's game time (-1: no cycle yet); called by the lab's rolls and GameTests only. */
+    void setNextRoll(long gameTime);
+
+    /**
+     * Decides whether the next cycle runs boosted from the hub tank's fill in percent and Auto's thresholds; called by
+     * the pass only. Returns the decision.
+     */
+    boolean updateBoost(int fillPercent, int boostAbove, int normalBelow);
+
+    /** Shows the block's state again; sends to clients only when what they see changed. */
+    void refreshLook();
+
+    /** The current cycle in ticks, at the current rate and with the pass's cycle floor. */
+    int cycleTicks(LabPass pass);
+
+    /**
+     * Prices one cycle with {@link LabPass#quote}; returns false, quoting nothing, when the hub's medium does not allow
+     * the specimen, which then pays nothing and does not roll.
+     */
+    boolean quote(LabPass pass);
+
+    /**
+     * The chance in {@link SuccessCurve#CERTAIN} parts that a paid cycle succeeds, or -1 when nothing can roll after
+     * all (the specimen went away); a -1 cycle stays paid and draws no random number.
+     */
+    int successChance(LabPass pass);
+
+    /**
+     * A paid cycle succeeded: rolls its output into the pass ({@link LabPass#drop}) and credits its owner's research.
+     */
+    void succeed(LabPass pass);
+}
