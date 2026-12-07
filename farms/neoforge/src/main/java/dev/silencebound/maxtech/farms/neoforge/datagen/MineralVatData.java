@@ -19,6 +19,8 @@ import dev.silencebound.maxtech.farms.mineral.MineralPanelLines;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMedium;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMineral;
+import dev.silencebound.maxtech.farms.mineral.MineralVatNote;
+import dev.silencebound.maxtech.farms.mineral.MineralVatTank;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
@@ -110,7 +112,7 @@ final class MineralVatData {
                 case NO_CULTURE -> "No outputs known for this culture";
                 case NO_LAB -> "Not connected to a lab hub";
                 case LAB_FULL -> "Lab full: over the server's vat limit";
-                case NEEDS_RESEARCH -> "Needs research for this mineral";
+                case NEEDS_RESEARCH -> "Needs research:";
                 case NO_MEDIUM -> "No medium in the hub";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
                 case NEEDS_ADVANCED -> "Needs advanced medium";
@@ -134,10 +136,10 @@ final class MineralVatData {
                 continue;
             }
             String seed = switch (line) {
-                case SEED_NONE -> "Medium: any, none in the tank";
-                case SEED_BASIC -> "Medium: basic, grows dull crystal";
-                case SEED_ENRICHED -> "Medium: enriched, grows clear crystal";
-                case SEED_ADVANCED -> "Medium: advanced, grows radiant crystal";
+                case SEED_NONE -> "Medium: any";
+                case SEED_BASIC -> "Grows dull crystal";
+                case SEED_ENRICHED -> "Grows clear crystal";
+                case SEED_ADVANCED -> "Grows radiant crystal";
                 default -> null;
             };
             if (seed != null) {
@@ -146,8 +148,28 @@ final class MineralVatData {
             }
             String name = line.name().toLowerCase(Locale.ROOT);
             String need = name.substring(0, name.indexOf('_'));
-            String tank = name.substring(name.indexOf('_') + 1);
-            add.accept(line.translationKey(), "Medium: " + need + " (tank: " + tank + ")");
+            add.accept(line.translationKey(), "Medium: " + need);
+        }
+        for (MineralVatNote line : MineralVatNote.values()) {
+            add.accept(line.translationKey(), switch (line) {
+                case NORMAL -> "Normal rate";
+                case BOOSTING -> "Boosting";
+                case BOOST_LOCKED -> "Boost needs research";
+                case AUTO_LOCKED -> "Auto needs research";
+                // The cells are the Minerals tab's Containment II and III (ResearchGameTests checks what grants Nether
+                // and End minerals).
+                case CELL_ENRICHED -> "Containment II (Minerals)";
+                case CELL_ADVANCED -> "Containment III (Minerals)";
+            });
+        }
+        for (MineralVatTank line : MineralVatTank.values()) {
+            add.accept(line.translationKey(), switch (line) {
+                case NO_HUB -> "Tank: no hub";
+                case EMPTY -> "Tank: empty";
+                case BASIC, BASIC_LOW -> "Tank: basic";
+                case ENRICHED, ENRICHED_LOW -> "Tank: enriched";
+                case ADVANCED -> "Tank: advanced";
+            });
         }
         add.accept(CrystalContent.DULL_CRYSTAL.get().getDescriptionId(), "Dull Crystal");
         add.accept(CrystalContent.CLEAR_CRYSTAL.get().getDescriptionId(), "Clear Crystal");

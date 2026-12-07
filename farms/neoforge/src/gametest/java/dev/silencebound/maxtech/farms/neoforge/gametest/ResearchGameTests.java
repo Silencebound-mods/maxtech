@@ -637,6 +637,9 @@ public final class ResearchGameTests {
         helper.assertValueEqual(
                 index.granting(MaxtechFarms.id("mineral_advanced")).stream().map(ResearchTree.Entry::id).toList(),
                 List.of(MaxtechFarms.id("minerals/containment_3")), "what grants End minerals");
+        helper.assertValueEqual(
+                index.granting(MaxtechFarms.id("mineral_enriched")).stream().map(ResearchTree.Entry::id).toList(),
+                List.of(MaxtechFarms.id("minerals/containment_2")), "what grants Nether minerals");
         helper.succeed();
     }
 

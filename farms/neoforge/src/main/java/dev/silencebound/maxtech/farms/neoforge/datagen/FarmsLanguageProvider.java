@@ -160,7 +160,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.need.shrink", "%s is over %s blocks: needs a shrink card");
         add("gui.maxtech_farms.gel_vat.status.no_lab", "Not connected to a lab hub");
         add("gui.maxtech_farms.gel_vat.status.lab_full", "Lab full: the server limits vats per lab");
-        add("gui.maxtech_farms.gel_vat.status.needs_research", "Needs research: danger class");
+        add("gui.maxtech_farms.gel_vat.status.needs_research", "Needs class research");
         add("gui.maxtech_farms.gel_vat.status.no_medium", "No medium in the hub");
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
