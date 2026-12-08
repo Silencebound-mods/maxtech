@@ -1135,7 +1135,8 @@ public final class GelVat implements Owned, LabSpecimen {
      * a new vat's.
      */
     public Optional<VatSettings> settings() {
-        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), label);
+        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), redstone.overflow(),
+                label);
         return settings.isDefault() ? Optional.empty() : Optional.of(settings);
     }
 
@@ -1145,6 +1146,7 @@ public final class GelVat implements Owned, LabSpecimen {
         setChosenRate(settings.rate());
         setDisplay(settings.display());
         redstone.setMode(settings.redstone());
+        redstone.setOverflow(settings.overflow());
         setLabel(settings.label());
     }
 

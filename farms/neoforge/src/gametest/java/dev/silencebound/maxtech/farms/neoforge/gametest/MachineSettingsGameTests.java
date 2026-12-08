@@ -133,22 +133,24 @@ public final class MachineSettingsGameTests {
         helper.assertFalse(vat.display().hologram(), "a new vat's hologram is off");
         helper.assertTrue(vat.settings().isEmpty(), "a new vat keeps no settings");
         vat.setDisplay(SHOWN);
-        vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        vat.redstone().setOverflow(PulseOverflow.QUEUE);
         vat.setLabel(LABEL);
         VatControllerBlockEntity controller = GameTestHelpers.getBlockEntity(helper, VAT,
                 VatControllerBlockEntity.class);
         CompoundTag update = controller.getUpdateTag(helper.getLevel().registryAccess());
         helper.assertValueEqual(MachineDisplay.read(update.getCompound("display")), SHOWN, "the display on the wire");
         helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
-        VatSettings expected = new VatSettings(GelVat.NO_FILTER, vat.chosenRate(), SHOWN, RedstoneMode.WITH_SIGNAL,
-                LABEL);
+        VatSettings expected = new VatSettings(GelVat.NO_FILTER, vat.chosenRate(), SHOWN, RedstoneMode.PULSE,
+                PulseOverflow.QUEUE, LABEL);
         ItemStack item = takeDrop(helper, stack -> stack.is(FarmsContent.VAT_CONTROLLER_ITEM.get()));
         helper.assertValueEqual(item.get(FarmsContent.VAT_SETTINGS.get()), expected, "the controller item's settings");
         place(helper, helper.makeMockPlayer(GameType.SURVIVAL), item, VAT);
         GelVat placed = RollGameTests.vat(helper, VAT);
         helper.assertTrue(placed != vat, "a new vat");
         helper.assertValueEqual(placed.display(), SHOWN, "the display came back");
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITH_SIGNAL, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.PULSE, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().overflow(), PulseOverflow.QUEUE, "the overflow came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.succeed();
     }
@@ -227,7 +229,8 @@ public final class MachineSettingsGameTests {
         helper.assertValueEqual(vat.display(), MachineDisplay.DEFAULT, "a new vat's display");
         helper.assertTrue(vat.isPristine(), "a new vat is pristine");
         vat.setDisplay(SHOWN);
-        vat.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        vat.redstone().setOverflow(PulseOverflow.QUEUE);
         vat.setLabel(LABEL);
         ItemStack item = vat.toItemStack(helper.getLevel().registryAccess());
         helper.setBlock(MINERAL, Blocks.AIR);
@@ -239,7 +242,8 @@ public final class MachineSettingsGameTests {
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
         MineralVatBlockEntity placed = GameTestHelpers.getBlockEntity(helper, MINERAL, MineralVatBlockEntity.class);
         helper.assertValueEqual(placed.display(), SHOWN, "the display came back");
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.PULSE, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().overflow(), PulseOverflow.QUEUE, "the overflow came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.assertValueEqual(placed.front(), Direction.EAST, "the front faces the placer, who looked west");
         helper.succeed();
@@ -297,7 +301,8 @@ public final class MachineSettingsGameTests {
     private static void forgeSettingsKept(GameTestHelper helper) {
         BioForgeBlockEntity forge = forge(helper);
         helper.assertTrue(forge.isPristine(), "a new forge is pristine");
-        forge.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
+        forge.redstone().setMode(RedstoneMode.PULSE);
+        forge.redstone().setOverflow(PulseOverflow.QUEUE);
         forge.setLabel(LABEL);
         forge.port()
                 .setSettings(forge.port().settings().withMode(ResourceTypes.ITEM, Direction.NORTH, PortFaceMode.OFF));
@@ -310,7 +315,8 @@ public final class MachineSettingsGameTests {
         item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
         BioForgeBlockEntity placed = GameTestHelpers.getBlockEntity(helper, FORGE, BioForgeBlockEntity.class);
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.PULSE, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().overflow(), PulseOverflow.QUEUE, "the overflow came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.assertValueEqual(placed.port().settings().mode(ResourceTypes.ITEM, Direction.NORTH), PortFaceMode.OFF,
                 "the faces came back");

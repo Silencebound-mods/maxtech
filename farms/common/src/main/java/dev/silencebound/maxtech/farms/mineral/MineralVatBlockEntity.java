@@ -729,7 +729,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     /** The filter, rate, display, redstone mode and label the block's item keeps; empty when they are a new vat's. */
     public Optional<VatSettings> settings() {
-        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), label);
+        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), redstone.overflow(),
+                label);
         return settings.isDefault() ? Optional.empty() : Optional.of(settings);
     }
 

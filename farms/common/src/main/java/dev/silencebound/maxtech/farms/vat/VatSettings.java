@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
@@ -27,11 +28,13 @@ import net.minecraft.network.codec.StreamCodec;
  *            the hologram and inside view settings
  * @param redstone
  *            the redstone mode
+ * @param overflow
+ *            what Pulse does with a pulse during a run
  * @param label
  *            the label, {@link MachineLabel#NONE} for none
  */
 public record VatSettings(SlotFilter<ItemKey> filter, RateMode rate, MachineDisplay display, RedstoneMode redstone,
-        MachineLabel label) {
+        PulseOverflow overflow, MachineLabel label) {
     private static final Codec<RateMode> RATE = Codec.STRING.xmap(VatSettings::parseRate, VatSettings::rateName);
 
     /** Saved form on the item. */
@@ -42,6 +45,8 @@ public record VatSettings(SlotFilter<ItemKey> filter, RateMode rate, MachineDisp
             MachineDisplay.CODEC.optionalFieldOf("display", MachineDisplay.DEFAULT).forGetter(VatSettings::display),
             Codec.STRING.xmap(RedstoneMode::byName, RedstoneMode::serializedName)
                     .optionalFieldOf("redstone", RedstoneMode.IGNORE).forGetter(VatSettings::redstone),
+            Codec.STRING.xmap(PulseOverflow::byName, PulseOverflow::serializedName)
+                    .optionalFieldOf("overflow", PulseOverflow.DROP).forGetter(VatSettings::overflow),
             MachineLabel.CODEC.optionalFieldOf("label", MachineLabel.NONE).forGetter(VatSettings::label))
             .apply(instance, VatSettings::new));
 
@@ -51,17 +56,18 @@ public record VatSettings(SlotFilter<ItemKey> filter, RateMode rate, MachineDisp
             ByteBufCodecs.STRING_UTF8.map(VatSettings::parseRate, VatSettings::rateName), VatSettings::rate,
             MachineDisplay.STREAM_CODEC, VatSettings::display,
             ByteBufCodecs.STRING_UTF8.map(RedstoneMode::byName, RedstoneMode::serializedName), VatSettings::redstone,
+            ByteBufCodecs.STRING_UTF8.map(PulseOverflow::byName, PulseOverflow::serializedName), VatSettings::overflow,
             MachineLabel.STREAM_CODEC, VatSettings::label, VatSettings::new);
 
     /** A filter and rate with a new vat's other settings. */
     public VatSettings(SlotFilter<ItemKey> filter, RateMode rate) {
-        this(filter, rate, MachineDisplay.DEFAULT, RedstoneMode.IGNORE, MachineLabel.NONE);
+        this(filter, rate, MachineDisplay.DEFAULT, RedstoneMode.IGNORE, PulseOverflow.DROP, MachineLabel.NONE);
     }
 
     /** Whether these are a new vat's settings, which an item need not carry. */
     public boolean isDefault() {
         return filter.equals(GelVat.NO_FILTER) && rate == RateMode.NORMAL && display.isDefault()
-                && redstone == RedstoneMode.IGNORE && label.isEmpty();
+                && redstone == RedstoneMode.IGNORE && overflow == PulseOverflow.DROP && label.isEmpty();
     }
 
     private static RateMode parseRate(String name) {

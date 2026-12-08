@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
@@ -566,7 +567,8 @@ public final class BioForgeBlockEntity extends BlockEntity {
             }
         }
         return slots.overflow().isEmpty() && progress() == 0 && burnLeft() <= 0
-                && redstone.mode() == RedstoneMode.IGNORE && label.isEmpty() && port.settings().equals(DEFAULT_SIDES);
+                && redstone.mode() == RedstoneMode.IGNORE && redstone.overflow() == PulseOverflow.DROP
+                && label.isEmpty() && port.settings().equals(DEFAULT_SIDES);
     }
 
     /** The forge's item with what it holds, for drops. */
