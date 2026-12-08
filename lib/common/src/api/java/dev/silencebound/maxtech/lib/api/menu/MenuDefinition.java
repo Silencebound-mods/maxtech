@@ -5,6 +5,9 @@ import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
@@ -27,6 +30,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
@@ -39,6 +43,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -50,8 +55,9 @@ import org.jspecify.annotations.Nullable;
  * One kind of MaxTech menu and its screen, declared once with {@link Menus#define}: the host's slots, tanks, energy,
  * progress and other synced values, the buttons that ask the server to change a value ({@link Builder#cycle}), its
  * transfer port's side config ({@link Builder#port}, {@link Builder#sideConfig}), where shift-clicks go, the mod's
- * {@link AccentTheme} and the {@link Layout} of the panel. Lib builds the server and client menus and the screen from
- * it; an addon writes no menu or screen class and no client code.
+ * {@link AccentTheme}, the {@link Layout} of the panel and its side tabs ({@link Builder#tab} and the ready-made tabs,
+ * see {@link MenuTab}). Lib builds the server and client menus and the screen from it; an addon writes no menu or
+ * screen class and no client code.
  *
  * <pre>{@code
  * static final MenuDefinition<LabHub> HUB = Menus.define(MOD_ID, "lab_hub", LabHub.class, m -> {
@@ -105,6 +111,8 @@ public final class MenuDefinition<H> {
     private final List<Filter<H>> filters;
     private final List<SlotNotes<?>> slotNotes;
     private final Layout.@Nullable Faces sideConfig;
+    private final List<MenuTab> tabs;
+    private final @Nullable Label<H> label;
     private final List<MenuSlots> shiftOrder;
     private final @Nullable BiPredicate<? super H, Player> validWhile;
     private final Layout layout;
@@ -128,6 +136,8 @@ public final class MenuDefinition<H> {
         this.filters = List.copyOf(builder.filters);
         this.slotNotes = List.copyOf(builder.slotNotes);
         this.sideConfig = builder.sideConfig;
+        this.tabs = ordered(builder.tabs);
+        this.label = builder.label;
         this.shiftOrder = List.copyOf(builder.shiftOrder);
         this.validWhile = builder.validWhile;
         this.layout = layout;
@@ -136,6 +146,13 @@ public final class MenuDefinition<H> {
         List<String> found = new ArrayList<>(plan.problems());
         found.addAll(builder.checkLayout(plan));
         this.problems = List.copyOf(found);
+    }
+
+    /** {@code tabs} by order, ties in declaration order. */
+    private static List<MenuTab> ordered(List<MenuTab> tabs) {
+        List<MenuTab> sorted = new ArrayList<>(tabs);
+        sorted.sort((a, b) -> Integer.compare(a.order(), b.order()));
+        return List.copyOf(sorted);
     }
 
     /** {@code ports} with the kinds each shows in a faces node of {@code plan} or {@code side}. */
@@ -314,6 +331,30 @@ public final class MenuDefinition<H> {
         return Optional.ofNullable(sideConfig);
     }
 
+    /**
+     * The declared side tabs in column order (by {@link MenuTab#order()}, ties in declaration order), the side config
+     * tab included; empty when the definition declares none. The screen shows those {@link MenuTab#present} now.
+     */
+    public List<MenuTab> tabs() {
+        return tabs;
+    }
+
+    /** The slot group of the upgrades tab, which sits in its flyout instead of the layout; empty for none. */
+    public Optional<MenuSlots> upgradeSlots() {
+        for (MenuTab tab : tabs) {
+            if (tab.content() instanceof MenuTab.Upgrades upgrades) {
+                return Optional.of(upgrades.slots());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The label tab's value and setter, when {@link Builder#labelTab} declared one. */
+    @ApiStatus.Internal
+    public Optional<Label<H>> label() {
+        return Optional.ofNullable(label);
+    }
+
     /** Where shift-clicked player stacks go, in order. */
     @ApiStatus.Internal
     public List<MenuSlots> shiftOrder() {
@@ -357,14 +398,41 @@ public final class MenuDefinition<H> {
             BiConsumer<? super H, ? super E> setter) {
         /**
          * Hands the choice with {@code ordinal} to the setter; returns false and does nothing for an ordinal that is no
-         * constant of the enum. Server thread.
+         * constant of the enum or no choice of the action. Server thread.
          */
         public boolean apply(H host, int ordinal) {
-            List<E> choices = action.choices();
-            if (ordinal < 0 || ordinal >= choices.size()) {
+            List<E> constants = action.constants();
+            if (ordinal < 0 || ordinal >= constants.size() || !action.offers(constants.get(ordinal))) {
                 return false;
             }
-            setter.accept(host, choices.get(ordinal));
+            setter.accept(host, constants.get(ordinal));
+            return true;
+        }
+    }
+
+    /**
+     * A declared label tab's value and the setter it calls on the server.
+     *
+     * @param value
+     *            the handle
+     * @param getter
+     *            the host's label
+     * @param setter
+     *            keeps a new label on the host
+     */
+    @ApiStatus.Internal
+    public record Label<H>(LabelValue value, Function<? super H, MachineLabel> getter,
+            BiConsumer<? super H, MachineLabel> setter) {
+        /**
+         * Hands {@code wanted}, cleaned again, to the setter unless the host has that label already; returns whether it
+         * did. Server thread.
+         */
+        public boolean apply(H host, MachineLabel wanted) {
+            MachineLabel clean = MachineLabel.of(wanted.text(), wanted.colour());
+            if (clean.equals(getter.apply(host))) {
+                return false;
+            }
+            setter.accept(host, clean);
             return true;
         }
     }
@@ -569,6 +637,21 @@ public final class MenuDefinition<H> {
         private static final int FLYOUT_PAD = SideTabLayout.PAD;
         private static final int FLYOUT_TITLE = SideTabLayout.TITLE;
         private static final PortFaceMode[] MODES = PortFaceMode.values();
+        private static final List<RedstoneMode> REDSTONE_CHOICES = List.of(RedstoneMode.ALWAYS, RedstoneMode.HIGH,
+                RedstoneMode.LOW);
+        private static final TabIcon SIDES_ICON = TabIcon.glyph("..###..", "..#.#..", "###.###", "#.....#", "###.###",
+                "..#.#..", "..###..");
+        private static final TabIcon REDSTONE_ICON = TabIcon.item(() -> Items.REDSTONE);
+        private static final TabIcon UPGRADES_ICON = TabIcon
+                .sprite(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "accent/icon_bolt"), 12, 12);
+        private static final TabIcon GUIDE_ICON = TabIcon.item(() -> Items.BOOK);
+        private static final TabIcon LABEL_ICON = TabIcon.item(() -> Items.NAME_TAG);
+        private static final String SIDES_KEY = "gui.maxtech_lib.faces.tab";
+        private static final String REDSTONE_KEY = "gui.maxtech_lib.tab.redstone";
+        private static final String REDSTONE_ROW_KEY = "gui.maxtech_lib.tab.redstone.mode";
+        private static final String UPGRADES_KEY = "gui.maxtech_lib.tab.upgrades";
+        private static final String GUIDE_KEY = "gui.maxtech_lib.tab.guide";
+        private static final String LABEL_KEY = "gui.maxtech_lib.tab.label";
         private final MenuValues.Builder<H> values = MenuValues.builder();
         private final List<MenuItems<H>> items = new ArrayList<>();
         private final List<MenuSlots> slots = new ArrayList<>();
@@ -578,6 +661,9 @@ public final class MenuDefinition<H> {
         private final List<Filter<H>> filters = new ArrayList<>();
         private final List<SlotNotes<?>> slotNotes = new ArrayList<>();
         private Layout.@Nullable Faces sideConfig;
+        private final List<MenuTab> tabs = new ArrayList<>();
+        private @Nullable MenuSlots upgradeGroup;
+        private @Nullable Label<H> label;
         private final List<MenuSlots> shiftOrder = new ArrayList<>();
         private final Set<Object> handles = Collections.newSetFromMap(new IdentityHashMap<>());
         private @Nullable String titleKey;
@@ -693,11 +779,29 @@ public final class MenuDefinition<H> {
          */
         public <E extends Enum<E> & MenuChoice> CycleAction<E> cycle(EnumValue<E> value,
                 BiConsumer<? super H, ? super E> setter) {
+            return addCycle(value, null, setter);
+        }
+
+        /**
+         * Like {@link #cycle(EnumValue, BiConsumer)}, but the button steps only through {@code choices} (in the enum's
+         * order) and the server refuses every other constant before the setter sees it. A host value that is no choice
+         * still shows; the next click asks for the first choice.
+         *
+         * @throws IllegalArgumentException
+         *             as for {@link #cycle(EnumValue, BiConsumer)}, and for no choices
+         */
+        public <E extends Enum<E> & MenuChoice> CycleAction<E> cycle(EnumValue<E> value, List<E> choices,
+                BiConsumer<? super H, ? super E> setter) {
+            return addCycle(value, Objects.requireNonNull(choices, "choices"), setter);
+        }
+
+        private <E extends Enum<E> & MenuChoice> CycleAction<E> addCycle(EnumValue<E> value, @Nullable List<E> choices,
+                BiConsumer<? super H, ? super E> setter) {
             checkOpen();
             if (!handles.contains(value)) {
                 throw new IllegalArgumentException("Enum value from another menu definition");
             }
-            CycleAction<E> handle = new CycleAction<>(cycles.size(), value);
+            CycleAction<E> handle = new CycleAction<>(cycles.size(), value, choices);
             cycles.add(new Cycle<>(handle, Objects.requireNonNull(setter, "setter")));
             handles.add(handle);
             return handle;
@@ -820,6 +924,20 @@ public final class MenuDefinition<H> {
          */
         @ApiStatus.Experimental
         public void sideConfig(PortValue port, ResourceType<?>... kinds) {
+            sidesTab(0, port, kinds);
+        }
+
+        /**
+         * The ready-made sides tab: the side config tab of {@link #sideConfig} at {@code order} in the tab column.
+         * Returns the tab.
+         *
+         * @throws IllegalArgumentException
+         *             for a port value of another definition
+         * @throws IllegalStateException
+         *             when the definition has a side config tab already
+         */
+        @ApiStatus.Experimental
+        public MenuTab sidesTab(int order, PortValue port, ResourceType<?>... kinds) {
             checkOpen();
             if (!handles.contains(port)) {
                 throw new IllegalArgumentException("Port value from another menu definition");
@@ -827,7 +945,133 @@ public final class MenuDefinition<H> {
             if (sideConfig != null) {
                 throw new IllegalStateException("Menu " + modId + ":" + name + " has a side config tab already");
             }
-            sideConfig = (Layout.Faces) Layout.faces(port, kinds);
+            Layout.Faces faces = (Layout.Faces) Layout.faces(port, kinds);
+            sideConfig = faces;
+            return addTab(new MenuTab(order, SIDES_ICON, SIDES_KEY, new MenuTab.Sides(faces), null));
+        }
+
+        /**
+         * A side tab of settings rows at {@code order} in the tab column, showing {@code icon} with the text of
+         * {@code titleKey} as tooltip and flyout title; {@code rows} adds its section headers and rows (machine
+         * settings layout C, see {@link MenuTab.Setting}). Each row's action must be this definition's (from
+         * {@link #cycle}, {@link #toggle} or {@link #redstone}); the definition reports a problem otherwise. A tab with
+         * no row besides headers does not show. Returns the tab.
+         */
+        @ApiStatus.Experimental
+        public MenuTab tab(int order, TabIcon icon, String titleKey, Consumer<MenuTab.RowsBuilder> rows) {
+            checkOpen();
+            MenuTab.RowsBuilder builder = new MenuTab.RowsBuilder();
+            rows.accept(builder);
+            return addTab(new MenuTab(order, icon, titleKey, new MenuTab.Rows(builder.rows()), builder.changed()));
+        }
+
+        /**
+         * A boolean of the host as a toggle: a cycle action over {@link OnOff} for a row of {@link #tab}. The server
+         * calls {@code setter} with the value a click asks for, on the server thread; it should save the host and may
+         * refuse by leaving it as it is.
+         */
+        @ApiStatus.Experimental
+        public CycleAction<OnOff> toggle(Predicate<? super H> getter, BiConsumer<? super H, Boolean> setter) {
+            Objects.requireNonNull(getter, "getter");
+            Objects.requireNonNull(setter, "setter");
+            EnumValue<OnOff> value = enumValue(OnOff.class, host -> OnOff.of(getter.test(host)));
+            return cycle(value, (host, choice) -> setter.accept(host, choice.on()));
+        }
+
+        /**
+         * The host's redstone mode as a cycle action for a row of {@link #tab}, offering Always, High and Low (owner
+         * decision 2026-12-08: ignore, with signal, without signal); the server refuses Pulse and Never from it and
+         * sets a choice through {@link RedstoneControl#setMode}, which saves the host and wakes its process.
+         * {@code control} must not return null.
+         */
+        @ApiStatus.Experimental
+        public CycleAction<RedstoneMode> redstone(Function<? super H, RedstoneControl> control) {
+            Objects.requireNonNull(control, "control");
+            EnumValue<RedstoneMode> value = enumValue(RedstoneMode.class, host -> control.apply(host).mode());
+            return cycle(value, REDSTONE_CHOICES, (host, mode) -> control.apply(host).setMode(mode));
+        }
+
+        /**
+         * The ready-made redstone tab at {@code order}: one row of {@link #redstone}, with the accent dot while the
+         * mode is not Always. Returns the row's action.
+         */
+        @ApiStatus.Experimental
+        public CycleAction<RedstoneMode> redstoneTab(int order, Function<? super H, RedstoneControl> control) {
+            CycleAction<RedstoneMode> action = redstone(control);
+            EnumValue<RedstoneMode> value = action.value();
+            tab(order, REDSTONE_ICON, REDSTONE_KEY, rows -> rows.row(REDSTONE_ROW_KEY, action)
+                    .changedWhen(values -> values.get(value) != RedstoneMode.ALWAYS));
+            return action;
+        }
+
+        /**
+         * The ready-made upgrades tab at {@code order}: slots {@code from} (inclusive) to {@code to} (exclusive) of
+         * {@code inventory} as upgrade card slots in its flyout, placed by {@link SideTabLayout#slotX} and
+         * {@link SideTabLayout#slotY} and never in the layout. They show only while the flyout is open right of the
+         * panel and take what the inventory's slots take. Name the group in {@link #shiftClick} so shift-clicks put
+         * cards in, and give it {@link #slotNotes} to grey out cards the host does not use (such as unresearched ones),
+         * with the note's line in the item's tooltip. The tab carries the accent dot while a slot holds a card. Returns
+         * the slot group.
+         *
+         * @throws IllegalStateException
+         *             when the definition has an upgrades tab already
+         */
+        @ApiStatus.Experimental
+        public MenuSlots upgradesTab(int order, MenuItems<H> inventory, int from, int to) {
+            checkOpen();
+            if (upgradeGroup != null) {
+                throw new IllegalStateException("Menu " + modId + ":" + name + " has an upgrades tab already");
+            }
+            MenuSlots group = slots(inventory, from, to);
+            upgradeGroup = group;
+            addTab(new MenuTab(order, UPGRADES_ICON, UPGRADES_KEY, new MenuTab.Upgrades(group), null));
+            return group;
+        }
+
+        /**
+         * The ready-made guide tab at {@code order}: a button that opens page {@code page}
+         * ({@code namespace:path/page.md}) of the GuideME guide {@code guide}, with no flyout. It shows only while that
+         * guide has that page on the client. Returns the tab.
+         */
+        @ApiStatus.Experimental
+        public MenuTab guideTab(int order, ResourceLocation guide, ResourceLocation page) {
+            checkOpen();
+            return addTab(new MenuTab(order, GUIDE_ICON, GUIDE_KEY,
+                    new MenuTab.Guide(Objects.requireNonNull(guide, "guide"), Objects.requireNonNull(page, "page")),
+                    null));
+        }
+
+        /**
+         * The ready-made label tab at {@code order}: Lib's label flyout (text and dye colour) over the host's
+         * {@link MachineLabel}, synced. Each edit travels to the server, which cleans it ({@link MachineLabel#of}) and,
+         * while the player may still use the menu and the label differs, calls {@code setter} on the server thread; the
+         * setter should keep it and save the host. Keep the label when the block breaks with
+         * {@link MachineLabel#writeTo} and {@link MachineLabel#readFrom}. The tab carries the accent dot while there is
+         * a label. {@code getter} must not return null. Returns the label's value.
+         *
+         * @throws IllegalStateException
+         *             when the definition has a label tab already
+         */
+        @ApiStatus.Experimental
+        public LabelValue labelTab(int order, Function<? super H, MachineLabel> getter,
+                BiConsumer<? super H, MachineLabel> setter) {
+            checkOpen();
+            Objects.requireNonNull(getter, "getter");
+            Objects.requireNonNull(setter, "setter");
+            if (label != null) {
+                throw new IllegalStateException("Menu " + modId + ":" + name + " has a label tab already");
+            }
+            LabelValue value = values.label(getter);
+            handles.add(value);
+            label = new Label<>(value, getter, setter);
+            addTab(new MenuTab(order, LABEL_ICON, LABEL_KEY, new MenuTab.Label(value),
+                    shown -> !shown.label(value).isEmpty()));
+            return value;
+        }
+
+        private MenuTab addTab(MenuTab tab) {
+            tabs.add(tab);
+            return tab;
         }
 
         /** The facing of a block entity host, or {@link PortValue#NO_FACING}; read every tick, so no lookups. */
@@ -1025,8 +1269,21 @@ public final class MenuDefinition<H> {
             }
             for (MenuSlots group : slots) {
                 int count = placed.getOrDefault(group, 0);
-                if (count != 1) {
+                if (group == upgradeGroup) {
+                    if (count != 0) {
+                        problems.add("Upgrade slots " + group.index() + " placed in the layout; their tab shows them");
+                    }
+                } else if (count != 1) {
                     problems.add("Slots " + group.index() + " placed " + count + " times, must be once");
+                }
+            }
+            for (MenuTab tab : tabs) {
+                if (tab.content() instanceof MenuTab.Rows rows) {
+                    for (MenuTab.Row row : rows.rows()) {
+                        if (row instanceof MenuTab.Setting setting && !handles.contains(setting.action())) {
+                            problems.add("Tab " + tab.titleKey() + " has a row of another menu definition's action");
+                        }
+                    }
                 }
             }
             if (inventories > 1) {

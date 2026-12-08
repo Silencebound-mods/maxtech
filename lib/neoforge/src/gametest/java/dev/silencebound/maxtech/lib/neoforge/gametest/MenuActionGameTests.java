@@ -118,8 +118,8 @@ public final class MenuActionGameTests {
                     "button id of high");
             int[] invalid = {ToolkitMenu.ACTION_BUTTONS + RedstoneMode.values().length,
                     ToolkitMenu.ACTION_BUTTONS + CycleAction.MAX_CHOICES - 1,
-                    ToolkitMenu.ACTION_BUTTONS + CycleAction.MAX_CHOICES, Integer.MAX_VALUE, -1,
-                    ToolkitMenu.ACTION_BUTTONS - 1};
+                    ToolkitMenu.ACTION_BUTTONS + ToolkitDemo.DEFINITION.cycles().size() * CycleAction.MAX_CHOICES,
+                    Integer.MAX_VALUE, -1, ToolkitMenu.ACTION_BUTTONS - 1};
             for (int id : invalid) {
                 h.assertFalse(menu.clickMenuButton(player, id), "click on id " + id);
                 h.assertValueEqual(machine.redstone.mode(), RedstoneMode.LOW, "mode after id " + id);

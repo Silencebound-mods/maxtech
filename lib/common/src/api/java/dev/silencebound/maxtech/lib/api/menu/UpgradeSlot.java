@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
  * in and out with the flyout closed. Takes what its container's {@code canPlaceItem} allows, one item at a time. Made
  * with the menu, on both sides; used on the thread of its menu.
  */
-public class UpgradeSlot extends Slot {
+public class UpgradeSlot extends Slot implements FlyoutSlot {
     private final BooleanSupplier shown;
 
     /** A slot over {@code container}'s slot {@code index} at ({@code x}, {@code y}), active while {@code shown}. */

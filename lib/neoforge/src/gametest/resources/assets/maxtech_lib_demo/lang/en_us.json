@@ -5,5 +5,20 @@
   "maxtech_lib_demo.status.idle": "Idle",
   "maxtech_lib_demo.status.working": "Working",
   "maxtech_lib_demo.status.no_fuel": "Needs fuel",
-  "maxtech_lib_demo.status.full": "Output full"
+  "maxtech_lib_demo.status.full": "Output full",
+  "maxtech_lib_demo.tab.machine": "Machine",
+  "maxtech_lib_demo.tab.machine.header": "Machine",
+  "maxtech_lib_demo.inside": "Inside view",
+  "maxtech_lib_demo.inside.hint": "Shows what the machine works on inside it",
+  "maxtech_lib_demo.sounds": "Sounds",
+  "maxtech_lib_demo.sounds.hint": "The machine's working sounds",
+  "maxtech_lib_demo.tab.hologram": "Hologram",
+  "maxtech_lib_demo.tab.hologram.header": "Shown in the world",
+  "maxtech_lib_demo.hologram": "Show",
+  "maxtech_lib_demo.hologram.hint": "Shows this machine's status in the world",
+  "maxtech_lib_demo.hologram.mode": "Mode",
+  "maxtech_lib_demo.hologram.looked_at": "Looked at",
+  "maxtech_lib_demo.hologram.looked_at.hint": "Lit while you look at the machine",
+  "maxtech_lib_demo.hologram.always": "Always",
+  "maxtech_lib_demo.hologram.always.hint": "Lit all the time"
 }

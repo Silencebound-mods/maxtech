@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.api.client.gui.tab;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
+import dev.silencebound.maxtech.lib.api.menu.FlyoutSlot;
 import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -74,6 +75,7 @@ public class TabColumn {
         private final Icon icon;
         private final Component title;
         private final SideTabs.Flyout flyout;
+        private @Nullable Runnable press;
         private BooleanSupplier shown = () -> true;
         private BooleanSupplier changed = () -> false;
         private Supplier<SideTabs.@Nullable Badge> badge = () -> null;
@@ -120,7 +122,7 @@ public class TabColumn {
 
         /** Whether the tab shows now: its {@link #shown} rule and a flyout with content. */
         public boolean isShown() {
-            return shown.getAsBoolean() && flyout.hasContent();
+            return shown.getAsBoolean() && (press != null || flyout.hasContent());
         }
 
         boolean isChanged() {
@@ -141,6 +143,18 @@ public class TabColumn {
         }
         Entry entry = new Entry(order, icon, title, flyout);
         entries.add(entry);
+        return entry;
+    }
+
+    /**
+     * Declares an action tab at {@code order}: no flyout, a click runs {@code press} (such as opening a guide page).
+     *
+     * @throws IllegalStateException
+     *             when the column has {@link #MAX_TABS} tabs already
+     */
+    public Entry action(int order, Icon icon, Component title, Runnable press) {
+        Entry entry = tab(order, icon, title, new SettingsFlyout());
+        entry.press = press;
         return entry;
     }
 
@@ -233,8 +247,10 @@ public class TabColumn {
         Entry badgeTab = badgeTab(shown);
         List<SideTabs.Tab> list = new ArrayList<>(shown.size());
         for (Entry entry : shown) {
-            SideTabs.Tab built = SideTabs.Tab.of(entry.icon, entry.title, entry.flyout).order(entry.order)
-                    .changed(entry.changed);
+            Runnable press = entry.press;
+            SideTabs.Tab built = (press != null
+                    ? SideTabs.Tab.action(entry.icon, entry.title, press)
+                    : SideTabs.Tab.of(entry.icon, entry.title, entry.flyout)).order(entry.order).changed(entry.changed);
             Supplier<SideTabs.@Nullable Badge> own = entry.badge;
             if (entry == badgeTab) {
                 Supplier<SideTabs.@Nullable Badge> column = columnBadge;
@@ -394,7 +410,7 @@ public class TabColumn {
             return false;
         }
         SideTabs.Rect box = current.flyoutBox();
-        if (hovered instanceof UpgradeSlot && hovered.isActive() && box != null && box.contains(event.x(), event.y())) {
+        if (hovered instanceof FlyoutSlot && hovered.isActive() && box != null && box.contains(event.x(), event.y())) {
             return false;
         }
         return current.mouseClicked(event);

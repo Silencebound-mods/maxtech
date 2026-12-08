@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.lib.menu;
 
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
 import dev.silencebound.maxtech.lib.api.menu.LongValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
@@ -35,9 +37,10 @@ import org.jspecify.annotations.Nullable;
  * Encoding: the changed mask as {@code ceil(size / 64)} var-longs (bit {@code i % 64} of word {@code i / 64} for value
  * {@code i}), then each marked value in order: ints and enum ordinals as var-ints; longs, energy and progress as
  * var-longs; a tank as its content through the codec its layout gives, then amount and capacity as var-longs; an item
- * filter through {@code SlotFilter.streamCodec} of its declared shape. That codec is the only part that knows the
- * content's kind: {@code FluidKey.OPTIONAL_STREAM_CODEC} for fluid tanks, an optional
- * {@code StoredKey.CLIENTBOUND_STREAM_CODEC} for tanks of other kinds, with the same framing around both.
+ * filter through {@code SlotFilter.streamCodec} of its declared shape; a machine label through
+ * {@code MachineLabel.STREAM_CODEC}. That codec is the only part that knows the content's kind:
+ * {@code FluidKey.OPTIONAL_STREAM_CODEC} for fluid tanks, an optional {@code StoredKey.CLIENTBOUND_STREAM_CODEC} for
+ * tanks of other kinds, with the same framing around both.
  * <p>
  * A tank's change key (what its getter returns, a kept {@code Optional} or Lib's tank state) is compared every tick;
  * its content and the resource and fluid views are built only when it changed (server) or arrived (client).
@@ -191,7 +194,7 @@ public final class MenuValueTable<H> implements MenuValueView {
                     buf.writeVarLong(longs[layout.firstLong[v]]);
                     buf.writeVarLong(longs[layout.firstLong[v] + 1]);
                 }
-                case FILTER -> {
+                case FILTER, LABEL -> {
                     int field = layout.firstObject[v];
                     layout.objectCodecs[field].encode(buf, objects[field]);
                 }
@@ -233,7 +236,7 @@ public final class MenuValueTable<H> implements MenuValueView {
                     longs[layout.firstLong[v]] = buf.readVarLong();
                     longs[layout.firstLong[v] + 1] = buf.readVarLong();
                 }
-                case FILTER -> {
+                case FILTER, LABEL -> {
                     int field = layout.firstObject[v];
                     objects[field] = layout.objectCodecs[field].decode(buf);
                     derive(field);
@@ -329,6 +332,11 @@ public final class MenuValueTable<H> implements MenuValueView {
     @SuppressWarnings("unchecked") // the declaration made this field an item filter
     public SlotFilter<ItemKey> filter(FilterValue value) {
         return (SlotFilter<ItemKey>) objects[layout.firstObject[index(value, Kind.FILTER)]];
+    }
+
+    @Override
+    public MachineLabel label(LabelValue value) {
+        return (MachineLabel) objects[layout.firstObject[index(value, Kind.LABEL)]];
     }
 
     @Override

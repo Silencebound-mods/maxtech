@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.menu;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
@@ -15,9 +16,11 @@ import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.SlotNotes;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -35,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  * The menu of a {@link MenuDefinition}, on both sides: the definition's slot groups at the places its layout gives them
  * (in declaration order, then the player's inventory), its shift-click order and its tanks' bucket clicks. Slot
  * positions come from {@link MenuDefinition#plan()}, pure arithmetic, so they are the same on the server and the
- * client. A group the layout lacks (a problem in dev runs) sits far off the panel. Button ids: fluid tank {@code n} of
+ * client. A group the layout lacks (a problem in dev runs) sits far off the panel; the upgrades tab's group sits where
+ * its flyout opens ({@code SideTabLayout}) and shows only while the flyout does. Button ids: fluid tank {@code n} of
  * the definition (declaration order, counting only tanks that take bucket clicks) is {@link ToolkitMenu#TANK_BUTTONS}
  * plus n; choice {@code c} (the constant's ordinal) of cycle action {@code a} is {@link ToolkitMenu#ACTION_BUTTONS}
  * plus {@code a * }{@link CycleAction#MAX_CHOICES}{@code  + c}. Mode {@code m} ({@link PortFaceMode#id()}) of face
@@ -56,6 +60,8 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
     private static final int MODES = 3;
 
     private final int[] tankButtons;
+    /** Whether the screen shows the upgrades tab's slots; set on the client only. */
+    private final UpgradeSlot.Shown upgradesShown = new UpgradeSlot.Shown();
     /** The notes of each menu slot's group, by menu slot index; null for a slot without notes. */
     private final @Nullable SlotNotes<?>[] notes;
 
@@ -87,7 +93,13 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         }
         List<MenuSlots> groups = definition.slots();
         SlotGroup[] added = new SlotGroup[groups.size()];
+        MenuSlots upgrades = definition.upgradeSlots().orElse(null);
         for (MenuSlots group : groups) {
+            if (group == upgrades) {
+                added[group.index()] = addUpgradeSlots(inventories[group.items().index()], group.from(), group.to(),
+                        definition.plan().panelWidth(), upgradesShown);
+                continue;
+            }
             LayoutPlan.Box box = placed.get(group);
             int x = box != null ? box.x() + 1 : NOWHERE;
             int y = box != null ? box.y() + 1 : NOWHERE;
@@ -123,6 +135,36 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
             ResourceTank<?> held = host != null ? tank.tank().apply(host) : null;
             tankButtons[i] = addTank((FluidTank) held);
         }
+    }
+
+    /** The flag the upgrades tab's slots read: whether the screen shows them. Client thread. */
+    public UpgradeSlot.Shown upgradesShown() {
+        return upgradesShown;
+    }
+
+    /** The menu slots of the upgrades tab, in order; empty for a definition without one. */
+    public List<Slot> upgradeSlots() {
+        List<Slot> out = new ArrayList<>();
+        for (Slot slot : slots) {
+            if (slot instanceof ToolkitUpgradeSlot) {
+                out.add(slot);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Hands {@code label} to the definition's label setter, for the label flyout's edit ({@link LabelPayload}); false
+     * for the client menu, a menu {@code player} may no longer use, a definition without a label tab or a label equal
+     * to the host's. Server thread.
+     */
+    public boolean editLabel(Player player, MachineLabel label) {
+        H source = host;
+        MenuDefinition.Label<H> declared = definition.label().orElse(null);
+        if (source == null || declared == null || !stillValid(player)) {
+            return false;
+        }
+        return declared.apply(source, label);
     }
 
     /** The definition this menu was built from. */

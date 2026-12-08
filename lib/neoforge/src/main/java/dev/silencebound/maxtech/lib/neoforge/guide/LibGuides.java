@@ -2,13 +2,17 @@ package dev.silencebound.maxtech.lib.neoforge.guide;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.guide.GuideBook;
+import dev.silencebound.maxtech.lib.guide.GuidePages;
 import dev.silencebound.maxtech.lib.neoforge.api.guide.Guides;
 import guideme.Guide;
 import guideme.GuideBuilder;
 import guideme.GuidesCommon;
+import guideme.PageAnchor;
 import guideme.compiler.TagCompiler;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,9 +28,27 @@ public final class LibGuides {
     private LibGuides() {
     }
 
-    /** Makes {@link Guides#register} declare guides; from Lib's client constructor, before any addon's. */
+    /**
+     * Makes {@link Guides#register} declare guides and gives common code ({@link GuidePages}, a menu's guide tab) its
+     * page lookup; from Lib's client constructor, before any addon's.
+     */
     public static void install() {
         Guides.declareWith(LibGuides::declare);
+        GuidePages.install(new GuidePages.Pages() {
+            @Override
+            public boolean exists(ResourceLocation guide, ResourceLocation page) {
+                Guide found = guideme.Guides.getById(guide);
+                return found != null && found.pageExists(page);
+            }
+
+            @Override
+            public void open(ResourceLocation guide, ResourceLocation page) {
+                Player player = Minecraft.getInstance().player;
+                if (player != null) {
+                    GuidesCommon.openGuide(player, guide, PageAnchor.page(page));
+                }
+            }
+        });
     }
 
     /**

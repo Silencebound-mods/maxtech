@@ -103,6 +103,11 @@ than reading it whole. Add or correct facts here when you verify or disprove som
 - GuideME 21.1.22's `MdAstNodeAdapter` writes MD AST JSON but its `read` throws `UnsupportedEncodingException`; only
   the generator jar can read an export back.
 
+- Opening a page from code (GuideME 21.1.22 jar through `javap`, 2026-12-08; Lib's menu guide tab, `GuidePages`,
+  not yet seen in a client): `guideme.Guides.getById(ResourceLocation)` gives the declared guide (assumed null when none),
+  `Guide.pageExists(ResourceLocation pageId)` (page ids are `namespace:path/page.md`),
+  `GuidesCommon.openGuide(Player, ResourceLocation guideId, PageAnchor)` with `PageAnchor.page(pageId)`.
+
 Main is on 1.21.1 with GuideME 21.1.22 (`gradle/libs.versions.toml`, jar-in-jar in Lib). The facts below were verified on
 26.1.14-beta and 26.1.15-beta for 26.1.2 and are not re-verified on 21.1.22 unless the section above says so.
 

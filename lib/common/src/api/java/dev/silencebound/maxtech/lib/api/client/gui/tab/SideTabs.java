@@ -183,11 +183,22 @@ public final class SideTabs {
         private int order;
         private BooleanSupplier changed = () -> false;
         private Supplier<@Nullable Badge> badge = () -> null;
+        private @Nullable Runnable press;
 
         private Tab(Icon icon, Component title, Flyout flyout) {
             this.icon = icon;
             this.title = title;
             this.flyout = flyout;
+        }
+
+        /**
+         * A tab without a flyout that runs {@code press} when clicked (such as opening a guide page), after closing an
+         * open flyout.
+         */
+        public static Tab action(Icon icon, Component title, Runnable press) {
+            Tab tab = new Tab(icon, title, NO_FLYOUT);
+            tab.press = press;
+            return tab;
         }
 
         /** A tab showing {@code icon} with {@code title} as its tooltip and flyout title, opening {@code flyout}. */
@@ -223,6 +234,23 @@ public final class SideTabs {
             return title;
         }
     }
+
+    /** The flyout of an action tab, which never opens. */
+    private static final Flyout NO_FLYOUT = new Flyout() {
+        @Override
+        public int width() {
+            return 0;
+        }
+
+        @Override
+        public int height() {
+            return 0;
+        }
+
+        @Override
+        public void init(Rect content, Consumer<AbstractWidget> add) {
+        }
+    };
 
     private final List<Tab> tabs;
     private final List<TabButton> buttons = new ArrayList<>();
@@ -350,8 +378,17 @@ public final class SideTabs {
         return flyoutBox;
     }
 
-    /** Opens tab {@code index}, or closes it when it is open already. */
+    /**
+     * Opens tab {@code index}, or closes it when it is open already; an action tab ({@link Tab#action}) runs its action
+     * instead.
+     */
     public void toggle(int index) {
+        Runnable press = index >= 0 && index < tabs.size() ? tabs.get(index).press : null;
+        if (press != null) {
+            close();
+            press.run();
+            return;
+        }
         if (open == index) {
             close();
         } else {
@@ -359,9 +396,9 @@ public final class SideTabs {
         }
     }
 
-    /** Opens tab {@code index}'s flyout, closing any other. */
+    /** Opens tab {@code index}'s flyout, closing any other; does nothing for an action tab. */
     public void open(int index) {
-        if (index < 0 || index >= tabs.size()) {
+        if (index < 0 || index >= tabs.size() || tabs.get(index).press != null) {
             return;
         }
         close();

@@ -143,6 +143,36 @@ Pulse mode keeps up to `RedstoneControl.MAX_PENDING` (8) waiting runs; a changed
 reading and the waiting pulses are saved, so a reload neither loses nor doubles an edge. Lib ships the English names
 and hints of the modes. The demo machine (`/maxtech_lib_demo toolkit`) has the button; its arrow runs by the mode.
 
+## Side tabs
+
+A definition declares tabs for the column on the panel's right edge (experimental, Lib 0.58.0). Each takes an
+`order` (lower first, ties in declaration order); the screen shows only the tabs present now, with no gaps.
+
+```java
+CycleAction<OnOff> sounds = m.toggle(h -> h.sounds, (h, on) -> h.setSounds(on));      // an On/Off cycle action
+CycleAction<HoloMode> mode = m.cycle(m.enumValue(HoloMode.class, h -> h.mode), (h, next) -> h.setMode(next));
+m.tab(0, TabIcon.sprite(id("icon"), 12, 12), "gui.mymod.tab.machine", rows -> rows
+        .header("gui.mymod.machine")
+        .row("gui.mymod.sounds", sounds)
+        .row("gui.mymod.mode", mode, values -> values.get(sounds.value()).on())          // greyed while sounds are off
+        .changedWhen(values -> !values.get(sounds.value()).on()));                       // accent dot on the tab
+m.redstoneTab(1, h -> h.redstone);                  // Always / High / Low over a RedstoneControl
+MenuSlots cards = m.upgradesTab(2, items, 11, 13);  // card slots in the flyout; name them in shiftClick, slotNotes greys
+m.sidesTab(3, port);                                // the side config below
+m.guideTab(4, guideId, pageId);                     // opens a GuideME page; hidden while the page does not exist
+LabelValue label = m.labelTab(5, h -> h.label, (h, next) -> h.setLabel(next));
+```
+
+A row (layout C) is a label with a compact cycle button: a left click asks the server for the next choice, a right
+click for the previous one, and the definition's setter validates it like any cycle action. `cycle(value, choices,
+setter)` limits a button to some constants; the server refuses the others. The row's tooltip is "label: choice", then
+the lang key `<label>.hint` and the choice's hint when the language has them. A tab of headers alone does not show.
+
+The label tab edits a `MachineLabel` (text and dye colour, cleaned like Storage's device labels). The server cleans
+every edit again; the setter should keep and save it. Keep it on the block's item with
+`label.writeTo(components)` in `collectImplicitComponents` and `MachineLabel.readFrom(ComponentInputs.holder(input::get))`
+in `applyImplicitComponents` (Lib's `maxtech_lib:machine_label` component). The demo machine shows every kind of tab.
+
 ## Side config
 
 A machine with a `TransferPort` (ADR-0018) lets the player set each face per type to off, push or pull:

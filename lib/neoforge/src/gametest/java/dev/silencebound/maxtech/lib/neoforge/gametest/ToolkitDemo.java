@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
@@ -16,14 +17,18 @@ import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
+import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
+import dev.silencebound.maxtech.lib.api.menu.OnOff;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
+import dev.silencebound.maxtech.lib.api.menu.TabIcon;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -40,6 +45,7 @@ import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
@@ -53,9 +59,11 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -84,7 +92,10 @@ import org.jspecify.annotations.Nullable;
  * The toolkit demo machine (GameTest source set, so dev runs only, never the jar), built on Lib's public api alone: a
  * block with a filtered input, a fuel slot and a take-only 3x3 output over {@link ItemSlots}, a fluid tank with bucket
  * clicks, an MU buffer, an arrow and a flame, an enum status line, a live number, a redstone mode button over a
- * {@link RedstoneControl} (the arrow runs by its mode) and a mint {@link AccentTheme}. Right click opens it;
+ * {@link RedstoneControl} (the arrow runs by its mode) and a mint {@link AccentTheme}. Its side tabs show every kind a
+ * definition can declare: a Machine and a Hologram tab of settings rows (Farms' plan; the values are only kept and
+ * saved), the ready-made redstone, upgrades (two card slots), sides, guide (Storage's start page, so it shows only with
+ * Storage installed) and label tabs; the label stays on the block's item. Right click opens it;
  * {@code /maxtech_lib_demo toolkit} places one ({@link ToolkitDemoCommand}). One task in a group of the level moves the
  * values every few ticks so the bars visibly run; nothing ticks.
  */
@@ -180,7 +191,47 @@ public final class ToolkitDemo {
         }
     }
 
+    /** Where the demo's hologram would show; the Hologram tab's second row. */
+    enum HologramMode implements MenuChoice {
+        LOOKED_AT("maxtech_lib_demo.hologram.looked_at"), ALWAYS("maxtech_lib_demo.hologram.always");
+
+        private final String key;
+
+        HologramMode(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public String translationKey() {
+            return key;
+        }
+    }
+
+    /**
+     * The tab handles, kept for tests.
+     *
+     * @param redstone
+     *            the redstone tab's action (Always, High, Low)
+     * @param sounds
+     *            the Machine tab's sounds toggle
+     * @param cards
+     *            the upgrades tab's slots
+     * @param label
+     *            the label tab's value
+     */
+    record Tabs(CycleAction<RedstoneMode> redstone, CycleAction<OnOff> sounds, MenuSlots cards, LabelValue label) {
+    }
+
+    /** The guide tab's page: Storage's start page, present only with Storage. */
+    static final ResourceLocation GUIDE = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "guide");
+    static final ResourceLocation GUIDE_PAGE = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "index.md");
+    static final int CARD_SLOTS = 2;
+    static final ItemSlots.Builder CARDS = ItemSlots.builder(CARD_SLOTS)
+            .input(0, CARD_SLOTS, stack -> stack.is(Items.REDSTONE) || stack.is(Items.GLOWSTONE_DUST))
+            .limit(0, CARD_SLOTS, 1);
+
     private static @Nullable Handles handles;
+    private static @Nullable Tabs tabs;
     static final MenuDefinition<MachineEntity> DEFINITION = Menus.define(MaxtechLib.MOD_ID, "test_toolkit_machine",
             MachineEntity.class, m -> {
                 MenuItems<MachineEntity> items = m.items(host -> host.slots, SLOTS);
@@ -198,12 +249,53 @@ public final class ToolkitDemo {
                 CycleAction<RedstoneMode> redstone = m.cycle(mode, (host, next) -> host.redstone.setMode(next));
                 PortValue port = m.port(host -> host.port, ResourceTypes.ITEM, ResourceTypes.FLUID);
                 FilterValue filter = m.filter(FILTER_SLOTS, FILTER_TAGS, host -> host.filter, MachineEntity::setFilter);
-                m.sideConfig(port);
+                m.sidesTab(4, port);
+                MenuItems<MachineEntity> cardItems = m.items(host -> host.cards, CARDS);
+                MenuSlots cards = m.upgradesTab(3, cardItems, 0, CARD_SLOTS);
+                CycleAction<RedstoneMode> redstoneTab = m.redstoneTab(2, host -> host.redstone);
+                CycleAction<OnOff> inside = m.toggle(host -> host.insideView, (host, on) -> {
+                    host.insideView = on;
+                    host.setChanged();
+                });
+                CycleAction<OnOff> sounds = m.toggle(host -> host.sounds, (host, on) -> {
+                    host.sounds = on;
+                    host.setChanged();
+                });
+                m.tab(0, TabIcon
+                        .sprite(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "accent/icon_chip"), 12, 12),
+                        "maxtech_lib_demo.tab.machine",
+                        rows -> rows.header("maxtech_lib_demo.tab.machine.header")
+                                .row("maxtech_lib_demo.inside", inside).row("maxtech_lib_demo.sounds", sounds)
+                                .changedWhen(values -> !values.get(inside.value()).on()
+                                        || !values.get(sounds.value()).on()));
+                CycleAction<OnOff> shown = m.toggle(host -> host.hologram, (host, on) -> {
+                    host.hologram = on;
+                    host.setChanged();
+                });
+                EnumValue<HologramMode> holoMode = m.enumValue(HologramMode.class, host -> host.hologramMode);
+                CycleAction<HologramMode> holoCycle = m.cycle(holoMode, (host, next) -> {
+                    host.hologramMode = next;
+                    host.setChanged();
+                });
+                m.tab(1, TabIcon
+                        .sprite(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "accent/icon_eye"), 12, 12),
+                        "maxtech_lib_demo.tab.hologram",
+                        rows -> rows.header("maxtech_lib_demo.tab.hologram.header")
+                                .row("maxtech_lib_demo.hologram", shown)
+                                .row("maxtech_lib_demo.hologram.mode", holoCycle,
+                                        values -> values.get(shown.value()).on())
+                                .changedWhen(values -> values.get(shown.value()).on()));
+                m.guideTab(5, GUIDE, GUIDE_PAGE);
+                LabelValue label = m.labelTab(6, host -> host.label, (host, next) -> {
+                    host.label = next;
+                    host.setChanged();
+                });
+                tabs = new Tabs(redstoneTab, sounds, cards, label);
                 handles = new Handles(input, fuel, output, tank, energy, arrow, flame, status, cycles, mode, redstone,
                         port);
                 m.title("maxtech_lib_demo.toolkit.title");
                 m.theme(MINT);
-                m.shiftClick(input, fuel);
+                m.shiftClick(input, fuel, cards);
                 m.layout(Layout.column(
                         Layout.row(Layout.tank(tank, 18, 54),
                                 Layout.column(Layout.SMALL_GAP, Layout.slots(input, 1, 1), Layout.slots(fuel, 1, 1),
@@ -221,6 +313,14 @@ public final class ToolkitDemo {
     private static final Map<ServerLevel, TaskGroup> GROUPS = new WeakHashMap<>();
 
     private ToolkitDemo() {
+    }
+
+    static Tabs tabs() {
+        Tabs found = tabs;
+        if (found == null) {
+            throw new IllegalStateException("Definition not built");
+        }
+        return found;
     }
 
     static Handles handles() {
@@ -321,6 +421,12 @@ public final class ToolkitDemo {
         private final Task task = new Task();
         final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake);
         SlotFilter<ItemKey> filter = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
+        final ItemSlots cards = CARDS.build(slot -> setChanged());
+        boolean insideView = true;
+        boolean sounds = true;
+        boolean hologram;
+        HologramMode hologramMode = HologramMode.LOOKED_AT;
+        MachineLabel label = MachineLabel.NONE;
 
         MachineEntity(BlockPos pos, BlockState state) {
             super(ENTITY.get(), pos, state);
@@ -397,6 +503,7 @@ public final class ToolkitDemo {
         public void preRemoveSideEffects(BlockPos pos, BlockState state) {
             if (level != null) {
                 slots.dropContents(level, pos);
+                cards.dropContents(level, pos);
             }
         }
 
@@ -413,6 +520,27 @@ public final class ToolkitDemo {
             redstone.save(SaveViews.output(out.child("redstone")));
             port.save(SaveViews.output(out.child("port")));
             out.store("filter", FILTER_CODEC, filter);
+            cards.save(SaveViews.output(out.child("cards")));
+            out.putBoolean("inside_view", insideView);
+            out.putBoolean("sounds", sounds);
+            out.putBoolean("hologram", hologram);
+            out.putString("hologram_mode", hologramMode.name());
+            if (!label.isEmpty()) {
+                out.store("label", MachineLabel.CODEC, label);
+            }
+        }
+
+        /** The label travels in the block's item; the demo block has no item, so the GameTest carries it by hand. */
+        @Override
+        protected void collectImplicitComponents(DataComponentMap.Builder components) {
+            super.collectImplicitComponents(components);
+            label.writeTo(components);
+        }
+
+        @Override
+        protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+            super.applyImplicitComponents(portInput);
+            MachineLabel.readFrom(ComponentInputs.holder(portInput::get)).ifPresent(found -> label = found);
         }
 
         @Override
@@ -428,6 +556,14 @@ public final class ToolkitDemo {
             in.child("redstone").map(SaveViews::input).ifPresent(redstone::load);
             in.child("port").map(SaveViews::input).ifPresent(port::load);
             filter = in.read("filter", FILTER_CODEC).orElseGet(() -> SlotFilter.items(FILTER_SLOTS, FILTER_TAGS));
+            in.child("cards").map(SaveViews::input).ifPresent(cards::load);
+            insideView = Nbt.getBooleanOr(in, "inside_view", true);
+            sounds = Nbt.getBooleanOr(in, "sounds", true);
+            hologram = Nbt.getBooleanOr(in, "hologram", false);
+            hologramMode = "ALWAYS".equals(in.getStringOr("hologram_mode", ""))
+                    ? HologramMode.ALWAYS
+                    : HologramMode.LOOKED_AT;
+            label = in.read("label", MachineLabel.CODEC).orElse(MachineLabel.NONE);
         }
 
         /** The menu's filter setter: the demo only keeps and saves the filter; nothing reads it. */

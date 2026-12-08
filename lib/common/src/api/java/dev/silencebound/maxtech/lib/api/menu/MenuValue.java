@@ -5,7 +5,7 @@ package dev.silencebound.maxtech.lib.api.menu;
  * made them; a view refuses a handle whose position or kind does not match its own declaration. Immutable; any thread.
  */
 public abstract sealed class MenuValue
-        permits IntValue, LongValue, EnumValue, EnergyValue, ProgressValue, TankValue, FilterValue {
+        permits IntValue, LongValue, EnumValue, EnergyValue, ProgressValue, TankValue, FilterValue, LabelValue {
     private final int index;
 
     MenuValue(int index) {

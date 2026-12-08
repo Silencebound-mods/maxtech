@@ -2,10 +2,12 @@ package dev.silencebound.maxtech.lib.menu;
 
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
 import dev.silencebound.maxtech.lib.api.menu.LongValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuValues;
 import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
@@ -50,7 +52,9 @@ final class MenuLayout<H> {
         /** One object field (the content) and two long fields: amount, capacity. */
         TANK,
         /** One object field: the item filter. */
-        FILTER
+        FILTER,
+        /** One object field: the machine label. */
+        LABEL
     }
 
     private static final Enum<?>[] NO_CONSTANTS = new Enum<?>[0];
@@ -271,6 +275,13 @@ final class MenuLayout<H> {
             add(Kind.FILTER, NO_CONSTANTS);
             addContent(null, filter, null, SlotFilter.streamCodec(ResourceTypes.ITEM, handle.slots(), handle.tags()),
                     handle.emptyFilter(), content -> Optional.empty(), null);
+        }
+
+        @Override
+        public void label(LabelValue handle, Function<? super H, MachineLabel> label) {
+            add(Kind.LABEL, NO_CONSTANTS);
+            addContent(null, label, null, MachineLabel.STREAM_CODEC, MachineLabel.NONE, content -> Optional.empty(),
+                    null);
         }
 
         @SuppressWarnings("unchecked") // the codec's own values

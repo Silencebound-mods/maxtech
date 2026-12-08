@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.lib.menu;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
@@ -170,6 +172,15 @@ final class MenuTestSession<H> implements MenuTesting.Session<H> {
             throw new IllegalArgumentException("Filter of another definition than " + definition.name());
         }
         return server.clickMenuButton(player, button);
+    }
+
+    @Override
+    public boolean editLabel(LabelValue value, MachineLabel label) {
+        MenuDefinition.Label<H> declared = definition.label().orElse(null);
+        if (declared == null || declared.value() != value) {
+            throw new IllegalArgumentException("Label of another definition than " + definition.name());
+        }
+        return LabelPayload.receive(new LabelPayload(server.containerId, label), player);
     }
 
     @Override

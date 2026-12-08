@@ -51,8 +51,10 @@ public final class ToolkitApiGameTests {
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
 
-    /** Menu index of the player's first main-inventory slot: after the machine's eleven slots. */
-    private static final int MAIN = ToolkitDemo.SIZE;
+    /**
+     * Menu index of the player's first main-inventory slot: after the machine's eleven slots and its two card slots.
+     */
+    private static final int MAIN = ToolkitDemo.SIZE + ToolkitDemo.CARD_SLOTS;
     private static final BlockPos POS = BlockPos.ZERO;
 
     static {
