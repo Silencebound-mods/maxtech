@@ -88,7 +88,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     /**
      * How far the panel stands above the box: high enough that the box and neighbouring tubes don't hide its bottom.
      */
-    private static final float PANEL_RISE = 0.5F;
+    private static final float PANEL_RISE = 0.1F;
     /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
     private static final float DIAGONAL = 45F;
     private static final int SCAN_COLOUR = 0x909FF5BD;
