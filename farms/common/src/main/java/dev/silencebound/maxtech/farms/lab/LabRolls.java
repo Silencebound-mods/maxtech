@@ -163,6 +163,7 @@ public final class LabRolls extends ScheduledTask {
     }
 
     @Override
+    @SuppressWarnings("ReferenceEquality") // paid holds the same specimen objects as due; identity is the point
     protected int run(TaskGroup group, long gameTime) {
         runs++;
         working = true;
@@ -198,9 +199,16 @@ public final class LabRolls extends ScheduledTask {
             }
             rollBatch(hub, group, gameTime);
             int fill = fillPercent(hub);
+            // The paid vats are a subsequence of the due ones, in order.
+            int paidNext = 0;
             for (int i = 0; i < due.size(); i++) {
                 LabSpecimen vat = due.get(i);
-                if (!vat.continueCycle()) {
+                boolean rolledNow = paidNext < paid.size() && paid.get(paidNext) == vat;
+                if (rolledNow) {
+                    paidNext++;
+                }
+                // A vat that could not roll keeps its run (a pulse is not used up) and tries again next cycle.
+                if (rolledNow && !vat.continueCycle()) {
                     vat.setNextRoll(-1);
                     vat.refreshLook();
                     continue;

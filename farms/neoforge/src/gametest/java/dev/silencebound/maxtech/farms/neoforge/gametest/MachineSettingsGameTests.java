@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
 import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
@@ -31,6 +32,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuTab;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.OnOff;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -93,6 +95,7 @@ public final class MachineSettingsGameTests {
             Map.entry("mineral_settings_redstone", MachineSettingsGameTests::mineralRedstone),
             Map.entry("bio_forge_settings_redstone_keeps_progress", MachineSettingsGameTests::forgeKeepsProgress),
             Map.entry("vat_settings_pulse_drop", MachineSettingsGameTests::vatPulseDrop),
+            Map.entry("vat_settings_pulse_unpaid", MachineSettingsGameTests::vatPulseUnpaid),
             Map.entry("vat_settings_pulse_queue", MachineSettingsGameTests::vatPulseQueue),
             Map.entry("mineral_settings_pulse", MachineSettingsGameTests::mineralPulse),
             Map.entry("bio_forge_settings_pulse_drop", MachineSettingsGameTests::forgePulseDrop),
@@ -418,6 +421,26 @@ public final class MachineSettingsGameTests {
                 .thenExecute(() -> {
                     rollNow(helper);
                     helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 2L, "two pulses, two cycles");
+                }).thenSucceed();
+    }
+
+    /** A pulse's cycle that could not roll (an empty tank) does not use the pulse up; filling the tank rolls once. */
+    private static void vatPulseUnpaid(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        FluidKey nutrient = FluidKey.of(NutrientFluids.BASIC_SOURCE.get());
+        helper.startSequence().thenExecute(() -> helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the pulse started a cycle"))
+                .thenExecute(() -> {
+                    hub.storage().tank().set(nutrient, 0);
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolled without nutrient");
+                    helper.assertTrue(vat.redstone().pulseRunning(), "the pulse is still held");
+                    hub.storage().tank().set(nutrient, 1000);
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled once with nutrient");
+                    helper.assertFalse(vat.redstone().pulseRunning(), "the run ended");
                 }).thenSucceed();
     }
 
