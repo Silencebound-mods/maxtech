@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
@@ -44,6 +47,9 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -99,6 +105,7 @@ public final class MineralVatGameTests {
                     new Test(MineralVatGameTests::saveMidCycle, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_shows_mineral",
                     new Test(MineralVatGameTests::showsMineral, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("mineral_vat_display_sync", new Test(MineralVatGameTests::displaySync, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_panel_sent_on_change",
                     new Test(MineralVatGameTests::panelSentOnChange, SUCCEED, SUCCEED_VALUES)),
             Map.entry("mineral_vat_drop_keeps_contents",
@@ -287,6 +294,28 @@ public final class MineralVatGameTests {
         vat.setSpecimen(ItemStack.EMPTY);
         helper.assertTrue(vat.getUpdateTag(helper.getLevel().registryAccess()).isEmpty(), "nothing for an empty vat");
         helper.succeed();
+    }
+
+    /** The packet a server sends for a display change, applied the way a client does, shows the new display. */
+    private static void displaySync(GameTestHelper helper) {
+        MineralVatBlockEntity vat = mineralVat(helper, VAT, MineralBed.CINDERITE);
+        MineralVatBlockEntity client = mineralVat(helper, VAT_2, MineralBed.PHOSPHORITE);
+        MachineDisplay shown = new MachineDisplay(true, HologramMode.ALWAYS, PanelSide.LEFT, false);
+        vat.setDisplay(shown);
+        applyPacket(helper, vat, client);
+        helper.assertValueEqual(client.display(), shown, "the display a client holds");
+        vat.setDisplay(MachineDisplay.DEFAULT);
+        vat.setSpecimen(ItemStack.EMPTY);
+        applyPacket(helper, vat, client);
+        helper.assertValueEqual(client.display(), MachineDisplay.DEFAULT, "an empty update resets the display");
+        helper.succeed();
+    }
+
+    private static void applyPacket(GameTestHelper helper, MineralVatBlockEntity from, MineralVatBlockEntity to) {
+        ClientboundBlockEntityDataPacket packet = (ClientboundBlockEntityDataPacket) from.getUpdatePacket();
+        helper.assertTrue(packet != null, "the vat sends a packet");
+        to.onDataPacket(new Connection(PacketFlow.CLIENTBOUND), java.util.Objects.requireNonNull(packet),
+                helper.getLevel().registryAccess());
     }
 
     /**
