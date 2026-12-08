@@ -5,6 +5,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Fixed
+- The mineral vat's hologram tab (Show, Mode, Side) now takes effect at once on a client; updates were read as saved data, so the hologram, panel values and front only showed after the chunk reloaded.
+
 ### Changed
 - The specimen tooltip is a card: the sampled mob's portrait, a tag with its danger class (grey kind tag for a non-mob), meters for Stability, Growth, Gain and Strength, and a chip with a glyph per trait (Lucky clover, Frugal coin, Hardy shield).
 - Gel vat look: the mob keeps its own colours under a lighter gel and is lit at least to block light 12; looking at a vat outlines the whole cage, not one block; the hologram panel stands above the vat, is a little smaller, and its bars run to the panel's right edge with a clearer track.
