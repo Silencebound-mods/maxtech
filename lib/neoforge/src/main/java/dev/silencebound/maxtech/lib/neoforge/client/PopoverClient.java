@@ -14,9 +14,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Draws the open {@link Popover} after its screen (above the screen's items and tooltips, below the GUI settings
- * button's popover) and gives it the mouse and Escape before the screen. A screen that lays itself out again or closes
- * closes it.
+ * Draws the open {@link Popover} after its screen (above the screen's items and tooltips, below the Screen settings
+ * flyout) and gives it the mouse and Escape before the screen. A screen that lays itself out again or closes closes it.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 public final class PopoverClient {
@@ -50,7 +49,7 @@ public final class PopoverClient {
         pose.popPose();
     }
 
-    // After the GUI settings button, which is drawn above this popover.
+    // After the Screen settings tab, which is drawn above this popover.
     @SubscribeEvent(priority = EventPriority.LOW)
     static void clicked(ScreenEvent.MouseButtonPressed.Pre event) {
         if (Popover.Holder.click(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getButton())) {

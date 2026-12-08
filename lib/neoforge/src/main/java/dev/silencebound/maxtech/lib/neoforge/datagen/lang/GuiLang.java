@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.GuiMotion;
 import dev.silencebound.maxtech.lib.api.client.gui.GuiTheme;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
-import dev.silencebound.maxtech.lib.client.gui.accent.GuiSettings;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.ScreenSettings;
 import java.util.function.BiConsumer;
 
 /** The screen components' shared texts: toggles, tanks, energy bars and progress. */
@@ -30,14 +30,14 @@ final class GuiLang {
         lang.accept(InfoFormat.AGE_MINUTES_KEY, "%sm ago");
         lang.accept(InfoFormat.AGE_HOURS_KEY, "%sh ago");
         lang.accept(InfoFormat.AGE_DAYS_KEY, "%sd ago");
-        lang.accept(GuiSettings.TITLE_KEY, "Screen settings");
-        lang.accept(GuiSettings.THEME_KEY, "Theme");
-        lang.accept(GuiSettings.MOTION_KEY, "Motion");
-        lang.accept(GuiSettings.THEME_PREFIX + GuiTheme.DARK.configName(), "Dark");
-        lang.accept(GuiSettings.THEME_PREFIX + GuiTheme.LIGHT.configName(), "Light");
-        lang.accept(GuiSettings.THEME_PREFIX + GuiTheme.HIGH_CONTRAST.configName(), "High contrast");
-        lang.accept(GuiSettings.MOTION_PREFIX + GuiMotion.FULL.configName(), "Full");
-        lang.accept(GuiSettings.MOTION_PREFIX + GuiMotion.MINIMAL.configName(), "Minimal");
-        lang.accept(GuiSettings.MOTION_PREFIX + GuiMotion.OFF.configName(), "Off");
+        lang.accept(ScreenSettings.TITLE_KEY, "Screen settings");
+        lang.accept(ScreenSettings.THEME_KEY, "Theme");
+        lang.accept(ScreenSettings.MOTION_KEY, "Motion");
+        lang.accept(ScreenSettings.THEME_PREFIX + GuiTheme.DARK.configName(), "Dark");
+        lang.accept(ScreenSettings.THEME_PREFIX + GuiTheme.LIGHT.configName(), "Light");
+        lang.accept(ScreenSettings.THEME_PREFIX + GuiTheme.HIGH_CONTRAST.configName(), "High contrast");
+        lang.accept(ScreenSettings.MOTION_PREFIX + GuiMotion.FULL.configName(), "Full");
+        lang.accept(ScreenSettings.MOTION_PREFIX + GuiMotion.MINIMAL.configName(), "Minimal");
+        lang.accept(ScreenSettings.MOTION_PREFIX + GuiMotion.OFF.configName(), "Off");
     }
 }

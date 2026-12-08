@@ -102,7 +102,9 @@ public final class ToolkitScreen<H> extends TabbedScreen<DefinedMenu<H>> {
     private final AccentTheme theme;
     private final List<TankBox> tanks = new ArrayList<>();
     private final List<FilterWidget> filters = new ArrayList<>();
-    /** The widest flyout content of the declared tabs, -1 for no tabs; the screen centres the panel with it. */
+    /**
+     * The widest flyout content of the declared tabs and the Screen settings tab; the screen centres the panel with it.
+     */
     private final int widestFlyout;
     private @Nullable AccentPanel panel;
 
@@ -110,7 +112,7 @@ public final class ToolkitScreen<H> extends TabbedScreen<DefinedMenu<H>> {
         super(menu, inventory, title, menu.definition().plan().panelWidth(), menu.definition().plan().panelHeight());
         this.definition = menu.definition();
         this.theme = definition.theme();
-        int widest = -1;
+        int widest = SettingsFlyout.ROW_WIDTH;
         for (MenuTab tab : definition.tabs()) {
             widest = Math.max(widest, declare(tab));
         }
@@ -275,11 +277,8 @@ public final class ToolkitScreen<H> extends TabbedScreen<DefinedMenu<H>> {
     @Override
     protected void placePanel() {
         topPos = Accent.top(height, imageHeight);
-        if (widestFlyout >= 0) {
-            int extra = SideTabs.GAP + SideTabs.TAB + SideTabs.GAP
-                    + (widestFlyout > 0 ? SideTabs.outerWidth(widestFlyout) : 0);
-            leftPos = Math.max(0, (width - imageWidth - extra) / 2);
-        }
+        int extra = SideTabs.GAP + SideTabs.TAB + SideTabs.GAP + SideTabs.outerWidth(widestFlyout);
+        leftPos = Math.max(0, (width - imageWidth - extra) / 2);
     }
 
     @Override

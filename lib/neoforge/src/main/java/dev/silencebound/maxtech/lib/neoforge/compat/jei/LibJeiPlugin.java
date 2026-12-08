@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.client.menu.ToolkitScreen;
+import dev.silencebound.maxtech.lib.neoforge.client.ScreenSettingsClient;
 import dev.silencebound.maxtech.lib.neoforge.compat.viewer.ClientMachineRecipes;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
@@ -13,11 +14,14 @@ import java.util.Comparator;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -81,9 +85,20 @@ public final class LibJeiPlugin implements IModPlugin {
         }
     }
 
-    /** Items dragged from JEI onto a toolkit screen's filter slots name themselves there. */
+    /**
+     * Items dragged from JEI onto a toolkit screen's filter slots name themselves there; JEI's lists keep clear of the
+     * side tab column and open flyout of every MaxTech container screen (JEI matches a handler's class with
+     * {@code isInstance}, so one handler covers them all).
+     */
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGenericGuiContainerHandler(AbstractContainerScreen.class,
+                new IGuiContainerHandler<AbstractContainerScreen<?>>() {
+                    @Override
+                    public List<Rect2i> getGuiExtraAreas(AbstractContainerScreen<?> screen) {
+                        return ScreenSettingsClient.tabAreasOf(screen);
+                    }
+                });
         registration.addGhostIngredientHandler(ToolkitScreen.class, new FilterGhostTargets());
     }
 }

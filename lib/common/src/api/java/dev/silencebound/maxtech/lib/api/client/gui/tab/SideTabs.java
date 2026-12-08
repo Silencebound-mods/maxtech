@@ -29,10 +29,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * The low-level side tab column of a MaxTech screen (owner decision 2026-10-18): a column of {@link #TAB} square icon
  * tabs on the panel's right edge, in a fixed order ({@link Tab#order}), each opening a {@link Flyout} panel beside the
- * main panel. The flyout goes right of the tabs, or left of the panel when the window has no room on the right; only
- * one is open at a time; Escape, a click outside it or a second click on its tab closes it. A tab shows a small accent
- * dot while its settings differ from the defaults ({@link Tab#changed}), and a red or amber {@link Badge} with the
- * reason in its tooltip when something needs the player ({@link Tab#badge}). Tooltips are vanilla widget tooltips.
+ * main panel. The flyout goes right of the tabs, after the column and never under an icon; when the window has no room
+ * on the right it goes left of the panel, and when it has none there either the column and the flyout move left
+ * together, over the panel's edge. The open tab is joined to its flyout by a line. Only one is open at a time; Escape,
+ * a click outside it or a second click on its tab closes it. A tab shows a small accent dot while its settings differ
+ * from the defaults ({@link Tab#changed}), and a red or amber {@link Badge} with the reason in its tooltip when
+ * something needs the player ({@link Tab#badge}). Tooltips are vanilla widget tooltips.
  *
  * <p>
  * A screen keeps one instance across resizes and wires it up in four places:
@@ -261,6 +263,7 @@ public final class SideTabs {
     private int screenHeight;
     private int open = -1;
     private @Nullable Rect flyoutBox;
+    private int columnX;
 
     /** Tabs in the order given, sorted by {@link Tab#order}. */
     public SideTabs(List<Tab> tabs) {
@@ -295,6 +298,27 @@ public final class SideTabs {
         return new Rect(panel.right() + GAP, panel.y() + TOP, TAB, height);
     }
 
+    /**
+     * {@link #column(Rect, int)} kept on a window {@code screenWidth} wide: moved left when it would end past the
+     * window's right edge.
+     */
+    public static Rect column(Rect panel, int count, int screenWidth) {
+        Rect column = column(panel, count);
+        int x = Math.max(0, Math.min(column.x(), screenWidth - TAB));
+        return x == column.x() ? column : new Rect(x, column.y(), column.width(), column.height());
+    }
+
+    /**
+     * Where a flyout and its tab column go.
+     *
+     * @param columnX
+     *            the column's left edge
+     * @param flyout
+     *            the flyout's box, padding and title included
+     */
+    public record Placement(int columnX, Rect flyout) {
+    }
+
     /** The top of tab {@code index} beside a panel whose top is {@code panelY}. */
     public static int tabY(int panelY, int index) {
         return panelY + TOP + index * (TAB + SPACING);
@@ -303,24 +327,30 @@ public final class SideTabs {
     /**
      * Where a flyout {@code width} by {@code height} (padding and title included) goes beside {@code panel} on a window
      * {@code screenWidth} by {@code screenHeight}: right of the tab column when it fits there, else left of the panel
-     * when it fits there, else on the side with more room, pushed onto the window. Its top lines up with the panel's,
-     * moved up as far as needed to stay on the window.
+     * when it fits there. With no room on either side the column moves left to sit against the flyout, which ends at
+     * the window's right edge, so the flyout never lies under a tab. Its top lines up with the panel's, moved up as far
+     * as needed to stay on the window.
      */
-    public static Rect flyout(Rect panel, int width, int height, int screenWidth, int screenHeight) {
-        int right = panel.right() + GAP + TAB + GAP;
+    public static Placement place(Rect panel, int width, int height, int screenWidth, int screenHeight) {
+        int columnX = column(panel, 1, screenWidth).x();
+        int right = columnX + TAB + GAP;
         int left = panel.x() - GAP - width;
         int x;
         if (right + width <= screenWidth) {
             x = right;
-        } else if (left >= 0) {
+        } else if (left >= 0 && left + width <= columnX) {
             x = left;
-        } else if (screenWidth - right >= panel.x()) {
-            x = Math.max(0, screenWidth - width);
         } else {
-            x = 0;
+            columnX = Math.max(0, screenWidth - width - GAP - TAB);
+            x = columnX + TAB + GAP;
         }
         int y = Math.max(0, Math.min(panel.y(), screenHeight - height));
-        return new Rect(x, y, width, height);
+        return new Placement(columnX, new Rect(x, y, width, height));
+    }
+
+    /** The flyout's box of {@link #place}. */
+    public static Rect flyout(Rect panel, int width, int height, int screenWidth, int screenHeight) {
+        return place(panel, width, height, screenWidth, screenHeight).flyout();
     }
 
     /** A flyout's whole width for content {@code width} wide. */
@@ -352,9 +382,9 @@ public final class SideTabs {
         this.panel = new Rect(panelX, panelY, panelWidth, panelHeight);
         this.screenWidth = screenWidth;
         this.screenHeight = screenHeight;
-        Rect column = column(panel, tabs.size());
+        columnX = column(panel, tabs.size(), screenWidth).x();
         for (int i = 0; i < tabs.size(); i++) {
-            TabButton button = new TabButton(column.x(), tabY(panelY, i), i);
+            TabButton button = new TabButton(columnX, tabY(panelY, i), i);
             buttons.add(button);
             host.add(button);
         }
@@ -421,12 +451,29 @@ public final class SideTabs {
         }
         open = -1;
         flyoutBox = null;
+        moveColumn(column(panel, tabs.size(), screenWidth).x());
         tab.flyout.closed();
+    }
+
+    private void moveColumn(int x) {
+        columnX = x;
+        for (TabButton button : buttons) {
+            button.setX(x);
+        }
+    }
+
+    /** The tab column where it is now: beside the panel, or moved left against an open flyout. */
+    public Rect columnRect() {
+        Rect column = column(panel, tabs.size());
+        return new Rect(columnX, column.y(), column.width(), column.height());
     }
 
     private void placeFlyout(Host current) {
         Flyout flyout = tabs.get(open).flyout;
-        Rect box = flyout(panel, outerWidth(flyout.width()), outerHeight(flyout.height()), screenWidth, screenHeight);
+        Placement placement = place(panel, outerWidth(flyout.width()), outerHeight(flyout.height()), screenWidth,
+                screenHeight);
+        Rect box = placement.flyout();
+        moveColumn(placement.columnX());
         flyoutBox = box;
         flyout.init(content(box), widget -> {
             flyoutWidgets.add(widget);
@@ -457,6 +504,12 @@ public final class SideTabs {
                 Accent.theme().text(), mouseX, mouseY);
         int lineY = box.y() + PAD + TextScale.lineHeight(font) + 1;
         graphics.fill(box.x() + 3, lineY, box.right() - 3, lineY + 1, Accent.theme().accent());
+        Rect column = columnRect();
+        if (column.right() <= box.x()) {
+            // The open tab joins its flyout across the gap between them.
+            int tabY = tabY(panel.y(), open);
+            graphics.fill(column.right(), tabY + 2, box.x() + 1, tabY + TAB - 2, Accent.theme().accent());
+        }
         tab.flyout.extract(graphics, font, content(box), mouseX, mouseY);
     }
 
@@ -478,7 +531,7 @@ public final class SideTabs {
     public boolean mouseClicked(MouseButtonEvent event) {
         double x = event.x();
         double y = event.y();
-        Rect column = column(panel, tabs.size());
+        Rect column = columnRect();
         Rect box = flyoutBox;
         if (open >= 0 && box != null && !box.contains(x, y) && !column.contains(x, y)) {
             close();
@@ -513,7 +566,7 @@ public final class SideTabs {
     /** The tab column and the open flyout, for recipe viewers to keep clear of. */
     public List<Rect> areas() {
         List<Rect> out = new ArrayList<>(2);
-        out.add(column(panel, tabs.size()));
+        out.add(columnRect());
         Rect box = flyoutBox;
         if (box != null) {
             out.add(box);

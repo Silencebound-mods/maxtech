@@ -88,13 +88,42 @@ class AccentLayoutTest {
     }
 
     @Test
-    void aFlyoutTooWideForEitherSideStaysOnTheWindow() {
+    void aFlyoutTooWideForEitherSideMovesTheColumnLeftWithIt() {
         Rect panel = new Rect((SCREEN_WIDTH - 176) / 2, 37, 176, 166);
-        Rect box = SideTabs.flyout(panel, 120, 50, SCREEN_WIDTH, SCREEN_HEIGHT);
+        SideTabs.Placement placed = SideTabs.place(panel, 120, 50, SCREEN_WIDTH, SCREEN_HEIGHT);
+        Rect box = placed.flyout();
         assertTrue(box.x() >= 0 && box.right() <= SCREEN_WIDTH, "on the window: " + box);
+        assertTrue(placed.columnX() < SideTabs.column(panel, 1).x(), "the column moved left of its place");
+        assertEquals(placed.columnX() + SideTabs.TAB + SideTabs.GAP, box.x(), "the flyout starts after the icons");
         Rect leftHeavy = new Rect(130, 37, 176, 166);
-        Rect pushed = SideTabs.flyout(leftHeavy, 140, 50, SCREEN_WIDTH, SCREEN_HEIGHT);
-        assertEquals(0, pushed.x(), "the left has more room, so it sits at the left edge");
+        SideTabs.Placement pushed = SideTabs.place(leftHeavy, 140, 50, SCREEN_WIDTH, SCREEN_HEIGHT);
+        assertTrue(pushed.flyout().x() >= pushed.columnX() + SideTabs.TAB, "never under an icon");
+        assertTrue(pushed.flyout().right() <= SCREEN_WIDTH);
+    }
+
+    @Test
+    void aFlyoutNeverLiesUnderTheColumnOnAnyWindow() {
+        for (int screen = 120; screen <= 640; screen += 20) {
+            for (int panelX = 0; panelX + 100 <= screen; panelX += 10) {
+                Rect panel = new Rect(panelX, 20, 100, 120);
+                for (int width = 40; width <= Math.min(160, screen - 25); width += 20) {
+                    SideTabs.Placement placed = SideTabs.place(panel, width, 40, screen, 200);
+                    Rect column = new Rect(placed.columnX(), 0, SideTabs.TAB, 1);
+                    Rect box = placed.flyout();
+                    boolean clear = box.right() <= column.x() || box.x() >= column.right();
+                    assertTrue(clear, "screen " + screen + " panel " + panelX + " width " + width + ": " + placed);
+                    assertTrue(box.x() >= 0 && box.right() <= screen, "on the window: " + placed);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theColumnStaysOnTheWindowWhenThePanelFillsIt() {
+        Rect panel = new Rect(0, 20, SCREEN_WIDTH - 4, 120);
+        Rect column = SideTabs.column(panel, 3, SCREEN_WIDTH);
+        assertEquals(SCREEN_WIDTH - SideTabs.TAB, column.x());
+        assertEquals(SideTabs.column(panel, 3).y(), column.y());
     }
 
     @Test

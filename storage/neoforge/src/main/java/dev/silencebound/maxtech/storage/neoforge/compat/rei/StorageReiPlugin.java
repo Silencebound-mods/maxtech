@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.lib.content.ConduitEntry;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
-import dev.silencebound.maxtech.lib.api.client.gui.tab.TabbedScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -125,21 +124,15 @@ public final class StorageReiPlugin implements REIClientPlugin {
     }
 
     /**
-     * Keeps REI's overlay clear of the terminal's tab strips, a device screen's side tabs and open flyout, and the
-     * terminals' label tab (REI matches a provider's class with {@code isAssignableFrom}, so one covers every screen).
+     * Keeps REI's overlay clear of the terminal's tab strips and the terminals' label tab; Lib's REI plugin keeps it
+     * clear of the side tabs and open flyouts (REI matches a provider's class with {@code isAssignableFrom}, so one
+     * covers every screen).
      */
     @Override
     public void registerExclusionZones(ExclusionZones zones) {
-        zones.register(AbstractContainerScreen.class,
-                screen -> convert(joined(LabelTab.areas(screen.children()), TabbedScreen.areasOf(screen))));
+        zones.register(AbstractContainerScreen.class, screen -> convert(LabelTab.areas(screen.children())));
         zones.register(TerminalScreen.class, screen -> convert(screen.extraAreas()));
         zones.register(EncodingTerminalScreen.class, screen -> convert(screen.extraAreas()));
-    }
-
-    private static List<Rect2i> joined(List<Rect2i> first, List<Rect2i> second) {
-        List<Rect2i> all = new ArrayList<>(first);
-        all.addAll(second);
-        return all;
     }
 
     private static List<Rectangle> convert(List<Rect2i> areas) {
