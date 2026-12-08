@@ -23,6 +23,8 @@ dependencies {
     jarJar(project(common.path, "transferElements"))
     // JEI is optional (compat.jei, the categories of machine recipe types); only its API is compiled against.
     compileOnly(libs.jei.common.api)
+    // REI is optional too (compat.rei, overlay exclusion zones); only its API is compiled against, never bundled.
+    compileOnly(libs.rei.neoforge)
     // EMI (MIT) is optional too (compat.emi, the same categories); compiled against only, never bundled. Same Modrinth
     // version as Storage's (5sIPA1To = emi 1.1.24+1.21.1+neoforge). Unit tests load it as plain classes.
     val emi = "maven.modrinth:emi:5sIPA1To"
