@@ -48,7 +48,7 @@ Each <ItemLink id="maxtech_storage:speed_card" /> multiplies the rate by <Config
 cards go in the upgrades tab.
 
 **Redstone** (mode tab): Ignore, With signal, Without signal, or Pulse: one operation per rising
-edge.
+edge. In Pulse mode, Extra pulses picks Drop (ignore a pulse while one waits) or Queue (keep up to 64).
 
 <RecipeFor id="maxtech_storage:speed_card" />
 

@@ -1092,9 +1092,10 @@ public final class MenuDefinition<H> {
          * {@link MachineLabel}, synced. Each finished edit (Enter, a colour pick, closing the flyout or the screen)
          * travels to the server once, which cleans it ({@link MachineLabel#of}) and, while the player may still use the
          * menu and the label differs, calls {@code setter} on the server thread; the setter should keep it and save the
-         * host. Keep the label when the block breaks with {@link MachineLabel#writeTo} and
-         * {@link MachineLabel#readFrom}. The tab carries the accent dot while there is a label. {@code getter} must not
-         * return null. Returns the label's value.
+         * host. An edit not handed over yet when the server closes the menu (the block broken, the player out of reach)
+         * arrives after the menu is gone and is lost. Keep the label when the block breaks with
+         * {@link MachineLabel#writeTo} and {@link MachineLabel#readFrom}. The tab carries the accent dot while there is
+         * a label. {@code getter} must not return null. Returns the label's value.
          *
          * @throws IllegalStateException
          *             when the definition has a label tab already

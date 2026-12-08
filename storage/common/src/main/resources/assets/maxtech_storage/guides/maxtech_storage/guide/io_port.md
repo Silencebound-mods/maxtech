@@ -38,6 +38,6 @@ port. Each speed card multiplies that by <Config key="ioPort.speedCardMultiplier
 It keeps its cells, cards and settings when picked up.
 
 **Redstone** (mode tab): Ignore, With signal, Without signal, or Pulse: one operation per rising
-edge.
+edge. In Pulse mode, Extra pulses picks Drop (ignore a pulse while one waits) or Queue (keep up to 64).
 
 <RecipeFor id="maxtech_storage:io_port" />

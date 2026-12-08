@@ -74,13 +74,6 @@ public final class StockTexts {
         ModContent.CONTENT.translation(READ_ONLY, "Full access needed to edit");
         ModContent.CONTENT.translation(CPU_CAPTION, "Crafting CPU");
         ModContent.CONTENT.translation(PRIORITY_HINT, "Left click: +1, right click: -1");
-        for (StockRule.Redstone mode : StockRule.Redstone.values()) {
-            ModContent.CONTENT.translation(mode.translationKey(), switch (mode) {
-                case ALWAYS -> "Ignore";
-                case HIGH -> "With signal";
-                case LOW -> "Without signal";
-            });
-        }
     }
 
     private StockTexts() {

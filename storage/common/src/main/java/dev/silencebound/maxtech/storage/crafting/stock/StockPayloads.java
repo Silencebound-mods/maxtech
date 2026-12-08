@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
@@ -48,8 +49,8 @@ public final class StockPayloads {
             ByteBufCodecs.optional(StorageKeys.STACK_STREAM_FORMAT).map(key -> key, StockPayloads::wireKey),
             StockRule::key, ByteBufCodecs.VAR_LONG, StockRule::keep, ByteBufCodecs.VAR_LONG, StockRule::restart,
             ByteBufCodecs.VAR_LONG, StockRule::batch, ByteBufCodecs.VAR_INT, StockRule::priority, ByteBufCodecs.VAR_INT,
-            StockRule::cpuTier, ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id),
-            StockRule::redstone, ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
+            StockRule::cpuTier, DeviceRedstone.MODE_STREAM_CODEC, StockRule::redstone, ByteBufCodecs.BOOL,
+            StockRule::switchedOff, StockRule::new);
 
     /**
      * A rule's key as the tab sends it, both ways: items and fluids in the stack key format, the only kinds a rule can

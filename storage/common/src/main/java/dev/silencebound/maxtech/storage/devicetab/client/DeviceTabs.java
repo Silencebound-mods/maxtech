@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.lib.api.client.gui.tab.LabelFlyout;
 import dev.silencebound.maxtech.lib.api.client.gui.tab.SettingsFlyout;
 import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import dev.silencebound.maxtech.lib.api.client.gui.tab.TabColumn;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTab;
@@ -24,7 +26,8 @@ import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.SwitchSource;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.priority.PriorityMenu;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import dev.silencebound.maxtech.storage.tool.quarantine.QuarantineContent;
@@ -151,12 +154,34 @@ public final class DeviceTabs extends TabColumn {
      * and {@code backId}, with the mode's hint as its tooltip, and a line while the mode keeps the device inactive.
      */
     public DeviceTabs redstone(Supplier<RedstoneSync.State> state, int forwardId, int backId) {
+        return redstone(state, forwardId, backId, -1);
+    }
+
+    /**
+     * {@link #redstone(Supplier, int, int)} for a device with pulse mode: below the mode, the pulse overflow (Drop or
+     * Queue) as a button sending menu button {@code overflowId}, shown only in pulse mode (owner, 2026-12-08); -1 for
+     * none. The tab's dot also shows while the overflow is not Drop.
+     */
+    public DeviceTabs redstone(Supplier<RedstoneSync.State> state, int forwardId, int backId, int overflowId) {
         mode.setting(Component.translatable(RedstoneTexts.CAPTION_KEY),
-                () -> Component.translatable(state.get().mode().translationKey()),
+                () -> Component.translatable(RedstoneTexts.key(state.get().mode())),
                 () -> MenuClick.send(menu, forwardId), () -> MenuClick.send(menu, backId),
-                () -> state.get().mode().id(),
-                id -> CommonComponents.joinLines(Component.translatable(RedstoneMode.byId(id).translationKey()),
-                        Component.translatable(RedstoneMode.byId(id).hintKey()).withColor(Accent.palette().label())));
+                () -> DeviceRedstone.modeId(state.get().mode()), id -> {
+                    RedstoneMode shown = DeviceRedstone.modeById(id);
+                    return CommonComponents.joinLines(Component.translatable(RedstoneTexts.key(shown)),
+                            Component.translatable(RedstoneTexts.hintKey(shown)).withColor(Accent.palette().label()));
+                });
+        if (overflowId >= 0) {
+            mode.setting(Component.translatable(RedstoneTexts.OVERFLOW_CAPTION_KEY),
+                    () -> Component.translatable(RedstoneTexts.key(state.get().overflow())),
+                    () -> MenuClick.send(menu, overflowId), () -> MenuClick.send(menu, overflowId),
+                    () -> state.get().overflow() == PulseOverflow.QUEUE ? 1 : 0, id -> {
+                        PulseOverflow shown = id == 1 ? PulseOverflow.QUEUE : PulseOverflow.DROP;
+                        return CommonComponents.joinLines(Component.translatable(RedstoneTexts.key(shown)), Component
+                                .translatable(RedstoneTexts.hintKey(shown)).withColor(Accent.palette().label()));
+                    }, () -> true, () -> state.get().mode() == RedstoneMode.PULSE);
+            modeChanged(() -> state.get().overflow() != PulseOverflow.DROP);
+        }
         mode.line(() -> {
             RedstoneSync.State now = state.get();
             if (now.inactive()) {

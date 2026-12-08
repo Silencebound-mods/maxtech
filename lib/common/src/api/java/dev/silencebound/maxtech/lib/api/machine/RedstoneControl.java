@@ -270,6 +270,20 @@ public final class RedstoneControl {
     }
 
     /**
+     * Sets the mode, overflow and reading directly, like {@link #load} without a save tag: it neither saves nor wakes
+     * and leaves no edge waiting or running. For migrating old data (a placed item's settings, a save from before the
+     * control existed); a normal change goes through {@link #setMode} and {@link #setOverflow}.
+     * {@link RedstoneMode#PULSE} on a control without it becomes {@link RedstoneMode#IGNORE}. Server thread.
+     */
+    public void restore(RedstoneMode mode, PulseOverflow overflow, boolean powered) {
+        this.mode = mode == RedstoneMode.PULSE && !pulses ? RedstoneMode.IGNORE : mode;
+        this.overflow = overflow;
+        this.powered = powered;
+        pending = 0;
+        running = false;
+    }
+
+    /**
      * {@link #POWERED_READ}, {@link #UNPOWERED} or, when no loaded neighbour gives a signal but one is not loaded,
      * {@link #UNKNOWN}.
      */

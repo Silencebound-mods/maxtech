@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.priority.StoragePrioritized;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
@@ -40,7 +40,7 @@ public interface PortDevice extends SettingsCopyable, LogicMover, StoragePriorit
 
     /** The redstone mode (B09 item 9); see {@link PortWorker#redstone()}. */
     @Override
-    default RedstoneControl redstone() {
+    default DeviceRedstone redstone() {
         return worker().redstone();
     }
 

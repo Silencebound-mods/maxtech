@@ -61,6 +61,8 @@ public final class IoPortMenu extends AbstractContainerMenu implements LabelMenu
     public static final int CYCLE_REDSTONE = 2;
     /** Menu button id for the previous redstone mode. */
     public static final int REDSTONE_BACK = 3;
+    /** Menu button id that switches pulse mode's overflow between Drop and Queue. */
+    public static final int CYCLE_OVERFLOW = 4;
     private static final int CELL_SLOTS = IoPortBlockEntity.SLOTS;
     private static final int OWN_SLOTS = CELL_SLOTS + IoPortBlockEntity.CARD_SLOTS;
     private static final double REACH = 8.0;
@@ -189,6 +191,10 @@ public final class IoPortMenu extends AbstractContainerMenu implements LabelMenu
         }
         if (id == CYCLE_REDSTONE || id == REDSTONE_BACK) {
             RedstoneSync.step(current.redstone(), id == CYCLE_REDSTONE);
+            return true;
+        }
+        if (id == CYCLE_OVERFLOW) {
+            RedstoneSync.toggleOverflow(current.redstone());
             return true;
         }
         return false;

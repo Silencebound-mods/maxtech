@@ -61,6 +61,8 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
     public static final int REDSTONE_BACK = 3;
     /** The button id {@link #clickMenuButton} takes for the export order. */
     public static final int CYCLE_ORDER = 4;
+    /** The button id {@link #clickMenuButton} takes to switch pulse mode's overflow between Drop and Queue. */
+    public static final int CYCLE_OVERFLOW = 5;
     /** Button ids from this one plus a filter slot step that slot's match mode forward. */
     public static final int MATCH_NEXT = 10;
     /** Button ids from this one plus a filter slot step that slot's match mode back. */
@@ -392,6 +394,10 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
         }
         if (id == CYCLE_REDSTONE || id == REDSTONE_BACK) {
             RedstoneSync.step(current.redstone(), id == CYCLE_REDSTONE);
+            return true;
+        }
+        if (id == CYCLE_OVERFLOW) {
+            RedstoneSync.toggleOverflow(current.redstone());
             return true;
         }
         if (id == CYCLE_ORDER) {

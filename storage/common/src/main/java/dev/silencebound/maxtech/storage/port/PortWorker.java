@@ -29,7 +29,7 @@ import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -154,7 +154,7 @@ public final class PortWorker {
     private @Nullable NetworkDevice facedDevice;
     private boolean facedKnown;
     /** The redstone mode (B09 item 9); pulse mode counts except in storage mode. */
-    private final RedstoneControl redstone;
+    private final DeviceRedstone redstone;
 
     /**
      * @param owner
@@ -170,12 +170,12 @@ public final class PortWorker {
         this.owner = owner;
         this.mode = mode;
         this.saved = saved;
-        this.redstone = new RedstoneControl(link, true, () -> this.mode.get() != PortMode.STORAGE, saved,
+        this.redstone = new DeviceRedstone(link, true, () -> this.mode.get() != PortMode.STORAGE, saved,
                 () -> link.wake(task));
     }
 
     /** The redstone mode and last reading. */
-    public RedstoneControl redstone() {
+    public DeviceRedstone redstone() {
         return redstone;
     }
 
@@ -759,38 +759,55 @@ public final class PortWorker {
 
     /**
      * Pulse mode (B09 item 9): one operation per counted rising edge for each kind, of one step (the rate per second,
-     * at most one batch), still paid from the rate's credit, so a fast clock cannot beat the port's rate. Edges the
-     * network refuses are dropped. Sleeps until the next edge wakes it.
+     * at most one batch), paid from the rate's credit. An edge waits until the items' (or else the fluids') credit
+     * holds a full step, so a fast clock cannot beat the port's rate and a queued edge is never spent on an empty
+     * credit; edges that come meanwhile are dropped or queued by the overflow. Sleeps until the next edge wakes it.
      */
     private int pulseWork(StorageTransfer transfer, long gameTime, boolean importing) {
-        int pulses = redstone.takePulses();
-        if (pulses == 0) {
+        if (!redstone.hasPulses()) {
+            return StorageTask.WAIT;
+        }
+        CachedBlockLookup<ResourceHandler<ItemResource>> itemLookup = items;
+        ResourceHandler<ItemResource> itemHandler = itemLookup == null ? null : itemLookup.find();
+        CachedBlockLookup<ResourceHandler<FluidResource>> fluidLookup = fluids;
+        ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
+        int wait = itemHandler != null
+                ? pulseWait(itemRate, itemsPerSecond(), transfer.batchLimit(ResourceTypes.ITEM), gameTime)
+                : fluidHandler != null
+                        ? pulseWait(fluidRate, fluidMbPerSecond(), transfer.batchLimit(ResourceTypes.FLUID), gameTime)
+                        : 0;
+        if (wait > 0) {
+            return wait;
+        }
+        if (!redstone.tryStartRun()) {
             return StorageTask.WAIT;
         }
         running = true;
         now = gameTime;
         try {
-            CachedBlockLookup<ResourceHandler<ItemResource>> itemLookup = items;
-            ResourceHandler<ItemResource> itemHandler = itemLookup == null ? null : itemLookup.find();
-            CachedBlockLookup<ResourceHandler<FluidResource>> fluidLookup = fluids;
-            ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
-            for (int i = 0; i < pulses && transfer.canOperate(); i++) {
-                if (itemHandler != null) {
-                    pulseKind(itemHandler, itemRate, itemsPerSecond(), transfer.batchLimit(ResourceTypes.ITEM), true,
-                            importing, transfer, gameTime);
-                }
-                if (fluidHandler != null && transfer.canOperate()) {
-                    pulseKind(fluidHandler, fluidRate, fluidMbPerSecond(), transfer.batchLimit(ResourceTypes.FLUID),
-                            false, importing, transfer, gameTime);
-                }
-                for (int k = 0; k < kinds.size() && transfer.canOperate(); k++) {
-                    pulseLane(kinds.lane(k), importing, transfer, gameTime);
-                }
+            if (itemHandler != null) {
+                pulseKind(itemHandler, itemRate, itemsPerSecond(), transfer.batchLimit(ResourceTypes.ITEM), true,
+                        importing, transfer, gameTime);
+            }
+            if (fluidHandler != null && transfer.canOperate()) {
+                pulseKind(fluidHandler, fluidRate, fluidMbPerSecond(), transfer.batchLimit(ResourceTypes.FLUID), false,
+                        importing, transfer, gameTime);
+            }
+            for (int k = 0; k < kinds.size() && transfer.canOperate(); k++) {
+                pulseLane(kinds.lane(k), importing, transfer, gameTime);
             }
         } finally {
             running = false;
+            redstone.runEnded();
         }
-        return StorageTask.WAIT;
+        // A queued edge goes next, once the credit holds its step.
+        return redstone.hasPulses() ? 1 : StorageTask.WAIT;
+    }
+
+    /** Ticks until {@code rate} holds one pulse step, or 0 when it does now. */
+    private static int pulseWait(PortRate rate, long perSecond, long batch, long gameTime) {
+        long step = PortRate.step(perSecond, batch);
+        return rate.available(gameTime, perSecond) >= step ? 0 : rate.ticksUntil(step, perSecond);
     }
 
     /** One pulse's operation for one kind; returns what moved. */

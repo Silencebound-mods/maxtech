@@ -7,9 +7,11 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Fixed
+- Docs: `LabelFlyout` and `MenuDefinition.Builder.labelTab` say that the last label edit is lost when the server closes the menu first.
 - Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
 
 ### Changed
+- **Api** `RedstoneControl.restore(mode, overflow, powered)` (Lib 0.60.0) sets the values without saving or waking, for hosts that migrate old data.
 - **Api** Redstone modes (experimental, Lib 0.59.0, breaking): `RedstoneMode` is `IGNORE`, `WITH_SIGNAL`, `WITHOUT_SIGNAL` and `PULSE`, shown as "Ignore", "With signal", "Without signal" and "Pulse"; `ALWAYS`, `HIGH` and `LOW` are renamed and `NEVER` is gone. Saves load the old names as the new modes (and `never` as Ignore). Pulse is offered only by a control built with `new RedstoneControl(changed, wake, true)`: the host gates each run on `tryStartRun()` (uses one counted edge in pulse mode) and calls `runEnded()` after it; `MachineProcess` does this. `consumePulse()` and `MAX_PENDING` are gone. The new `PulseOverflow` (`DROP`, default, or `QUEUE`, up to `RedstoneControl.MAX_QUEUED` = 64) decides what an edge during a run does; `MenuDefinition.Builder.redstone(control, pulse)`, `pulseOverflow(control)` and `redstoneTab(order, control, pulse)` offer Pulse and add an "Extra pulses" row that works only in pulse mode.
 - **Api** Menu tab rows (experimental): the server refuses a click on a row's action while the row is disabled or its tab hidden, unless a layout button or another usable row holds the action.
 - **Api** The label flyout hands an edit to its binding once (Enter, a colour, the second button, closing the flyout or the screen) instead of on every keystroke; `TabbedScreen.onClose` closes the open flyout first. Storage's device label tab sends fewer label payloads as a result.

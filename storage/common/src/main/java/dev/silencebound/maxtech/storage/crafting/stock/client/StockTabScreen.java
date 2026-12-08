@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.stock.client;
 
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
+import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -52,7 +54,7 @@ public final class StockTabScreen extends TerminalSubScreen {
     /** A rule row's width: the list less its scroll bar. */
     private static final int ROW_WIDTH = LIST_WIDTH - ScrollBar.WIDTH - LayoutCheck.MIN_GAP;
     private static final StockKeeperMenu.Field[] FIELDS = StockKeeperMenu.Field.values();
-    private static final StockRule.Redstone[] REDSTONE = StockRule.Redstone.values();
+    private static final RedstoneMode[] REDSTONE = StockRule.REDSTONE_MODES.toArray(new RedstoneMode[0]);
     /** The CPU tiers a rule can ask for: 0 is any. */
     private static final int CPU_TIERS = 4;
     private static final int RIGHT = MARGIN + LIST_WIDTH + 8;
@@ -132,7 +134,7 @@ public final class StockTabScreen extends TerminalSubScreen {
         addRenderableWidget(
                 new AccentDropdown(left + x + RIGHT_WIDTH / 2 + 1, y, RIGHT_WIDTH / 2 - 1, AccentButton.HEIGHT,
                         Component.empty(), () -> REDSTONE.length, () -> AccentDropdown.indexOf(REDSTONE, redstone()),
-                        i -> Component.translatable(REDSTONE[i].translationKey()),
+                        i -> Component.translatable(RedstoneTexts.key(REDSTONE[i])),
                         i -> edit(current -> current.withRedstone(REDSTONE[i]))).enabled(this::editable));
         y += 18;
         button(x, y, RIGHT_WIDTH / 2 - 1, () -> Component.translatable(StockTexts.SET_HELD), this::editable,
@@ -181,9 +183,9 @@ public final class StockTabScreen extends TerminalSubScreen {
                 : Component.translatable(StockTexts.CPU_TIER, tier);
     }
 
-    private StockRule.Redstone redstone() {
+    private RedstoneMode redstone() {
         StockRule current = shownRule();
-        return current == null ? StockRule.Redstone.ALWAYS : current.redstone();
+        return current == null ? RedstoneMode.IGNORE : current.redstone();
     }
 
     private int ruleCount() {

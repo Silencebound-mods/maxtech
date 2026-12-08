@@ -24,8 +24,9 @@ import org.jspecify.annotations.Nullable;
  * {@link Binding#change} once per edit, not per keystroke: on Enter in the text field, on a colour pick, before the
  * second button's action and when the flyout closes (Escape, a click outside, the screen closing), each time only if it
  * differs from the label handed last. The mod sends it to the server, which saves the label in the block (and keeps it
- * when the block is broken, if the mod does that). Texts default to Lib's; a mod may set its own. Built and used on the
- * client thread.
+ * when the block is broken, if the mod does that). When the server closes the menu (the block broken, the player out of
+ * reach), the edit handed over as the screen closes arrives after the menu is gone, and a server that checks the menu
+ * drops it: that last edit is lost. Texts default to Lib's; a mod may set its own. Built and used on the client thread.
  */
 public final class LabelFlyout implements SideTabs.Flyout {
     /** The text field's narration: "Label". */

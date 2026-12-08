@@ -27,7 +27,9 @@ import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +91,10 @@ public final class RedstoneModeGameTests {
         register("redstone_storage_bus_withdraws", RedstoneModeGameTests::storageBusWithdraws);
         register("redstone_interface_with_signal", RedstoneModeGameTests::interfaceWithSignal);
         register("redstone_settings_kept", RedstoneModeGameTests::settingsKept);
+        register("redstone_port_pulse_drop", RedstoneModeGameTests::pulseDrop);
+        register("redstone_port_pulse_queue", RedstoneModeGameTests::pulseQueue);
+        register("redstone_port_pulse_queue_saved", RedstoneModeGameTests::pulseQueueSaved);
+        register("redstone_old_saves_load", RedstoneModeGameTests::oldSavesLoad);
     }
 
     private RedstoneModeGameTests() {
@@ -267,10 +273,15 @@ public final class RedstoneModeGameTests {
         menu.clickMenuButton(player, PortMenu.REDSTONE_BACK);
         helper.assertValueEqual(port.redstone().mode(), RedstoneMode.PULSE, "back from ignore");
         helper.assertValueEqual(menu.redstone().mode(), RedstoneMode.PULSE, "synced to the menu");
+        menu.clickMenuButton(player, PortMenu.CYCLE_OVERFLOW);
+        helper.assertValueEqual(port.redstone().overflow(), PulseOverflow.QUEUE, "overflow after one click");
+        helper.assertValueEqual(menu.redstone().overflow(), PulseOverflow.QUEUE, "overflow synced to the menu");
         // The item.
         DataComponentMap components = port.collectComponents();
         helper.assertValueEqual(components.getOrDefault(ModDataComponents.REDSTONE_MODE.get(), RedstoneMode.IGNORE),
                 RedstoneMode.PULSE, "mode in the item");
+        helper.assertValueEqual(components.getOrDefault(ModDataComponents.REDSTONE_OVERFLOW.get(), PulseOverflow.DROP),
+                PulseOverflow.QUEUE, "overflow in the item");
         ItemStack item = new ItemStack(PortContent.PORT.item().get());
         item.applyComponents(components);
         BlockPos other = new BlockPos(3, 1, 6);
@@ -282,6 +293,7 @@ public final class RedstoneModeGameTests {
                 "placing");
         PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other, PortBlockEntity.class);
         helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.PULSE, "placed mode");
+        helper.assertValueEqual(placed.redstone().overflow(), PulseOverflow.QUEUE, "placed overflow");
         // A save and load.
         port.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
         CompoundTag saved = port.saveWithFullMetadata(helper.getLevel().registryAccess());
@@ -313,6 +325,145 @@ public final class RedstoneModeGameTests {
         second.copyableSettings().paste().accept(() -> first.copyableSettings().copy().get());
         helper.assertValueEqual(second.redstone().mode(), RedstoneMode.WITH_SIGNAL, "pasted onto the interface");
         helper.succeed();
+    }
+
+    /** Gives the block above the device {@code edges} rising edges within one tick, ending without a signal. */
+    private static void edges(GameTestHelper helper, int edges) {
+        for (int i = 0; i < edges; i++) {
+            helper.setBlock(LEVER, Blocks.REDSTONE_BLOCK);
+            helper.setBlock(LEVER, Blocks.AIR);
+        }
+    }
+
+    /** Pulse with Drop (the default): three edges in one tick move one step; the extra two are ignored. */
+    private static void pulseDrop(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ChestBlockEntity chest = chest(helper, new ItemStack(Items.COBBLESTONE, 64));
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        port.redstone().setMode(RedstoneMode.PULSE);
+        long step = 16;
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            helper.assertValueEqual(port.redstone().overflow(), PulseOverflow.DROP, "the default overflow");
+            edges(helper, 3);
+            helper.assertValueEqual(port.redstone().control().pendingPulses(), 1, "edges kept under Drop");
+        }).thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(COBBLE), step, "after three edges"))
+                .thenIdle(80).thenExecute(() -> {
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), step, "Drop ran an extra edge");
+                    helper.assertValueEqual(count(chest) + drive.provider.amount(COBBLE), 64L, "items");
+                }).thenSucceed();
+    }
+
+    /**
+     * Pulse with Queue: three edges in one tick move three steps, each once the rate's credit holds it; the queue keeps
+     * at most 64 edges.
+     */
+    private static void pulseQueue(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ChestBlockEntity chest = chest(helper, new ItemStack(Items.COBBLESTONE, 64));
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        port.redstone().setMode(RedstoneMode.PULSE);
+        helper.assertTrue(port.redstone().setOverflow(PulseOverflow.QUEUE), "set Queue");
+        long step = 16;
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            edges(helper, 3);
+            helper.assertValueEqual(port.redstone().control().pendingPulses(), 3, "edges kept under Queue");
+        }).thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(COBBLE), 3 * step, "after three edges"))
+                .thenIdle(40).thenExecute(() -> {
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), 3 * step, "Queue ran more than three");
+                    helper.assertValueEqual(count(chest) + drive.provider.amount(COBBLE), 64L, "items");
+                    edges(helper, 70);
+                    helper.assertValueEqual(port.redstone().control().pendingPulses(), RedstoneControl.MAX_QUEUED,
+                            "the queue's cap");
+                }).thenSucceed();
+    }
+
+    /**
+     * Queued edges are saved: a port holding three waiting edges reloads with them, in Queue and Pulse, and runs them.
+     */
+    private static void pulseQueueSaved(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ChestBlockEntity chest = chest(helper, new ItemStack(Items.COBBLESTONE, 64));
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        port.redstone().setMode(RedstoneMode.PULSE);
+        helper.assertTrue(port.redstone().setOverflow(PulseOverflow.QUEUE), "set Queue");
+        BlockPos abs = helper.absolutePos(DEVICE);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            edges(helper, 3);
+            helper.assertValueEqual(port.redstone().control().pendingPulses(), 3, "edges kept under Queue");
+            CompoundTag saved = port.saveWithFullMetadata(helper.getLevel().registryAccess());
+            BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), saved,
+                    helper.getLevel().registryAccess());
+            if (!(loaded instanceof PortBlockEntity copy)) {
+                throw new GameTestAssertException("the port did not load");
+            }
+            helper.assertValueEqual(copy.redstone().mode(), RedstoneMode.PULSE, "mode after load");
+            helper.assertValueEqual(copy.redstone().overflow(), PulseOverflow.QUEUE, "overflow after load");
+            helper.assertValueEqual(copy.redstone().control().pendingPulses(), 3, "queued edges after load");
+        }).thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(COBBLE), 3 * 16L, "after three edges"))
+                .thenExecute(() -> helper.assertValueEqual(count(chest) + drive.provider.amount(COBBLE), 64L, "items"))
+                .thenSucceed();
+    }
+
+    /**
+     * Storage 0.15 and earlier saved the redstone mode as an int id and the reading beside it: each id loads as its
+     * mode on a port (pulse with Drop), and pulse loads as ignore on an interface.
+     */
+    private static void oldSavesLoad(GameTestHelper helper) {
+        network(helper);
+        chest(helper);
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        port.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        BlockPos abs = helper.absolutePos(DEVICE);
+        RedstoneMode[] expected = {RedstoneMode.IGNORE, RedstoneMode.WITH_SIGNAL, RedstoneMode.WITHOUT_SIGNAL,
+                RedstoneMode.PULSE};
+        for (int id = 0; id < expected.length; id++) {
+            CompoundTag saved = port.saveWithFullMetadata(helper.getLevel().registryAccess());
+            helper.assertTrue(toLegacy(saved, id), "no redstone in the port's save");
+            BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), saved,
+                    helper.getLevel().registryAccess());
+            if (!(loaded instanceof PortBlockEntity copy)) {
+                throw new GameTestAssertException("the port did not load");
+            }
+            helper.assertValueEqual(copy.redstone().mode(), expected[id], "port mode of old id " + id);
+            helper.assertValueEqual(copy.redstone().overflow(), PulseOverflow.DROP, "overflow of old id " + id);
+            helper.assertTrue(copy.redstone().powered(), "the old reading of id " + id);
+        }
+        BlockPos ifacePos = new BlockPos(6, 1, 6);
+        helper.setBlock(ifacePos, InterfaceContent.INTERFACE.get());
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, ifacePos, InterfaceBlockEntity.class);
+        iface.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        BlockPos ifaceAbs = helper.absolutePos(ifacePos);
+        for (int id = 0; id < expected.length; id++) {
+            CompoundTag saved = iface.saveWithFullMetadata(helper.getLevel().registryAccess());
+            helper.assertTrue(toLegacy(saved, id), "no redstone in the interface's save");
+            BlockEntity loaded = BlockEntity.loadStatic(ifaceAbs, helper.getLevel().getBlockState(ifaceAbs), saved,
+                    helper.getLevel().registryAccess());
+            if (!(loaded instanceof InterfaceBlockEntity copy)) {
+                throw new GameTestAssertException("the interface did not load");
+            }
+            RedstoneMode mode = expected[id] == RedstoneMode.PULSE ? RedstoneMode.IGNORE : expected[id];
+            helper.assertValueEqual(copy.redstone().mode(), mode, "interface mode of old id " + id);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Rewrites the compound in {@code tag} that holds {@code redstone_control} into Storage 0.15's keys: the mode's id
+     * {@code id} and a signal. Returns whether it found one.
+     */
+    private static boolean toLegacy(CompoundTag tag, int id) {
+        if (tag.contains("redstone_control")) {
+            tag.remove("redstone_control");
+            tag.putInt("redstone", id);
+            tag.putBoolean("redstone_powered", true);
+            return true;
+        }
+        for (String key : tag.getAllKeys()) {
+            if (tag.get(key) instanceof CompoundTag child && toLegacy(child, id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- Helpers ---------------------------------------------------------------------------------------------------

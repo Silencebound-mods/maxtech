@@ -421,7 +421,9 @@ public final class LibMachineProcess implements MachineProcess {
         MachineRecipe recipe = holder.value();
         RedstoneControl control = redstone;
         if (control != null && !active) {
-            // A pulse run saved as going on whose process was not (an older save) must not block the next edge.
+            // No run goes on here, so a pulse run the control still counts as going on is stale: a save from before
+            // the process kept its run, or a run reset without ending it. Under Drop that flag would refuse every
+            // later edge, so end it; runEnded() does nothing when no pulse run is counted.
             control.runEnded();
         }
         boolean pulseRun = active && control != null && control.mode() == RedstoneMode.PULSE;
