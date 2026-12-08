@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ModelBuilder;
+import net.neoforged.neoforge.client.model.generators.loaders.CompositeModelBuilder;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 import org.jspecify.annotations.Nullable;
@@ -66,29 +67,34 @@ final class MineralVatData {
 
     /**
      * The 5A block (mockup FM4 section 5): casing slabs top and bottom, four corner posts, lab glass sides around the
-     * gel; the culture inside is drawn by the block entity renderer.
+     * gel; the culture inside is drawn by the block entity renderer. The casing is a solid child of a composite model
+     * and only the glass and gel are translucent: the selection outline is drawn after the solid layer and before the
+     * translucent one, writing depth, so a translucent casing lost its edge pixels to the outline under a targeted vat.
      */
     static void blockModels(BlockStateProvider states) {
         Block vat = MineralVatContent.MINERAL_VAT.get();
-        BlockModelBuilder model = states.models().getBuilder("mineral_vat")
-                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
-                .renderType("minecraft:translucent").texture("particle", states.modLoc("block/mineral_vat_casing"))
+        BlockModelBuilder casing = states.models().nested().renderType("minecraft:solid")
                 .texture("casing", states.modLoc("block/mineral_vat_casing"))
-                .texture("top", states.modLoc("block/mineral_vat_top"))
-                .texture("glass", states.modLoc("block/lab_glass")).texture("gel", states.modLoc("block/vat_gel"));
-        box(model, 0, 0, 0, 16, 3, 16, "#casing", Direction.values());
-        box(model, 0, 13, 0, 16, 16, 16, "#casing", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST,
+                .texture("top", states.modLoc("block/mineral_vat_top"));
+        box(casing, 0, 0, 0, 16, 3, 16, "#casing", Direction.values());
+        box(casing, 0, 13, 0, 16, 16, 16, "#casing", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST,
                 Direction.DOWN);
-        model.element().from(0, 13, 0).to(16, 16, 16).face(Direction.UP).texture("#top").cullface(Direction.UP).end()
+        casing.element().from(0, 13, 0).to(16, 16, 16).face(Direction.UP).texture("#top").cullface(Direction.UP).end()
                 .end();
         for (int x : new int[]{0, 14}) {
             for (int z : new int[]{0, 14}) {
-                box(model, x, 3, z, x + 2, 13, z + 2, "#casing", Direction.values());
+                box(casing, x, 3, z, x + 2, 13, z + 2, "#casing", Direction.values());
             }
         }
-        box(model, 1, 3, 1, 15, 13, 15, "#glass", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
-        box(model, 1.6F, 3, 1.6F, 14.4F, 12, 14.4F, "#gel", Direction.NORTH, Direction.SOUTH, Direction.EAST,
+        BlockModelBuilder glass = states.models().nested().renderType("minecraft:translucent")
+                .texture("glass", states.modLoc("block/lab_glass")).texture("gel", states.modLoc("block/vat_gel"));
+        box(glass, 1, 3, 1, 15, 13, 15, "#glass", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
+        box(glass, 1.6F, 3, 1.6F, 14.4F, 12, 14.4F, "#gel", Direction.NORTH, Direction.SOUTH, Direction.EAST,
                 Direction.WEST, Direction.UP);
+        BlockModelBuilder model = states.models().getBuilder("mineral_vat")
+                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
+                .texture("particle", states.modLoc("block/mineral_vat_casing"))
+                .customLoader(CompositeModelBuilder::begin).child("casing", casing).child("glass", glass).end();
         states.simpleBlockWithItem(vat, model);
     }
 
