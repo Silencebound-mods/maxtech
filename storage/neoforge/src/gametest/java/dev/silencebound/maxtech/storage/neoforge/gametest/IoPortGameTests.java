@@ -30,6 +30,8 @@ import dev.silencebound.maxtech.storage.ioport.IoPortMode;
 import dev.silencebound.maxtech.storage.ioport.IoPortOutput;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortContent;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
@@ -101,6 +103,8 @@ public final class IoPortGameTests {
         test("io_port_unreadable_to_output", IoPortGameTests::unreadableToOutput);
         test("io_port_kept_only_empty", IoPortGameTests::keptOnlyEmpty);
         test("redstone_io_port_pulse", IoPortGameTests::redstonePulse);
+        test("redstone_io_port_pulse_drop", IoPortGameTests::redstonePulseDrop);
+        test("redstone_io_port_pulse_queue", IoPortGameTests::redstonePulseQueue);
         test("redstone_io_port_with_signal", IoPortGameTests::redstoneWithSignal);
         test("redstone_io_port_pulse_waits_for_power", IoPortGameTests::redstonePulseWaitsForPower);
     }
@@ -704,6 +708,61 @@ public final class IoPortGameTests {
                 .thenExecuteAfter(30, () -> helper.assertValueEqual(stored(helper, id[0]), 500 - batch,
                         "one edge moved more than a batch"))
                 .thenSucceed();
+    }
+
+    /** {@code count} rising edges of the redstone block above the port within one tick. */
+    private static void edges(GameTestHelper helper, int count) {
+        for (int i = 0; i < count; i++) {
+            helper.setBlock(PORT.above(), Blocks.REDSTONE_BLOCK);
+            helper.setBlock(PORT.above(), Blocks.AIR);
+        }
+    }
+
+    /** Pulse with Drop (the default): three edges in one tick are one operation; the other two are ignored. */
+    private static void redstonePulseDrop(GameTestHelper helper) {
+        Setup setup = setup(helper, 2);
+        long[] id = new long[1];
+        long batch = StorageServerConfig.BATCH_ITEMS.getAsInt();
+        setup.then(helper, () -> {
+            setup.port.redstone().setMode(RedstoneMode.PULSE);
+            CellInventory cell = setup.insertCell(helper, cell(1));
+            id[0] = cell.id();
+            CellGameTests.insert(cell, COBBLE, 500);
+        }).thenExecuteAfter(10, () -> {
+            edges(helper, 3);
+            helper.assertValueEqual(setup.port.redstone().control().pendingPulses(), 1, "edges kept under Drop");
+        }).thenWaitUntil(() -> helper.assertValueEqual(stored(helper, id[0]), 500 - batch, "after three edges"))
+                .thenExecuteAfter(30, () -> {
+                    helper.assertValueEqual(stored(helper, id[0]), 500 - batch, "Drop ran an extra edge");
+                    helper.assertValueEqual(setup.port.redstone().control().pendingPulses(), 0, "edges left");
+                }).thenSucceed();
+    }
+
+    /**
+     * Pulse with Queue: three edges in one tick are three operations, one per tick, and then the port sleeps; the queue
+     * keeps at most 64 edges.
+     */
+    private static void redstonePulseQueue(GameTestHelper helper) {
+        Setup setup = setup(helper, 2);
+        long[] id = new long[1];
+        long batch = StorageServerConfig.BATCH_ITEMS.getAsInt();
+        setup.then(helper, () -> {
+            setup.port.redstone().setMode(RedstoneMode.PULSE);
+            helper.assertTrue(setup.port.redstone().setOverflow(PulseOverflow.QUEUE), "set Queue");
+            CellInventory cell = setup.insertCell(helper, cell(1));
+            id[0] = cell.id();
+            CellGameTests.insert(cell, COBBLE, 500);
+        }).thenExecuteAfter(10, () -> {
+            edges(helper, 3);
+            helper.assertValueEqual(setup.port.redstone().control().pendingPulses(), 3, "edges kept under Queue");
+        }).thenWaitUntil(() -> helper.assertValueEqual(stored(helper, id[0]), 500 - 3 * batch, "after three edges"))
+                .thenExecuteAfter(30, () -> {
+                    helper.assertValueEqual(stored(helper, id[0]), 500 - 3 * batch, "Queue ran more than three");
+                    helper.assertValueEqual(setup.port.redstone().control().pendingPulses(), 0, "edges left");
+                    edges(helper, 70);
+                    helper.assertValueEqual(setup.port.redstone().control().pendingPulses(), RedstoneControl.MAX_QUEUED,
+                            "the queue's cap");
+                }).thenSucceed();
     }
 
     /**

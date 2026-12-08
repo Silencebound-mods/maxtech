@@ -6,8 +6,6 @@ import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
@@ -16,10 +14,8 @@ import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.Level;
@@ -181,7 +177,7 @@ public final class DeviceRedstone {
 
     /** Takes the mode and overflow from a placed item or a load, keeping the reading, without saving or waking. */
     public void restore(RedstoneMode mode, PulseOverflow overflow) {
-        loadValues(mode, overflow, control.powered());
+        control.restore(mode, overflow, control.powered());
         apply();
     }
 
@@ -295,21 +291,9 @@ public final class DeviceRedstone {
         if (saved.isPresent()) {
             control.load(SaveViews.input(saved.get()));
         } else {
-            loadValues(modeById(Nbt.getIntOr(input, LEGACY_MODE, 0)), PulseOverflow.DROP,
+            control.restore(modeById(Nbt.getIntOr(input, LEGACY_MODE, 0)), PulseOverflow.DROP,
                     Nbt.getBooleanOr(input, LEGACY_POWERED, false));
         }
         apply();
-    }
-
-    /**
-     * Sets the values through Lib's {@code load}, which neither saves nor wakes and leaves no edge waiting. The keys
-     * are those {@link RedstoneControl#save} writes; being saved data, they do not change.
-     */
-    private void loadValues(RedstoneMode mode, PulseOverflow overflow, boolean powered) {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("mode", mode.serializedName());
-        tag.putString("overflow", overflow.serializedName());
-        tag.putBoolean("powered", powered);
-        control.load(SaveViews.input(TagValueInput.create(ProblemReporter.DISCARDING, RegistryAccess.EMPTY, tag)));
     }
 }

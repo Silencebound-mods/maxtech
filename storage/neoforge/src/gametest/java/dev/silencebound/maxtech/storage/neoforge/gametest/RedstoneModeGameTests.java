@@ -93,6 +93,7 @@ public final class RedstoneModeGameTests {
         register("redstone_settings_kept", RedstoneModeGameTests::settingsKept);
         register("redstone_port_pulse_drop", RedstoneModeGameTests::pulseDrop);
         register("redstone_port_pulse_queue", RedstoneModeGameTests::pulseQueue);
+        register("redstone_port_pulse_queue_saved", RedstoneModeGameTests::pulseQueueSaved);
         register("redstone_old_saves_load", RedstoneModeGameTests::oldSavesLoad);
     }
 
@@ -374,6 +375,33 @@ public final class RedstoneModeGameTests {
                     helper.assertValueEqual(port.redstone().control().pendingPulses(), RedstoneControl.MAX_QUEUED,
                             "the queue's cap");
                 }).thenSucceed();
+    }
+
+    /**
+     * Queued edges are saved: a port holding three waiting edges reloads with them, in Queue and Pulse, and runs them.
+     */
+    private static void pulseQueueSaved(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        ChestBlockEntity chest = chest(helper, new ItemStack(Items.COBBLESTONE, 64));
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        port.redstone().setMode(RedstoneMode.PULSE);
+        helper.assertTrue(port.redstone().setOverflow(PulseOverflow.QUEUE), "set Queue");
+        BlockPos abs = helper.absolutePos(DEVICE);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            edges(helper, 3);
+            helper.assertValueEqual(port.redstone().control().pendingPulses(), 3, "edges kept under Queue");
+            CompoundTag saved = port.saveWithFullMetadata(helper.getLevel().registryAccess());
+            BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), saved,
+                    helper.getLevel().registryAccess());
+            if (!(loaded instanceof PortBlockEntity copy)) {
+                throw new GameTestAssertException("the port did not load");
+            }
+            helper.assertValueEqual(copy.redstone().mode(), RedstoneMode.PULSE, "mode after load");
+            helper.assertValueEqual(copy.redstone().overflow(), PulseOverflow.QUEUE, "overflow after load");
+            helper.assertValueEqual(copy.redstone().control().pendingPulses(), 3, "queued edges after load");
+        }).thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(COBBLE), 3 * 16L, "after three edges"))
+                .thenExecute(() -> helper.assertValueEqual(count(chest) + drive.provider.amount(COBBLE), 64L, "items"))
+                .thenSucceed();
     }
 
     /**
