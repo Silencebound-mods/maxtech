@@ -19,12 +19,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A machine's custom name, set in a menu's label tab ({@code MenuDefinition.Builder.labelTab}): free text plus an
- * optional dye colour, cleaned the way Storage cleans device labels (control and formatting characters removed,
- * trimmed, at most {@link #MAX_LENGTH} characters). A label with no text is {@link #NONE}, whatever colour was picked.
- * The host keeps it, saves it with {@link #CODEC} and keeps it when the block is broken by writing it into the drop's
- * components ({@link #writeTo}, from {@code collectImplicitComponents}) and reading it back when placed
- * ({@link #readFrom}, from {@code applyImplicitComponents}), in Lib's {@code maxtech_lib:machine_label} data component.
- * Immutable; any thread.
+ * optional dye colour, cleaned the way Storage cleans device labels (ISO control characters and the section sign
+ * removed, trimmed, at most {@link #MAX_LENGTH} characters; other invisible characters, such as bidi marks, stay). A
+ * label with no text is {@link #NONE}, whatever colour was picked. The host keeps it, saves it with {@link #CODEC} and
+ * keeps it when the block is broken by writing it into the drop's components ({@link #writeTo}, from
+ * {@code collectImplicitComponents}) and reading it back when placed ({@link #readFrom}, from
+ * {@code applyImplicitComponents}), in Lib's {@code maxtech_lib:machine_label} data component. Immutable; any thread.
  *
  * @param text
  *            the cleaned text; empty for {@link #NONE}

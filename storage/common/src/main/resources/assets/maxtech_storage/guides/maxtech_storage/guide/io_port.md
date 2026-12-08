@@ -37,7 +37,7 @@ The port makes <Config key="ioPort.operationsPerTick" /> operations per tick, on
 port. Each speed card multiplies that by <Config key="ioPort.speedCardMultiplier" />. With no cell to work on it sleeps.
 It keeps its cells, cards and settings when picked up.
 
-**Redstone** (mode tab): ignore, active with a signal, active without one, or **pulse**, one operation per rising
+**Redstone** (mode tab): Ignore, With signal, Without signal, or Pulse: one operation per rising
 edge.
 
 <RecipeFor id="maxtech_storage:io_port" />

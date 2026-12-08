@@ -76,7 +76,7 @@ public final class StockTexts {
         ModContent.CONTENT.translation(PRIORITY_HINT, "Left click: +1, right click: -1");
         for (StockRule.Redstone mode : StockRule.Redstone.values()) {
             ModContent.CONTENT.translation(mode.translationKey(), switch (mode) {
-                case ALWAYS -> "Ignores redstone";
+                case ALWAYS -> "Ignore";
                 case HIGH -> "With signal";
                 case LOW -> "Without signal";
             });

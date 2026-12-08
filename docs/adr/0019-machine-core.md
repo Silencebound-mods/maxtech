@@ -55,7 +55,9 @@ sits in `lib.neoforge.api.inventory` beside `Handlers` (amended 2026-11-28, PR #
 
 **Redstone**
 - `RedstoneMode` is always, high, low, pulse or never (owner). Pulse runs once per rising edge. `NEVER` keeps a
-  machine off whatever the signal. `RedstoneControl` holds the mode and wakes the process on a change.
+  machine off whatever the signal. Amended 2026-12-08 (owner): the modes are Ignore, With signal, Without signal and
+  Pulse; Never is gone. Pulse is offered only by machines with a single run, and a per-machine switch drops (default)
+  or queues (up to 64) edges that arrive during a run. `RedstoneControl` holds the mode and wakes the process on a change.
 - The mode is set from the screen through a menu server action (`Builder.cycle`, `Layout.cycleButton`; an ADR-0016
   amendment).
 

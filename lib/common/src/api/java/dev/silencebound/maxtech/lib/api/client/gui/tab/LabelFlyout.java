@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.client.gui.tab;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
@@ -19,9 +20,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A label tab's flyout: a text field, the sixteen dye colours as swatches, a None button and an optional second button
- * beside it (such as a copy action). It starts from {@link Binding#start()} each time it opens and hands every edit to
- * {@link Binding#change} at once; the mod sends it to the server, which saves the label in the block (and keeps it when
- * the block is broken, if the mod does that). Texts default to Lib's; a mod may set its own. Built and used on the
+ * beside it (such as a copy action). It starts from {@link Binding#start()} each time it opens and hands the label to
+ * {@link Binding#change} once per edit, not per keystroke: on Enter in the text field, on a colour pick, before the
+ * second button's action and when the flyout closes (Escape, a click outside, the screen closing), each time only if it
+ * differs from the label handed last. The mod sends it to the server, which saves the label in the block (and keeps it
+ * when the block is broken, if the mod does that). Texts default to Lib's; a mod may set its own. Built and used on the
  * client thread.
  */
 public final class LabelFlyout implements SideTabs.Flyout {
@@ -61,7 +64,10 @@ public final class LabelFlyout implements SideTabs.Flyout {
         /** The label to show when the flyout opens: the one the server last sent; {@link Label#NONE} for none. */
         Label start();
 
-        /** The player changed the text or the colour; usually sent to the server, which trims and saves it. */
+        /**
+         * The player finished an edit of the text or changed the colour; usually sent to the server, which trims and
+         * saves it.
+         */
         void change(Label label);
     }
 
@@ -77,6 +83,10 @@ public final class LabelFlyout implements SideTabs.Flyout {
     };
     private String text = "";
     private @Nullable DyeColor colour;
+    /** The label handed to the binding last, or the one the flyout opened with. */
+    private Label committed = Label.NONE;
+    /** Whether the flyout is open: a second {@code init} while open (the screen laid out again) keeps the edit. */
+    private boolean open;
 
     /** A label flyout over {@code binding}. */
     public LabelFlyout(Binding binding) {
@@ -125,11 +135,25 @@ public final class LabelFlyout implements SideTabs.Flyout {
 
     @Override
     public void init(SideTabs.Rect content, Consumer<AbstractWidget> add) {
-        Label label = binding.start();
-        text = label.text();
-        colour = label.colour();
+        if (!open) {
+            Label label = binding.start();
+            text = label.text();
+            colour = label.colour();
+            committed = label;
+            open = true;
+        }
         Font font = Minecraft.getInstance().font;
-        EditBox box = new EditBox(font, content.x(), content.y(), content.width(), AccentButton.COMPACT_HEIGHT, name);
+        EditBox box = new EditBox(font, content.x(), content.y(), content.width(), AccentButton.COMPACT_HEIGHT, name) {
+            @Override
+            public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+                if (isFocused()
+                        && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER)) {
+                    commit();
+                    return true;
+                }
+                return super.keyPressed(keyCode, scanCode, modifiers);
+            }
+        };
         box.setMaxLength(maxLength);
         box.setValue(text);
         box.setHint(hint);
@@ -159,7 +183,10 @@ public final class LabelFlyout implements SideTabs.Flyout {
                 Component.translatable(NO_COLOUR_KEY), () -> colour != null, () -> pick(null)));
         if (extra != null) {
             AccentButton button = new AccentButton(content.x() + half + GAP, buttonsY, content.width() - half - GAP,
-                    AccentButton.HEIGHT, extra, extraActive, extraPress);
+                    AccentButton.HEIGHT, extra, extraActive, () -> {
+                        commit();
+                        extraPress.run();
+                    });
             Component extraTip = extraTooltip;
             if (extraTip != null) {
                 button.setTooltip(Tooltip.create(extraTip));
@@ -174,13 +201,27 @@ public final class LabelFlyout implements SideTabs.Flyout {
                 content.y() + AccentButton.COMPACT_HEIGHT + GAP, Accent.palette().label(), false);
     }
 
+    @Override
+    public void closed() {
+        commit();
+        open = false;
+    }
+
     private void typed(String value) {
         text = value;
-        binding.change(new Label(text, colour));
     }
 
     private void pick(@Nullable DyeColor dye) {
         colour = dye;
-        binding.change(new Label(text, colour));
+        commit();
+    }
+
+    /** Hands the label to the binding unless it is the one handed last. */
+    private void commit() {
+        Label label = new Label(text, colour);
+        if (!label.equals(committed)) {
+            committed = label;
+            binding.change(label);
+        }
     }
 }

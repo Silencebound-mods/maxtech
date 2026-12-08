@@ -20,7 +20,8 @@ tanks, energy endpoint and redstone control. Everything here is experimental unt
 
 Inputs stay in their slots until a run ends, so taking one out mid-run resets the run and loses no items (the energy
 paid for it, and in pulse mode its pulse, are gone). In pulse mode each rising edge starts one run, which keeps going
-whatever the signal does; in high, low and never a run pauses while the mode does not allow it.
+whatever the signal does (its control must be built with pulses); edges during a run are dropped or queued by the
+control's `PulseOverflow`. With signal and without signal pause a run while the mode does not allow it.
 
 ## Wiring it
 

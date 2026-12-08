@@ -125,6 +125,16 @@ public abstract class TabbedScreen<M extends AbstractContainerMenu> extends Extr
         return super.keyPressed(event);
     }
 
+    /**
+     * Closes the open flyout before the menu closes, so a flyout that sends its edit on close (the label flyout) sends
+     * it while the server still has the menu open.
+     */
+    @Override
+    public void onClose() {
+        column.closeFlyout();
+        super.onClose();
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (column.mouseClicked(event, hoveredSlot)) {

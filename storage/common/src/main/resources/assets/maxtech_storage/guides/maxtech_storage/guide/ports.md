@@ -47,7 +47,7 @@ tier 1.
 Each <ItemLink id="maxtech_storage:speed_card" /> multiplies the rate by <Config key="ports.speedCards.multiplier" />;
 cards go in the upgrades tab.
 
-**Redstone** (mode tab): ignore, active with a signal, active without one, or **pulse**, one operation per rising
+**Redstone** (mode tab): Ignore, With signal, Without signal, or Pulse: one operation per rising
 edge.
 
 <RecipeFor id="maxtech_storage:speed_card" />
@@ -69,8 +69,8 @@ order** (mode tab) is filter order, or **round robin**, where each operation sta
 The third mode, **Storage**, makes the faced chest, barrel or tank part of the network's storage, like a
 [drive](cells.md). Terminals see its contents, and stores and takes go straight into it, with no rate (speed cards do nothing here). The filter limits
 what it shows and takes. **Access** (access tab) is Read, Write (stores only, contents hidden) or Read/Write. The
-priority tab works as on drives. While its redstone mode keeps it inactive, the bus shows nothing; pulse counts as
-ignore here.
+priority tab works as on drives. While its redstone mode keeps it inactive, the bus shows nothing; Pulse counts as
+Ignore here.
 
 Changes made by hoppers or pipes show within <Config key="ports.storageBus.minScanTicks" /> to
 <Config key="ports.storageBus.maxScanTicks" /> ticks. A bus refuses an interface or other device of its own network,

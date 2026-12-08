@@ -14,9 +14,10 @@ import org.jspecify.annotations.Nullable;
  * declaration order), icon, title and what it holds. The definition's screen draws its tabs in one column on the
  * panel's right edge (owner decision 2026-12-08) and shows only the tabs {@link #present} now, with no gap for a
  * missing one. A tab of {@link Rows} is the machine settings layout C: section headers and one-line rows with the label
- * on the left and a compact cycle button on the right, each row bound to a {@link CycleAction} whose server setter
- * validates every change. The ready-made tabs ({@code redstoneTab}, {@code upgradesTab}, {@code sidesTab},
- * {@code guideTab}, {@code labelTab} on {@link MenuDefinition.Builder}) are tabs of the other contents.
+ * on the left and a compact cycle button on the right, each row bound to a {@link CycleAction}. The server takes a
+ * row's click only while the row's tab shows and the row is enabled; the setter still validates the value itself. The
+ * ready-made tabs ({@code redstoneTab}, {@code upgradesTab}, {@code sidesTab}, {@code guideTab}, {@code labelTab} on
+ * {@link MenuDefinition.Builder}) are tabs of the other contents.
  * <p>
  * Immutable; any thread. Predicates run on the client thread with the menu's mirrored values every tick or frame, so
  * they must be cheap and must not allocate.
@@ -197,7 +198,8 @@ public final class MenuTab {
 
         /**
          * Adds a row of {@code action} that is greyed out while {@code enabled} is false (a setting that does nothing
-         * while another is off). The server still takes clicks; its setter decides.
+         * while another is off). The server tests {@code enabled} with the host's current values too and refuses the
+         * click while it is false, unless another usable row or a layout button holds the same action.
          */
         public RowsBuilder row(String labelKey, CycleAction<?> action, @Nullable Predicate<MenuValueView> enabled) {
             rows.add(new Setting(Objects.requireNonNull(labelKey, "labelKey"), Objects.requireNonNull(action, "action"),

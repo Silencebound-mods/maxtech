@@ -211,7 +211,7 @@ public final class ToolkitDemo {
      * The tab handles, kept for tests.
      *
      * @param redstone
-     *            the redstone tab's action (Always, High, Low)
+     *            the redstone tab's action (Ignore, With signal, Without signal, Pulse)
      * @param sounds
      *            the Machine tab's sounds toggle
      * @param cards
@@ -252,7 +252,7 @@ public final class ToolkitDemo {
                 m.sidesTab(4, port);
                 MenuItems<MachineEntity> cardItems = m.items(host -> host.cards, CARDS);
                 MenuSlots cards = m.upgradesTab(3, cardItems, 0, CARD_SLOTS);
-                CycleAction<RedstoneMode> redstoneTab = m.redstoneTab(2, host -> host.redstone);
+                CycleAction<RedstoneMode> redstoneTab = m.redstoneTab(2, host -> host.redstone, true);
                 CycleAction<OnOff> inside = m.toggle(host -> host.insideView, (host, on) -> {
                     host.insideView = on;
                     host.setChanged();
@@ -419,7 +419,7 @@ public final class ToolkitDemo {
         private boolean tankFilling = true;
         private boolean energyCharging = true;
         private final Task task = new Task();
-        final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake);
+        final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake, true);
         SlotFilter<ItemKey> filter = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
         final ItemSlots cards = CARDS.build(slot -> setChanged());
         boolean insideView = true;
@@ -578,14 +578,14 @@ public final class ToolkitDemo {
             if (burn == 0 && !slots.stack(INPUT_SLOT).isEmpty() && slots.extract(FUEL_SLOT, 1, false) > 0) {
                 burn = BURN_TICKS;
             }
-            if (progress == 0 ? redstone.allowsRun() : redstone.mode() == RedstoneMode.PULSE || redstone.allowsRun()) {
-                if (progress == 0) {
-                    redstone.consumePulse();
-                }
+            if (progress == 0
+                    ? redstone.tryStartRun()
+                    : redstone.mode() == RedstoneMode.PULSE || redstone.allowsRun()) {
                 progress += STEP;
             }
             if (progress >= ARROW_TICKS) {
                 progress = 0;
+                redstone.runEnded();
                 cycles++;
                 finishCycle();
             }

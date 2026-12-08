@@ -420,6 +420,10 @@ public final class LibMachineProcess implements MachineProcess {
         }
         MachineRecipe recipe = holder.value();
         RedstoneControl control = redstone;
+        if (control != null && !active) {
+            // A pulse run saved as going on whose process was not (an older save) must not block the next edge.
+            control.runEnded();
+        }
         boolean pulseRun = active && control != null && control.mode() == RedstoneMode.PULSE;
         if (control != null && !pulseRun && !control.allowsRun()) {
             absorb(recipe, gameTime);
@@ -431,8 +435,9 @@ public final class LibMachineProcess implements MachineProcess {
                 pause(MachineStatus.OUTPUT_FULL);
                 return ScheduledTask.WAIT;
             }
-            if (control != null) {
-                control.consumePulse();
+            if (control != null && !control.tryStartRun()) {
+                pause(MachineStatus.REDSTONE_OFF);
+                return ScheduledTask.WAIT;
             }
             active = true;
             onChange.run();
@@ -477,6 +482,9 @@ public final class LibMachineProcess implements MachineProcess {
             }
             progress = 0;
             active = false;
+            if (control != null) {
+                control.runEnded();
+            }
             onChange.run();
             lookUp = false;
             resolve(at);
@@ -689,6 +697,10 @@ public final class LibMachineProcess implements MachineProcess {
         if (progress != 0 || active) {
             progress = 0;
             active = false;
+            RedstoneControl control = redstone;
+            if (control != null) {
+                control.runEnded();
+            }
             onChange.run();
         }
     }

@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlotNote;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
+import dev.silencebound.maxtech.lib.api.menu.MenuTab;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.SlotNotes;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
@@ -48,7 +49,9 @@ import org.jspecify.annotations.Nullable;
  * {@code ((p * }{@link PortValue#MAX_KINDS}{@code  + k) * 7 + f) * 3 + m}. Edit {@code e}
  * ({@link MenuDefinition.Filter}'s constants) of filter {@code n} is {@link ToolkitMenu#FILTER_BUTTONS} plus
  * {@code n * }{@link FilterValue#BUTTON_STRIDE}{@code  + e}. Any other id, an ordinal past the enum's constants, a mode
- * the port does not allow for the kind, or a filter edit the filter's shape or the carried item refuses does nothing.
+ * the port does not allow for the kind, or a filter edit the filter's shape or the carried item refuses does nothing. A
+ * cycle action that is a row of a tab ({@link MenuTab.Setting}) and no button of the layout is taken only while one of
+ * its rows can be used: its tab shows and the row is enabled with the host's current values.
  */
 public final class DefinedMenu<H> extends ToolkitMenu<H> {
     /** Where slots of a group the layout lacks go: off any screen. */
@@ -62,6 +65,11 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
     private final int[] tankButtons;
     /** Whether the screen shows the upgrades tab's slots; set on the client only. */
     private final UpgradeSlot.Shown upgradesShown = new UpgradeSlot.Shown();
+    /**
+     * The tab rows of each cycle action, by action index; null for an action the layout shows as a button or no tab
+     * holds, which the server always takes.
+     */
+    private final MenuTab.Setting[] @Nullable [] rowsOf;
     /** The notes of each menu slot's group, by menu slot index; null for a slot without notes. */
     private final @Nullable SlotNotes<?>[] notes;
 
@@ -123,6 +131,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
                 notes[group.firstMenuSlot() + i] = declared;
             }
         }
+        rowsOf = rowsOf(definition);
         List<MenuDefinition.Tank<H, ?>> tanks = definition.tanks();
         tankButtons = new int[tanks.size()];
         for (int i = 0; i < tankButtons.length; i++) {
@@ -322,7 +331,70 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         if (source == null || index >= cycles.size()) {
             return false;
         }
+        if (!usable(source, index)) {
+            return false;
+        }
         return cycles.get(index).apply(source, offset % CycleAction.MAX_CHOICES);
+    }
+
+    /**
+     * Whether a click on cycle action {@code index} may reach its setter: always for an action no row gates, else only
+     * while one of its rows is in a tab that shows and is enabled with the host's values read now.
+     */
+    private boolean usable(H source, int index) {
+        MenuTab.Setting @Nullable [] rows = rowsOf[index];
+        if (rows == null) {
+            return true;
+        }
+        table().collect(source);
+        for (MenuTab.Setting row : rows) {
+            if (row.enabledIn(values())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The rows of each cycle action in the tabs that show on the server (every tab of rows with a setting); an empty
+     * array for an action only hidden tabs hold, null for one no tab holds or the layout shows.
+     */
+    @SuppressWarnings("ReferenceEquality") // actions are handles; identity is the point
+    private static MenuTab.Setting[] @Nullable [] rowsOf(MenuDefinition<?> definition) {
+        int count = definition.cycles().size();
+        MenuTab.Setting[] @Nullable [] out = new MenuTab.Setting[count][];
+        boolean[] inLayout = new boolean[count];
+        for (LayoutPlan.Box box : definition.plan().boxes()) {
+            if (box.node() instanceof Layout.CycleButton button) {
+                inLayout[button.action().index()] = true;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            if (inLayout[i]) {
+                continue;
+            }
+            CycleAction<?> action = definition.cycles().get(i).action();
+            List<MenuTab.Setting> found = new ArrayList<>();
+            boolean inTab = false;
+            for (MenuTab tab : definition.tabs()) {
+                if (!(tab.content() instanceof MenuTab.Rows rows)) {
+                    continue;
+                }
+                boolean shows = tab.present((guide, page) -> true);
+                for (MenuTab.Row row : rows.rows()) {
+                    if (row instanceof MenuTab.Setting setting && setting.action() == action) {
+                        inTab = true;
+                        if (shows) {
+                            found.add(setting);
+                        }
+                    }
+                }
+            }
+            if (inTab) {
+                out[i] = found.toArray(new MenuTab.Setting[0]);
+            }
+        }
+        return out;
     }
 
     private boolean clickFilter(H source, Player player, int offset) {

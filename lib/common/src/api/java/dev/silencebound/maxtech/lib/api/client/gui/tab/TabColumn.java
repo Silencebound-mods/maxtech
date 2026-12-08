@@ -296,6 +296,14 @@ public class TabColumn {
         return index >= 0 && index < shown.size() ? shown.get(index) : null;
     }
 
+    /** Closes the open flyout, if any; {@link TabbedScreen} calls it when the screen closes. */
+    void closeFlyout() {
+        SideTabs current = tabs;
+        if (current != null) {
+            current.close();
+        }
+    }
+
     /** Opens {@code entry} when it shows; for tests and screens that open a tab themselves. */
     public void open(Entry entry) {
         SideTabs current = tabs;

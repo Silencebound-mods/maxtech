@@ -38,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  * {@link #wake}. The process sets the energy endpoint's {@link EnergyEndpoint#setListener listener} itself.
  * <p>
  * A run starts only with room for every output (each chance output counted as made, so none is ever voided) and only
- * when the redstone mode allows it; in {@link RedstoneMode#PULSE} a started run uses one pulse and keeps going, in the
+ * when the redstone mode allows it; in {@link RedstoneMode#PULSE} (for a control built with pulses) a run starts
+ * through {@link RedstoneControl#tryStartRun()}, keeps going and ends with {@link RedstoneControl#runEnded()}, in the
  * other modes a run pauses while the mode does not allow it. Inputs stay in their slots until the run ends, so taking
  * one out mid-run only resets the run. A recipe with energy declares its {@code energy_per_tick} as the endpoint's
  * demand while it runs and moves on by what it receives (half the energy, half the speed); a process without an
