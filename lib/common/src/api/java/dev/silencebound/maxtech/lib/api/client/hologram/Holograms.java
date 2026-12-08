@@ -20,19 +20,21 @@ import org.joml.Vector3f;
 /**
  * Draws floating panels ({@link HologramPanel}), spinning item renders ({@link #drawItem}) and 3D bar charts
  * ({@link #drawChart}). A panel is a translucent backdrop in the panel's colour with an edge glow, faint scanlines and
- * a slow sweep, then the content through a {@link HologramPainter}. A panel switched on flickers in over
- * {@link #FLICKER_TICKS} ticks and flickers out when switched off. Panels farther from the camera than the client's
- * {@code holograms.viewDistance} are skipped, and at most {@code holograms.maxPerChunk} panels of one chunk are drawn
- * per frame (Lib resets the count at the start of each frame). Quads use vanilla's position-colour {@code debug_quads}
- * type: translucent, depth-tested, no culling, no lightmap, so panels hide behind walls and light nothing. Client
- * render thread only; nothing allocates per frame.
+ * a slow sweep, then the content through a {@link HologramPainter}. A panel switched on fades in over
+ * {@link #FADE_IN_TICKS} ticks and fades out over {@link #FADE_OUT_TICKS} when switched off. Panels farther from the
+ * camera than the client's {@code holograms.viewDistance} are skipped, and at most {@code holograms.maxPerChunk} panels
+ * of one chunk are drawn per frame (Lib resets the count at the start of each frame). Quads use vanilla's
+ * position-colour {@code debug_quads} type: translucent, depth-tested, no culling, no lightmap, so panels hide behind
+ * walls and light nothing. Nothing a panel draws, painter content included, writes depth, so translucent blocks behind
+ * a panel (glass) still show; the buffers a {@link HologramPainter} receives already do this. Client render thread
+ * only; nothing allocates per frame.
  */
 @ApiStatus.Experimental
 public final class Holograms {
-    /** How long the power-up flicker lasts, in ticks. */
-    public static final int FLICKER_TICKS = 12;
-    /** How long the flicker off lasts, in ticks. */
-    public static final int FADE_TICKS = 8;
+    /** How long the fade in after switching on lasts, in ticks. */
+    public static final int FADE_IN_TICKS = 4;
+    /** How long the fade out after switching off lasts, in ticks. */
+    public static final int FADE_OUT_TICKS = 4;
     /** Default of the client's {@code holograms.viewDistance}, in blocks. */
     public static final int DEFAULT_VIEW_DISTANCE = 48;
     /** Default of the client's {@code holograms.maxPerChunk}. */
@@ -73,9 +75,9 @@ public final class Holograms {
     }
 
     /**
-     * How visible a panel is at {@code time}, 0 to 1: 1 while on, 0 while off, and in between a flicker of on and off
-     * frames for {@link #FLICKER_TICKS} ticks after it was switched on ({@link #FADE_TICKS} after off). Pure; any
-     * thread.
+     * How visible a panel is at {@code time}, 0 to 1: 1 while on, 0 while off, and in between a smooth fade over
+     * {@link #FADE_IN_TICKS} ticks after it was switched on ({@link #FADE_OUT_TICKS} after off). It only rises while
+     * fading in and only falls while fading out. Pure; any thread.
      *
      * @param changedAt
      *            game time of the last switch ({@link HologramPanel#changedAt()})
@@ -84,19 +86,13 @@ public final class Holograms {
      */
     public static float visibility(boolean on, long changedAt, float time) {
         float since = changedAt == Long.MIN_VALUE ? Float.MAX_VALUE : time - changedAt;
-        if (on) {
-            if (since >= FLICKER_TICKS || since < 0) {
-                return 1F;
-            }
-            // Two short drop-outs, then a steady ramp up.
-            int step = (int) since;
-            return step == 2 || step == 3 || step == 6 ? 0F : 0.35F + 0.65F * since / FLICKER_TICKS;
+        int length = on ? FADE_IN_TICKS : FADE_OUT_TICKS;
+        if (since >= length || since < 0) {
+            return on ? 1F : 0F;
         }
-        if (since >= FADE_TICKS || since < 0) {
-            return 0F;
-        }
-        int step = (int) since;
-        return step % 2 == 1 ? 0F : 0.8F * (1F - since / FADE_TICKS);
+        float t = since / length;
+        float eased = t * t * (3F - 2F * t);
+        return on ? eased : 1F - eased;
     }
 
     /**
@@ -131,10 +127,11 @@ public final class Holograms {
         pose.pushPose();
         place(pose, panel, cameraX, cameraZ);
         pose.translate(-w / 2, 0F, 0F);
-        backdrop(pose.last().pose(), buffers.getBuffer(RenderType.debugQuads()), panel, w, h, visible, time);
+        MultiBufferSource flat = NoDepthWrite.over(buffers);
+        backdrop(pose.last().pose(), flat.getBuffer(RenderType.debugQuads()), panel, w, h, visible, time);
         if (visible >= 0.5F) {
             pose.translate(0F, 0F, CONTENT_LIFT);
-            painter.paint(pose, buffers, w, h, time);
+            painter.paint(pose, flat, w, h, time);
         }
         pose.popPose();
         return true;
@@ -143,7 +140,7 @@ public final class Holograms {
     /**
      * Draws {@code stack} as a slowly spinning, gently bobbing render filling the upper part of {@code panel}'s area
      * (no backdrop), lit full bright, and {@code label}'s content in a strip along the bottom fifth, turned like a
-     * panel. The same view distance, cap and flicker apply as for {@link #draw}; an empty stack draws only the label.
+     * panel. The same view distance, cap and fade apply as for {@link #draw}; an empty stack draws only the label.
      */
     public static boolean drawItem(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, ItemStack stack,
             double cameraX, double cameraY, double cameraZ, long chunk, float time, HologramPainter label) {
@@ -170,7 +167,7 @@ public final class Holograms {
         pose.pushPose();
         place(pose, panel, cameraX, cameraZ);
         pose.translate(-w / 2, 0F, 0F);
-        label.paint(pose, buffers, w, strip, time);
+        label.paint(pose, NoDepthWrite.over(buffers), w, strip, time);
         pose.popPose();
         return true;
     }
@@ -178,7 +175,7 @@ public final class Holograms {
     /**
      * Draws {@code chart} as translucent columns rising from {@code panel}'s anchor, side by side across its width and
      * as tall as its height at a share of 1, turned like a panel, with a faint base plate. Eases the chart's columns
-     * first ({@link HologramChart#ease}). The same view distance, cap and flicker apply as for {@link #draw}.
+     * first ({@link HologramChart#ease}). The same view distance, cap and fade apply as for {@link #draw}.
      */
     public static boolean drawChart(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, HologramChart chart,
             double cameraX, double cameraY, double cameraZ, long chunk, float time) {
@@ -197,7 +194,7 @@ public final class Holograms {
         place(pose, panel, cameraX, cameraZ);
         pose.translate(-w / 2, 0F, 0F);
         Matrix4f matrix = pose.last().pose();
-        VertexConsumer buffer = buffers.getBuffer(RenderType.debugQuads());
+        VertexConsumer buffer = NoDepthWrite.over(buffers).getBuffer(RenderType.debugQuads());
         flat(matrix, buffer, 0, -depth / 2 - 0.05F, w, depth / 2 + 0.05F, 0.002F, argb(rgb, 0x20, visible));
         int side = argb(rgb, 0x48, visible);
         int top = argb(rgb, 0xA0, visible);
@@ -215,8 +212,8 @@ public final class Holograms {
     }
 
     /**
-     * How visible {@code panel} is this frame, after the view distance, the flicker and its chunk's cap; 0 when it is
-     * not drawn.
+     * How visible {@code panel} is this frame, after the view distance, the fade and its chunk's cap; 0 when it is not
+     * drawn.
      */
     private static float visible(HologramPanel panel, double cameraX, double cameraY, double cameraZ, long chunk,
             float time) {

@@ -6,7 +6,11 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Fixed
+- Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
+
 ### Changed
+- **Api** Holograms (experimental, Lib 0.54.0): a panel fades in and out over a few ticks instead of flickering; `Holograms.FLICKER_TICKS` is now `FADE_IN_TICKS` (4) and `FADE_TICKS` is `FADE_OUT_TICKS` (4).
 - Guide pages may use `<GuideTasks />` (internal): it lists the tasks the page's mod handed Lib for the player, ticked when done.
 - The logic canvas makes and opens sub-rules (internal): the new tool at the bottom left makes the selected nodes one sub-rule node whose ports are the wires that crossed the selection; double-click it to edit inside, with a breadcrumb back out (click the last part to rename). The palette lists the network's sub-rules and, inside one, its input and output nodes. Live values, the why line and pins show only on the rule's own level.
 - Logic sub-rules (internal, engine and saves): part of a rule can be a sub-rule, run by one node whose ports are its "Sub-rule input" and "Sub-rule output" nodes. A rule saves a copy of each sub-rule it uses (a rule without sub-rules saves exactly as before); the compiler inlines them, so a rule runs and costs as if the nodes were in it, refuses sub-rules that run each other, nests at most 4 deep and counts inlined nodes against the node limit.

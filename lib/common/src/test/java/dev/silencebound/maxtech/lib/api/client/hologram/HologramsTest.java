@@ -16,29 +16,36 @@ class HologramsTest {
     }
 
     @Test
-    void steadyOnceTheFlickerIsOver() {
-        assertEquals(1F, Holograms.visibility(true, 100, 100 + Holograms.FLICKER_TICKS));
-        assertEquals(0F, Holograms.visibility(false, 100, 100 + Holograms.FADE_TICKS));
+    void steadyOnceTheFadeIsOver() {
+        assertEquals(1F, Holograms.visibility(true, 100, 100 + Holograms.FADE_IN_TICKS));
+        assertEquals(0F, Holograms.visibility(false, 100, 100 + Holograms.FADE_OUT_TICKS));
         assertEquals(0F, Holograms.visibility(false, Long.MIN_VALUE, 5));
+        assertEquals(1F, Holograms.visibility(true, Long.MIN_VALUE, 5));
     }
 
     @Test
-    void powerUpFlickersBeforeItSettles() {
-        boolean dark = false;
-        boolean partial = false;
-        for (int t = 0; t < Holograms.FLICKER_TICKS; t++) {
-            float visible = Holograms.visibility(true, 0, t + 0.5F);
-            dark |= visible == 0F;
-            partial |= visible > 0F && visible < 1F;
+    void powerUpRisesSmoothlyWithoutDips() {
+        assertEquals(0F, Holograms.visibility(true, 0, 0F), "starts dark");
+        float last = 0F;
+        for (float t = 0F; t <= Holograms.FADE_IN_TICKS + 2; t += 0.1F) {
+            float visible = Holograms.visibility(true, 0, t);
+            assertTrue(visible >= last, "never drops: " + last + " then " + visible + " at " + t);
+            last = visible;
         }
-        assertTrue(dark, "drops out at least once");
-        assertTrue(partial, "ramps up");
+        assertEquals(1F, last);
+        assertTrue(Holograms.visibility(true, 0, 1.5F) > 0F && Holograms.visibility(true, 0, 1.5F) < 1F);
     }
 
     @Test
-    void switchingOffFadesOut() {
-        assertTrue(Holograms.visibility(false, 0, 0.5F) > 0F, "still visible right after switching off");
-        assertTrue(Holograms.visibility(false, 0, 4.5F) < Holograms.visibility(false, 0, 0.5F), "fades");
+    void switchingOffFallsSmoothlyWithoutDips() {
+        assertEquals(1F, Holograms.visibility(false, 0, 0F), "starts fully visible");
+        float last = 1F;
+        for (float t = 0F; t <= Holograms.FADE_OUT_TICKS + 2; t += 0.1F) {
+            float visible = Holograms.visibility(false, 0, t);
+            assertTrue(visible <= last, "never rises: " + last + " then " + visible + " at " + t);
+            last = visible;
+        }
+        assertEquals(0F, last);
     }
 
     @Test
