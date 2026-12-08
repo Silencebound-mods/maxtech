@@ -309,8 +309,9 @@ public final class BioForgeGameTests {
     }
 
     /**
-     * The capability by side: inputs from above, biomass from the sides, outputs out below, and nothing else; an
-     * aborted transaction moves nothing.
+     * The capability by side with the default faces (owner 2026-12-08): the top and the sides are In and take inputs
+     * and biomass, each into the slot that takes it; the bottom is Out and gives results only; an aborted transaction
+     * moves nothing.
      */
     private static void sides(GameTestHelper helper) {
         BioForgeBlockEntity forge = forge(helper);
@@ -320,10 +321,9 @@ public final class BioForgeGameTests {
         ItemResource copper = ItemResource.of(Items.COPPER_INGOT);
         ItemResource biomass = ItemResource.of(BioForgeContent.BIOMASS.get());
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(east.insert(copper, 4, transaction), 0, "copper from the side");
             helper.assertValueEqual(down.insert(copper, 4, transaction), 0, "copper from below");
-            helper.assertValueEqual(up.insert(copper, 4, transaction), 4, "copper from above");
-            helper.assertValueEqual(east.insert(biomass, 3, transaction), 3, "biomass from the side");
+            helper.assertValueEqual(east.insert(copper, 4, transaction), 4, "copper from the side");
+            helper.assertValueEqual(up.insert(biomass, 3, transaction), 3, "biomass from above");
             helper.assertValueEqual(up.insert(ItemResource.of(Items.STICK), 1, transaction), 0, "a stick from above");
         }
         helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).isEmpty(), "aborted insert");

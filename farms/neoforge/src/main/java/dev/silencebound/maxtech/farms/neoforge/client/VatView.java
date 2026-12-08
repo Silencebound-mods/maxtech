@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatPanel;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
+import dev.silencebound.maxtech.farms.machine.PanelLook;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
 import java.util.Objects;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -30,6 +31,8 @@ final class VatView {
     static final int MINT = 0x6EF0C0;
 
     final HologramPanel hologram = new HologramPanel().colour(MINT).scanlines(true);
+    /** When the panel is lit: the vat's display settings and the look grace. */
+    final PanelLook look = new PanelLook();
     private @Nullable VatPanel source;
     private VatHologram.Layout layout = VatHologram.Layout.NONE;
     private @Nullable Entity mob;

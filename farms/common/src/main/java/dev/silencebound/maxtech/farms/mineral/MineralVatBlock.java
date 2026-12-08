@@ -90,14 +90,32 @@ public final class MineralVatBlock extends Block implements EntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** The placing player owns the vat: research is checked for that player's team. */
+    /**
+     * The placing player owns the vat: research is checked for that player's team. The side that faces the placer
+     * becomes the vat's front, which its hologram panel's side counts from.
+     */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide() && placer instanceof Player player
-                && level.getBlockEntity(pos) instanceof MineralVatBlockEntity vat) {
+        if (level.isClientSide() || !(level.getBlockEntity(pos) instanceof MineralVatBlockEntity vat)) {
+            return;
+        }
+        if (placer != null) {
+            vat.placedFacing(placer.getDirection().getOpposite());
+        }
+        if (placer instanceof Player player) {
             vat.placedBy(GelVat.ownedBy(player.getUUID()));
+        }
+    }
+
+    /** The vat's redstone control reads the signal at the vat. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,
+            boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighbor, from, movedByPiston);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof MineralVatBlockEntity vat) {
+            vat.redstone().neighbourChanged(level, pos);
         }
     }
 

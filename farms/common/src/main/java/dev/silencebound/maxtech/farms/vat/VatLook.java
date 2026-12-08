@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import net.minecraft.core.BlockPos;
+
 /**
  * What a gel vat's cage shows, packed in an int the core block sends to clients: the collar's tone (the bottom ring of
  * bars, lit in the state colour) in the low bits and whether gel fills the cage. Any thread.
@@ -26,7 +28,7 @@ public final class VatLook {
     /** The look of {@code vat} in {@code status}. Server thread. */
     static int of(GelVat vat, VatStatus status) {
         int tone = switch (status) {
-            case EMPTY -> IDLE;
+            case EMPTY, REDSTONE_OFF -> IDLE;
             case RUNNING -> RUNNING;
             default -> WARN;
         };
@@ -37,6 +39,17 @@ public final class VatLook {
     /** The collar's tone in {@code look}: {@link #IDLE}, {@link #RUNNING} or {@link #WARN}. */
     public static int tone(int look) {
         return look & TONE_MASK;
+    }
+
+    /**
+     * Whether {@code at} is inside the cage of {@code look} (a controller's look array: bits, lowest corner relative to
+     * the controller at {@code core}, size), so any block of the vat counts as looking at it, not only the controller.
+     */
+    public static boolean contains(int[] look, BlockPos core, BlockPos at) {
+        int rx = at.getX() - core.getX() - look[1];
+        int ry = at.getY() - core.getY() - look[2];
+        int rz = at.getZ() - core.getZ() - look[3];
+        return rx >= 0 && ry >= 0 && rz >= 0 && rx < look[4] && ry < look[5] && rz < look[6];
     }
 
     /** Whether the vat is a formed box in {@code look}. */

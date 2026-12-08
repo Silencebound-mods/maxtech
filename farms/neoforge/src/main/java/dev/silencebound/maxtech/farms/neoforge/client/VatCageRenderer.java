@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.vat.QuadCut;
 import dev.silencebound.maxtech.farms.vat.VatCage;
@@ -54,10 +56,12 @@ import org.jspecify.annotations.Nullable;
  * running, amber when something keeps it from running). Over a formed vat (one controller, placed right, a filled box):
  * a dark metal plate on the floor, thin bars on the box's side and top edges, the collar, a lit ring along the bottom
  * edges, and, while it holds a specimen, the gel and the mob facing the controller, built part by part behind a rising
- * scan line over the whole cycle and frozen where it was while the vat does not run. While the player looks at any of
- * the vat's blocks, its mint hologram panel ({@link VatHologram}) stands above the box, turned to the player. Each vat
- * keeps its {@link VatView} (the mob, the panel's lines) in its controller's render data, made again only when the
- * vat's values change, so a frame allocates nothing of its own.
+ * scan line over the whole cycle and frozen where it was while the vat does not run; with the vat's inside view off
+ * none of the mob is built or drawn. With its hologram on, the mint panel ({@link VatHologram}) stands above the box
+ * over the side the settings name, relative to the controller's front, never turned to the player; it lights while the
+ * player looks at any of the vat's blocks and a moment after, or always ({@link MachineDisplay}). Each vat keeps its
+ * {@link VatView} (the mob, the panel's lines) in its controller's render data, made again only when the vat's values
+ * change, so a frame allocates nothing of its own.
  */
 final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEntity>, HologramPainter {
     private static final ResourceLocation GEL = MaxtechFarms.id("block/vat_gel");
@@ -141,6 +145,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
                 ? state.getValue(VatControllerBlock.FACING)
                 : Direction.NORTH;
         long gameTime = level.getGameTime();
+        MachineDisplay display = controller.display();
         drawScreen(view, poseStack, buffers, facing, look[0], level);
         float x0 = look[1];
         float y0 = look[2];
@@ -152,10 +157,12 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             drawFloor(poseStack.last(), buffers, packedLight, look);
             drawBars(poseStack.last(), buffers, packedLight, x0, y0, z0, x1, y1, z1);
             if (VatLook.gel(look[0])) {
-                float built = panel == null ? 1F : panel.built(gameTime, partialTick);
-                boolean running = VatLook.tone(look[0]) == VatLook.RUNNING;
-                drawMob(view, poseStack, buffers, packedLight, look, facing, built, running,
-                        (gameTime + partialTick) / 20F);
+                if (display.drawsInside()) {
+                    float built = panel == null ? 1F : panel.built(gameTime, partialTick);
+                    boolean running = VatLook.tone(look[0]) == VatLook.RUNNING;
+                    drawMob(view, poseStack, buffers, packedLight, look, facing, built, running,
+                            (gameTime + partialTick) / 20F);
+                }
                 VertexConsumer gel = buffers.getBuffer(Sheets.translucentCullBlockSheet());
                 box(gel, poseStack.last(), sprite(GEL), GEL_COLOUR, packedLight, x0 + GAP, y0 + FLOOR_HEIGHT, z0 + GAP,
                         x1 - GAP, y1 - GAP, z1 - GAP);
@@ -168,12 +175,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             double cx = camera.x - pos.getX();
             double cy = camera.y - pos.getY();
             double cz = camera.z - pos.getZ();
-            // The side facing the player: the panel turns to it.
-            double dx = cx - (x0 + x1) / 2;
-            double dz = cz - (z0 + z1) / 2;
-            int side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
-            float yaw = side * 90F;
-            placePanel(view, side, yaw, x0, z0, x1, y1, z1);
+            placePanel(view, display.side().facing(facing), x0, z0, x1, y1, z1);
             boolean looked = lookedAt(level, pos, look);
             if (looked) {
                 AABB outline = boxes(view, pos, look).outline();
@@ -181,7 +183,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
                     VatOutline.show(outline);
                 }
             }
-            view.hologram.power(looked, gameTime);
+            view.hologram.power(view.look.lit(display, looked, gameTime), gameTime);
             current = view;
             Holograms.draw(poseStack, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick,
                     this);
@@ -380,21 +382,20 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     }
 
     /**
-     * Places the panel above the box, centred over the face on {@code side} (0 south, 1 east, 2 north, 3 west) and
-     * turned to it, so it never stands over the pipes and tubes beside the vat.
+     * Places the panel above the box, centred over the face on {@code side} (horizontal) and turned the way that face
+     * looks, so it never stands over the pipes and tubes beside the vat.
      */
-    private static void placePanel(VatView view, int side, float yaw, float x0, float z0, float x1, float y1,
-            float z1) {
+    private static void placePanel(VatView view, Direction side, float x0, float z0, float x1, float y1, float z1) {
         float y = y1 + PANEL_RISE;
         float cx = (x0 + x1) / 2;
         float cz = (z0 + z1) / 2;
         switch (side) {
-            case 0 -> view.hologram.anchor(cx, y, z1 + PANEL_FRONT);
-            case 1 -> view.hologram.anchor(x1 + PANEL_FRONT, y, cz);
-            case 2 -> view.hologram.anchor(cx, y, z0 - PANEL_FRONT);
-            default -> view.hologram.anchor(x0 - PANEL_FRONT, y, cz);
+            case EAST -> view.hologram.anchor(x1 + PANEL_FRONT, y, cz);
+            case NORTH -> view.hologram.anchor(cx, y, z0 - PANEL_FRONT);
+            case WEST -> view.hologram.anchor(x0 - PANEL_FRONT, y, cz);
+            default -> view.hologram.anchor(cx, y, z1 + PANEL_FRONT);
         }
-        view.hologram.size(view.panelWidth(), view.panelHeight()).angles(yaw, 0F);
+        view.hologram.size(view.panelWidth(), view.panelHeight()).angles(PanelSide.yaw(side), 0F);
     }
 
     /** Whether the player's crosshair is on one of the vat's blocks. */
@@ -404,11 +405,7 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
             return false;
         }
         BlockPos at = block.getBlockPos();
-        int rx = at.getX() - core.getX() - look[1];
-        int ry = at.getY() - core.getY() - look[2];
-        int rz = at.getZ() - core.getZ() - look[3];
-        return rx >= 0 && ry >= 0 && rz >= 0 && rx < look[4] && ry < look[5] && rz < look[6]
-                && VatCage.isVatBlock(level.getBlockState(at));
+        return VatLook.contains(look, core, at) && VatCage.isVatBlock(level.getBlockState(at));
     }
 
     @Override

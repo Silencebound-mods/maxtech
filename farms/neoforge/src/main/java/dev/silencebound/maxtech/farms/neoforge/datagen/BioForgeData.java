@@ -120,6 +120,7 @@ final class BioForgeData {
                 case NO_RECIPE -> "No recipe for these inputs";
                 case NO_FUEL -> "Needs biomass";
                 case OUTPUT_FULL -> "Output full";
+                case REDSTONE_OFF -> "Off by redstone";
             });
         }
         String config = MaxtechFarms.MOD_ID + ".configuration.bioForge";

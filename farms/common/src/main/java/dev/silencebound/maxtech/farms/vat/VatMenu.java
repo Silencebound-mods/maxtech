@@ -5,11 +5,13 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.machine.MachineTabs;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
@@ -27,10 +29,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The gel vat's screen: the specimen slot, the four upgrade slots, the drop filter (items and tags, allow or deny), the
  * status line, the specimen's danger class, how many upgrade cards still need research, chance, cycle time and cost per
- * cycle, the rate switch and the player's inventory. Shift-clicked stacks go to the specimen slot, then the upgrade
- * slots. A menu's layout cannot depend on config, so there are two definitions: {@link #SWITCH} with the rate switch
- * and {@link #LOCKED} without it, for packs that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The
- * handles are public for tests.
+ * cycle, the rate switch and the player's inventory, with the Hologram, Machine, Label and Guide side tabs
+ * ({@link MachineTabs}). Shift-clicked stacks go to the specimen slot, then the upgrade slots. A menu's layout cannot
+ * depend on config, so there are two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it,
+ * for packs that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
  */
 public final class VatMenu {
     public static final String SPECIMEN_KEY = "gui.maxtech_farms.gel_vat.specimen";
@@ -81,6 +83,12 @@ public final class VatMenu {
     public final EnumValue<VatRateNote> rateNote;
     /** The rate switch; null in {@link #LOCKED}. */
     public final @Nullable CycleAction<RateMode> rateSwitch;
+    /** The Hologram tab's rows. */
+    public final MachineTabs.Hologram hologram;
+    /** The Machine tab's rows: redstone and inside view. */
+    public final MachineTabs.Machine machine;
+    /** The Label tab's value. */
+    public final LabelValue label;
     /** How far from the cage a player may stand with the screen open, as vanilla's block screens. */
     private static final double REACH = 8.0;
 
@@ -110,6 +118,10 @@ public final class VatMenu {
             Layout rateNode = action == null
                     ? Layout.spacer(INFO_WIDTH, Layout.BUTTON_HEIGHT)
                     : Layout.cycleButton(action, RATE_KEY, INFO_WIDTH);
+            h.hologram = MachineTabs.hologramTab(m, GelVat::display, GelVat::setDisplay);
+            h.machine = MachineTabs.machineTab(m, GelVat::redstone, GelVat::display, GelVat::setDisplay);
+            h.label = m.labelTab(MachineTabs.LABEL_ORDER, GelVat::label, GelVat::setLabel);
+            m.guideTab(MachineTabs.GUIDE_ORDER, MachineTabs.GUIDE, MachineTabs.guidePage("gel_vat"));
             m.shiftClick(h.specimen, h.upgrades);
             m.validWhile(VatMenu::stillValid);
             m.theme(HubMenu.THEME);
@@ -148,6 +160,9 @@ public final class VatMenu {
         lockedCards = h.lockedCards;
         rateNote = h.rateNote;
         rateSwitch = h.rateSwitch;
+        hologram = h.hologram;
+        machine = h.machine;
+        label = h.label;
     }
 
     /** Registers both definitions' menu types; once, during mod construction. */
@@ -234,5 +249,8 @@ public final class VatMenu {
         EnumValue<VatRateNote> rateNote;
         @Nullable
         CycleAction<RateMode> rateSwitch;
+        MachineTabs.Hologram hologram;
+        MachineTabs.Machine machine;
+        LabelValue label;
     }
 }
