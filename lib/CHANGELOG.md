@@ -10,6 +10,7 @@ Api changes are marked **Api**.
 - Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
 
 ### Changed
+- **Api** Side tabs are api (Lib 0.56.0, experimental), in `lib.api.client.gui.tab`: `SideTabs` (moved from the internal `lib.client.gui.accent`), `TabColumn` (declared tabs in a fixed order, only the present ones without gaps, changed dots and badges), `TabbedScreen`, `SettingsFlyout` (captioned settings, and one-line rows with section headers), `LabelFlyout` and `UpgradesFlyout`; the menu side's `SideTabLayout` and `UpgradeSlot` are in `lib.api.menu`. A mod declares a tab with `tabs().tab(order, icon, title, flyout)`. Storage's device tabs moved from Storage onto them and look and work as before.
 - **Api** Side config (experimental, Lib 0.55.0): the block net is 3 wide (top above front, left, front and right, bottom below front, back in the bottom right corner) and each face button shows the block next to that side, framed in the face's mode colour, its name in the tooltip. `PortValue.pos` gives the host's position for this; `Layout.FACES_NET_WIDTH` is new.
 - **Api** Holograms (experimental, Lib 0.55.0): a client master switch, `holograms.shown` (on by default), hides every panel; `Holograms.shown()` reads it.
 - **Api** Holograms (experimental, Lib 0.54.0): a panel fades in and out over a few ticks instead of flickering; `Holograms.FLICKER_TICKS` is now `FADE_IN_TICKS` (4) and `FADE_TICKS` is `FADE_OUT_TICKS` (4).

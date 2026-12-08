@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.storage.terminal.encoding.client.EncodingTerminalScreen;
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.TabbedScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
@@ -133,7 +133,7 @@ public final class StorageJeiPlugin implements IModPlugin {
                 new IGuiContainerHandler<AbstractContainerScreen<?>>() {
                     @Override
                     public List<Rect2i> getGuiExtraAreas(AbstractContainerScreen<?> screen) {
-                        List<Rect2i> device = DeviceScreen.areasOf(screen);
+                        List<Rect2i> device = TabbedScreen.areasOf(screen);
                         List<Rect2i> label = LabelTab.areas(screen.children());
                         if (device.isEmpty()) {
                             return label;

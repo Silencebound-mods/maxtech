@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import org.junit.jupiter.api.Test;
 
 class ControllerLayoutTest {

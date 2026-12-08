@@ -33,6 +33,7 @@ public final class LibLangSections {
         all.add(ResearchLang::addTo);
         all.add(MultiblockLang::addTo);
         all.add(ShowcaseLang::addTo);
+        all.add(SideTabLang::addTo);
         return all;
     }
 }

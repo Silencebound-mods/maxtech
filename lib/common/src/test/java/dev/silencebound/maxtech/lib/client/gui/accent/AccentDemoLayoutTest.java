@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
