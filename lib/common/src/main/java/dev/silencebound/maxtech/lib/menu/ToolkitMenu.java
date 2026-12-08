@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.menu.MenuValues;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.inventory.LibFluidTank;
 import dev.silencebound.maxtech.lib.inventory.LibItemSlots;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -12,6 +13,7 @@ import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -127,6 +129,27 @@ public abstract class ToolkitMenu<H> extends AbstractContainerMenu {
         for (int i = from; i < to; i++) {
             int n = i - from;
             addSlot(new ToolkitSlot(lib, i, x + (n % columns) * 18, y + (n / columns) * 18));
+        }
+        return group;
+    }
+
+    /**
+     * Like {@link #addSlots}, but as upgrade card slots of a side tab's flyout: slot {@code n} of the run at
+     * {@link SideTabLayout#slotX}{@code (panelWidth, n)} and {@link SideTabLayout#slotY}{@code (n)}, active only while
+     * {@code shown} says the flyout shows them.
+     */
+    protected final SlotGroup addUpgradeSlots(ItemSlots slots, int from, int to, int panelWidth,
+            BooleanSupplier shown) {
+        if (!(slots instanceof LibItemSlots lib)) {
+            throw new IllegalArgumentException("Not Lib's slots: " + slots.getClass().getName());
+        }
+        if (from < 0 || to > lib.size() || from >= to) {
+            throw new IndexOutOfBoundsException("Slots " + from + " to " + to + " of " + lib.size());
+        }
+        SlotGroup group = new SlotGroup(lib, from, to, this.slots.size());
+        for (int i = from; i < to; i++) {
+            int n = i - from;
+            addSlot(new ToolkitUpgradeSlot(lib, i, SideTabLayout.slotX(panelWidth, n), SideTabLayout.slotY(n), shown));
         }
         return group;
     }

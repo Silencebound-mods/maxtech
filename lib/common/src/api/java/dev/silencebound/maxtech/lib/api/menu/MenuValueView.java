@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -70,4 +71,7 @@ public interface MenuValueView {
      * whose saved key no longer loads is {@linkplain SlotFilter#isUnknown unknown} without its saved data.
      */
     SlotFilter<ItemKey> filter(FilterValue value);
+
+    /** The label of a label tab; {@link MachineLabel#NONE} until the server sent one. */
+    MachineLabel label(LabelValue value);
 }

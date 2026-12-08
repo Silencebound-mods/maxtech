@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -104,6 +105,9 @@ public final class MenuValues<H> {
          * never returns null or a filter of another shape.
          */
         void filter(FilterValue handle, Function<? super H, SlotFilter<ItemKey>> filter);
+
+        /** A machine label: {@code label} is read every tick and compared with {@code equals}; never null. */
+        void label(LabelValue handle, Function<? super H, MachineLabel> label);
     }
 
     /**
@@ -239,6 +243,16 @@ public final class MenuValues<H> {
                 return filter;
             };
             values.add(reader -> reader.filter(handle, checked));
+            return handle;
+        }
+
+        /**
+         * The host's label; only {@link MenuDefinition.Builder#labelTab} declares one, since a label without its edits
+         * has no use. {@code getter} must not return null.
+         */
+        LabelValue label(Function<? super H, MachineLabel> getter) {
+            LabelValue handle = new LabelValue(next());
+            values.add(reader -> reader.label(handle, getter));
             return handle;
         }
 

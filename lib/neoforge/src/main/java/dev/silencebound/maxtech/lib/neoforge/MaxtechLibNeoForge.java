@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.api.research.ResearchTrees;
 import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
+import dev.silencebound.maxtech.lib.menu.LabelPayload;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
@@ -69,6 +70,8 @@ public final class MaxtechLibNeoForge {
                 MenuValuesPayload::receive);
         Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
                 FilterDropPayload::receive);
+        Platform.get().network().registerToServer(MaxtechLib.MOD_ID, LabelPayload.TYPE, LabelPayload.CODEC,
+                LabelPayload::receive);
         // FTB's classes load only inside the lambda, when FTB Teams is installed.
         if (TeamSources.install(ModList.get().isLoaded(FTB_TEAMS), () -> FtbTeamsCompat.init())) {
             // Before the levels load, so lookups while they load already see the scoreboard's teams.

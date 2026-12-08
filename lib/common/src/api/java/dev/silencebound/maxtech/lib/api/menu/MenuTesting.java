@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
@@ -141,6 +142,14 @@ public final class MenuTesting {
          */
         @ApiStatus.Experimental
         boolean dropOnFilter(FilterValue filter, int slot, ItemKey key);
+
+        /**
+         * Edits the label of a label tab to {@code label}, as the label flyout does (the label payload, handled on the
+         * server); returns whether the setter ran: false when the cleaned label equals the host's. Throws
+         * {@link IllegalArgumentException} for a value of another definition.
+         */
+        @ApiStatus.Experimental
+        boolean editLabel(LabelValue value, MachineLabel label);
 
         /**
          * Shift-clicks slot {@code index} (0 based) of {@code group}, as a player does on that slot of the machine

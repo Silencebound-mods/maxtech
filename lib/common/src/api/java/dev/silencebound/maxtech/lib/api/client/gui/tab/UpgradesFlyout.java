@@ -91,6 +91,11 @@ public final class UpgradesFlyout implements SideTabs.Flyout {
                     Accent.palette().amber(), mouseX, mouseY);
             return;
         }
+        // The slot frames, drawn here since the flyout's box covers anything the panel drew below it.
+        for (int i = 0; i < slots; i++) {
+            Accent.slot(graphics, content.x() + 1 + i % SideTabLayout.SLOTS_PER_ROW * SideTabLayout.SLOT,
+                    content.y() + 1 + i / SideTabLayout.SLOTS_PER_ROW * SideTabLayout.SLOT);
+        }
         Supplier<@Nullable Component> line = note;
         Component text = line == null ? null : line.get();
         if (text != null) {

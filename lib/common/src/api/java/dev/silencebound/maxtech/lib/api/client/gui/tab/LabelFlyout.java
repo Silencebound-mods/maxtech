@@ -35,7 +35,8 @@ public final class LabelFlyout implements SideTabs.Flyout {
     public static final String NO_COLOUR_KEY = "gui.maxtech_lib.label.no_colour";
     /** The most characters a label may have. */
     public static final int MAX_LENGTH = 32;
-    private static final int WIDTH = 112;
+    /** The content width. */
+    public static final int WIDTH = 112;
     private static final int SWATCH = 12;
     private static final int SWATCH_STEP = 14;
     private static final int PER_ROW = 8;

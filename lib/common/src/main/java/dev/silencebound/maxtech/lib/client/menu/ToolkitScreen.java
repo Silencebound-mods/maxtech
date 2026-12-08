@@ -27,14 +27,27 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.LabelFlyout;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SettingsFlyout;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.TabColumn;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.TabbedScreen;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.menu.FlyoutSlot;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
+import dev.silencebound.maxtech.lib.api.menu.MenuTab;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.TabIcon;
+import dev.silencebound.maxtech.lib.guide.GuidePages;
+import dev.silencebound.maxtech.lib.menu.LabelPayload;
+import java.util.function.BiPredicate;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.resources.ResourceLocation;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,17 +75,19 @@ import org.jspecify.annotations.Nullable;
  * moves with the text size: text too large for its box at the client's text size is drawn smaller. A click on a fluid
  * tank sends its bucket click to the server; a cycle button asks the server for the next or previous choice; a faces
  * node ({@link FacesWidget}) asks for a face's next or previous mode; a filter node ({@link FilterWidget} and two
- * toggles) asks for one edit of its filter. A definition with a side config ({@code MenuDefinition.Builder.sideConfig})
- * gets one side tab whose flyout holds that faces node. A slot its notes dim ({@code MenuDefinition.Builder.slotNotes})
- * is drawn under a dark shade, and its item's tooltip gets the note's line in the warn colour. Lib binds it to each
- * registered definition. Client only.
+ * toggles) asks for one edit of its filter. The definition's side tabs ({@link MenuDefinition#tabs()}) stand in one
+ * column on the panel's right edge, only those present now: rows of cycle buttons, the side config's faces node, the
+ * upgrade card slots, a button that opens a guide page and Lib's label flyout. A slot its notes dim
+ * ({@code MenuDefinition.Builder.slotNotes}) is drawn under a dark shade, and its item's tooltip gets the note's line
+ * in the warn colour. Lib binds it to each registered definition. Client only.
  */
-public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H>> {
+public final class ToolkitScreen<H> extends TabbedScreen<DefinedMenu<H>> {
     /** Room between a status dot and its text. */
     private static final int DOT_GAP = 3;
-    /** The side config tab's icon: a block net. */
-    private static final Icon SIDE_CONFIG_ICON = Icon.glyph("..###..", "..#.#..", "###.###", "#.....#", "###.###",
-            "..#.#..", "..###..");
+    /** The line "label: choice" of a settings row's tooltip. */
+    static final String ROW_KEY = "gui.maxtech_lib.tab.row";
+    /** Whether a guide page exists, kept so the tab rule allocates nothing when read every tick. */
+    private static final BiPredicate<ResourceLocation, ResourceLocation> PAGE_EXISTS = GuidePages::exists;
     /** The filter's allow and deny states: a tick and a cross. */
     private static final List<Icon> MODE_ICONS = List.of(
             Icon.glyph(".......#", "......#.", ".....#..", "#...#...", ".#.#....", "..#....."),
@@ -87,19 +102,147 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
     private final AccentTheme theme;
     private final List<TankBox> tanks = new ArrayList<>();
     private final List<FilterWidget> filters = new ArrayList<>();
-    private final @Nullable SideTabs sideTabs;
+    /** The widest flyout content of the declared tabs, -1 for no tabs; the screen centres the panel with it. */
+    private final int widestFlyout;
     private @Nullable AccentPanel panel;
 
     public ToolkitScreen(DefinedMenu<H> menu, Inventory inventory, Component title) {
         super(menu, inventory, title, menu.definition().plan().panelWidth(), menu.definition().plan().panelHeight());
         this.definition = menu.definition();
         this.theme = definition.theme();
-        this.sideTabs = definition.sideConfig().map(this::sideTabs).orElse(null);
+        int widest = -1;
+        for (MenuTab tab : definition.tabs()) {
+            widest = Math.max(widest, declare(tab));
+        }
+        this.widestFlyout = widest;
     }
 
-    /** The single side config tab over {@code faces}. */
-    private SideTabs sideTabs(Layout.Faces faces) {
-        SideTabs.Flyout flyout = new SideTabs.Flyout() {
+    /** Declares {@code tab} on the column; returns its flyout's content width (0 for none). */
+    private int declare(MenuTab tab) {
+        Icon icon = icon(tab.icon());
+        Component title = Component.translatable(tab.titleKey());
+        return switch (tab.content()) {
+            case MenuTab.Rows rows -> {
+                common(tabs().tab(tab.order(), icon, title, rowsFlyout(rows)), tab);
+                yield SettingsFlyout.ROW_WIDTH;
+            }
+            case MenuTab.Sides sides -> {
+                common(tabs().tab(tab.order(), icon, title, facesFlyout(sides.faces())), tab);
+                yield sides.faces().width();
+            }
+            case MenuTab.Upgrades upgrades -> {
+                tabs().upgrades(tab.order(), icon, title, menu.upgradeSlots(), menu.upgradesShown(), null, () -> 0);
+                yield SideTabLayout.UPGRADES_MIN_WIDTH;
+            }
+            case MenuTab.Guide guide -> {
+                common(tabs().action(tab.order(), icon, title, () -> GuidePages.open(guide.guide(), guide.page())),
+                        tab);
+                yield 0;
+            }
+            case MenuTab.Label label -> {
+                common(tabs().tab(tab.order(), icon, title, labelFlyout(label.value())), tab);
+                yield LabelFlyout.WIDTH;
+            }
+        };
+    }
+
+    /** The rules every declared tab shares: shown while present, the dot while changed. */
+    private void common(TabColumn.Entry entry, MenuTab tab) {
+        entry.shown(() -> tab.present(PAGE_EXISTS)).changed(() -> tab.changed(menu.values()));
+    }
+
+    private static Icon icon(TabIcon icon) {
+        return switch (icon) {
+            case TabIcon.Glyph glyph -> Icon.glyph(glyph.rows().toArray(String[]::new));
+            case TabIcon.Sprite sprite -> Icon.sprite(sprite.sprite(), sprite.width(), sprite.height());
+            case TabIcon.Item item -> Icon.item(new ItemStack(item.item().get()));
+        };
+    }
+
+    /** Layout C: section headers and one-line rows of compact cycle buttons. */
+    private SettingsFlyout rowsFlyout(MenuTab.Rows rows) {
+        SettingsFlyout flyout = new SettingsFlyout(SettingsFlyout.ROW_WIDTH);
+        for (MenuTab.Row row : rows.rows()) {
+            switch (row) {
+                case MenuTab.Header header -> flyout.header(Component.translatable(header.key()));
+                case MenuTab.Setting setting -> addRow(flyout, setting);
+            }
+        }
+        return flyout;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"}) // MenuDefinition.Builder.cycle builds actions over MenuChoice enums
+    private void addRow(SettingsFlyout flyout, MenuTab.Setting setting) {
+        new SettingRow(setting, (CycleAction) setting.action()).addTo(flyout);
+    }
+
+    /** One settings row: its label, the choice names and the clicks that ask the server for the next one. */
+    @SuppressWarnings("EnumOrdinal") // names index the constants, which are in ordinal order
+    private final class SettingRow<E extends Enum<E> & MenuChoice> {
+        private final MenuTab.Setting setting;
+        private final CycleAction<E> action;
+        private final Component label;
+        private final Component[] names;
+
+        SettingRow(MenuTab.Setting setting, CycleAction<E> action) {
+            this.setting = setting;
+            this.action = action;
+            this.label = Component.translatable(setting.labelKey());
+            List<E> constants = action.constants();
+            names = new Component[constants.size()];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = Component.translatable(constants.get(i).translationKey());
+            }
+        }
+
+        void addTo(SettingsFlyout flyout) {
+            flyout.row(label, () -> names[current().ordinal()], () -> ask(action.next(current())),
+                    () -> ask(action.previous(current())), () -> current().ordinal(), this::tooltip,
+                    () -> setting.enabledIn(menu.values()), () -> true);
+        }
+
+        private E current() {
+            return menu.values().get(action.value());
+        }
+
+        private Component tooltip(int ordinal) {
+            E choice = action.constants().get(ordinal);
+            MutableComponent text = Component.translatable(ROW_KEY, label, names[ordinal]);
+            String rowHint = setting.labelKey() + ".hint";
+            if (I18n.exists(rowHint)) {
+                text.append(CommonComponents.NEW_LINE).append(Component.translatable(rowHint));
+            }
+            if (I18n.exists(choice.hintKey())) {
+                text.append(CommonComponents.NEW_LINE).append(Component.translatable(choice.hintKey()));
+            }
+            return text;
+        }
+
+        private void ask(E choice) {
+            send(menu.cycleButton(action, choice));
+        }
+    }
+
+    /** Lib's label flyout over the synced label; each edit goes to the server. */
+    private LabelFlyout labelFlyout(LabelValue value) {
+        return new LabelFlyout(new LabelFlyout.Binding() {
+            @Override
+            public LabelFlyout.Label start() {
+                MachineLabel label = menu.values().label(value);
+                return new LabelFlyout.Label(label.text(), label.colour());
+            }
+
+            @Override
+            public void change(LabelFlyout.Label label) {
+                Platform.get().network().sendToServer(
+                        new LabelPayload(menu.containerId, MachineLabel.of(label.text(), label.colour())));
+            }
+        });
+    }
+
+    /** The side config tab's flyout over {@code faces}. */
+    private SideTabs.Flyout facesFlyout(Layout.Faces faces) {
+        return new SideTabs.Flyout() {
             @Override
             public int width() {
                 return faces.width();
@@ -115,8 +258,6 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                 add.accept(new FacesWidget(content.x(), content.y(), faces, menu, theme));
             }
         };
-        return new SideTabs(
-                List.of(SideTabs.Tab.of(SIDE_CONFIG_ICON, Component.translatable(FaceTexts.TAB_KEY), flyout)));
     }
 
     /** Binds {@code definition}'s menu type to this screen; Lib's client entrypoint hands it every registration. */
@@ -127,18 +268,23 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                 ToolkitScreen::new);
     }
 
+    /**
+     * Centred with the title tab kept on the screen; with tabs, the panel, the tab column and the widest flyout are
+     * centred together, so the flyouts fit beside the panel on the smallest GUI the definition's check allows.
+     */
+    @Override
+    protected void placePanel() {
+        topPos = Accent.top(height, imageHeight);
+        if (widestFlyout >= 0) {
+            int extra = SideTabs.GAP + SideTabs.TAB + SideTabs.GAP
+                    + (widestFlyout > 0 ? SideTabs.outerWidth(widestFlyout) : 0);
+            leftPos = Math.max(0, (width - imageWidth - extra) / 2);
+        }
+    }
+
     @Override
     protected void init() {
         super.init();
-        // Centred with the title tab kept on the screen.
-        topPos = Accent.top(height, imageHeight);
-        Layout.Faces side = definition.sideConfig().orElse(null);
-        if (side != null) {
-            // The panel, the tab column and the side config flyout are centred together, so the flyout fits beside
-            // the panel on the smallest GUI the definition's check allows.
-            int extra = SideTabs.GAP + SideTabs.TAB + SideTabs.GAP + SideTabs.outerWidth(side.width());
-            leftPos = Math.max(0, (width - imageWidth - extra) / 2);
-        }
         panel = AccentPanel.of(leftPos, topPos, imageWidth, imageHeight, title).theme(theme);
         tanks.clear();
         filters.clear();
@@ -166,7 +312,6 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
                 }
             }
         }
-        layoutSideTabs();
     }
 
     /** A filter node: its cells, then the allow/deny and components toggles below them. */
@@ -233,14 +378,6 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
     public record FilterTarget(Rect2i area, FilterValue filter, int slot) {
     }
 
-    private void layoutSideTabs() {
-        SideTabs tabs = sideTabs;
-        if (tabs != null) {
-            tabs.layout(leftPos, topPos, imageWidth, imageHeight, width, height,
-                    SideTabs.host(this::addRenderableWidget, this::removeWidget));
-        }
-    }
-
     @SuppressWarnings({"unchecked", "rawtypes"}) // MenuDefinition.Builder.cycle builds actions over MenuChoice enums
     private CycleButtonWidget cycleButton(Layout.CycleButton node, int x, int y, LayoutPlan.Box box) {
         return new CycleButtonWidget(x, y, box.width(), box.height(), (CycleAction) node.action(), node.key());
@@ -261,14 +398,14 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
             });
             this.action = action;
             this.key = key;
-            List<E> choices = action.choices();
-            names = new Component[choices.size()];
+            List<E> constants = action.constants();
+            names = new Component[constants.size()];
             for (int i = 0; i < names.length; i++) {
-                names[i] = Component.translatable(choices.get(i).translationKey());
+                names[i] = Component.translatable(constants.get(i).translationKey());
             }
             label(() -> names[current().ordinal()]);
             tooltip(() -> current().ordinal(), ordinal -> {
-                E choice = action.choices().get(ordinal);
+                E choice = action.constants().get(ordinal);
                 return Component.empty().append(line(choice)).append(CommonComponents.NEW_LINE)
                         .append(Component.translatable(choice.hintKey()));
             });
@@ -318,30 +455,18 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
         };
     }
 
+    /** The panel and a frame behind every slot on it; upgrade slots get theirs from their flyout. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractBackground(graphics, mouseX, mouseY, a);
+    protected void extractPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         AccentPanel shown = panel;
         if (shown != null) {
             shown.draw(graphics, font, mouseX, mouseY);
         }
         for (Slot slot : menu.slots) {
-            Accent.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            if (!(slot instanceof FlyoutSlot)) {
+                Accent.slot(graphics, leftPos + slot.x, topPos + slot.y);
+            }
         }
-        SideTabs tabs = sideTabs;
-        if (tabs != null) {
-            tabs.extractFlyout(graphics, font, mouseX, mouseY);
-        }
-    }
-
-    /** Escape closes an open side tab flyout before it closes the screen. */
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        SideTabs tabs = sideTabs;
-        if (tabs != null && tabs.keyPressed(event)) {
-            return true;
-        }
-        return super.keyPressed(event);
     }
 
     /**
@@ -478,14 +603,14 @@ public final class ToolkitScreen<H> extends ExtractContainerScreen<DefinedMenu<H
         return (MenuStatus) values.get((EnumValue) value);
     }
 
-    /** A click on a fluid tank moves fluid between the carried container and the tank, on the server. */
+    /**
+     * A click on a fluid tank (not under the side tabs) moves fluid between the carried container and the tank, on the
+     * server.
+     */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        SideTabs tabs = sideTabs;
-        if (tabs != null && tabs.mouseClicked(event)) {
-            return true;
-        }
-        if (event.button() == 0 && minecraft != null && minecraft.gameMode != null) {
+        if (event.button() == 0 && minecraft != null && minecraft.gameMode != null
+                && !tabs().contains(event.x(), event.y())) {
             for (TankBox tank : tanks) {
                 if (tank.button() >= 0 && tank.widget().isMouseOver(event.x(), event.y())
                         && !menu.getCarried().isEmpty()) {

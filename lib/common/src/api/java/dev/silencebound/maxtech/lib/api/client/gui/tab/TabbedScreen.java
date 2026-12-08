@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.client.gui.tab;
 
-import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.FlyoutSlot;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
@@ -101,7 +101,7 @@ public abstract class TabbedScreen<M extends AbstractContainerMenu> extends Extr
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractContents(graphics, mouseX, mouseY, a);
-        if (column.overFlyout(mouseX, mouseY) && !(hoveredSlot instanceof UpgradeSlot)) {
+        if (column.overFlyout(mouseX, mouseY) && !(hoveredSlot instanceof FlyoutSlot)) {
             hoveredSlot = null;
         }
         if (column.coversPanel()) {

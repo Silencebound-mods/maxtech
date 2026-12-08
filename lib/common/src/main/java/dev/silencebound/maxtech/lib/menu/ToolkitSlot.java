@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.item.ResourceHandlerSlot;
  * client menu's empty mirror the same way). Clicks go through vanilla's slot logic on copies of the stack, which write
  * the result back whole; shift-clicks go through {@link MenuTransfer} instead.
  */
-public final class ToolkitSlot extends ResourceHandlerSlot {
+public class ToolkitSlot extends ResourceHandlerSlot {
     private final LibItemSlots slots;
     private final int slotIndex;
 

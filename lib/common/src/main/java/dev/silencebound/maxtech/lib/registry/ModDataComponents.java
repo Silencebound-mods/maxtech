@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.registry;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
@@ -38,10 +39,22 @@ public final class ModDataComponents {
             .register("owner", () -> DataComponentType.<OwnerRecord>builder().persistent(OwnerRecord.CODEC)
                     .networkSynchronized(OwnerRecord.STREAM_CODEC).build());
 
+    /**
+     * A machine's custom name from a menu's label tab, on the block's item so it survives breaking (api:
+     * {@link MachineLabel}). Synced so tooltips can show it.
+     */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<MachineLabel>> MACHINE_LABEL = COMPONENTS
+            .register("machine_label", () -> DataComponentType.<MachineLabel>builder().persistent(MachineLabel.CODEC)
+                    .networkSynchronized(MachineLabel.STREAM_CODEC).build());
+
     private ModDataComponents() {
     }
 
-    /** Loads the class during mod construction so the entries above are queued before registration runs. */
+    /**
+     * Loads the class during mod construction so the entries above are queued before registration runs, and hands the
+     * api its machine label component.
+     */
     public static void init() {
+        MachineLabel.bindComponent(MACHINE_LABEL);
     }
 }
