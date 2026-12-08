@@ -9,8 +9,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Hands out the buffers of a {@link MultiBufferSource} with every render type switched to not write depth. Panels are
  * translucent; written depth would make the translucent terrain drawn after them (a vat's glass) fail its depth test
- * wherever a panel overlaps it. The depth test itself stays on, so walls still hide panels. One instance is reused, the
- * wrapper types are made once per vanilla type. Client render thread only.
+ * wherever a panel overlaps it. Panels are drawn last, against the solid level's depth ({@link Holograms#flush}),
+ * farthest first, so they need no depth of their own, and Lib puts the level's depth back after them. The depth test
+ * itself stays on, so walls still hide panels. One instance is reused, the wrapper types are made once per vanilla
+ * type. Client render thread only.
  */
 final class NoDepthWrite implements MultiBufferSource {
     static final NoDepthWrite INSTANCE = new NoDepthWrite();

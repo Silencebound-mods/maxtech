@@ -52,7 +52,10 @@ import org.jspecify.annotations.Nullable;
  * over the side the settings name, relative to the vat's front, never turned to the player, lit while the player looks
  * at the vat and a moment after, or always ({@link MachineDisplay}). Client render thread only.
  */
-final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEntity>, HologramPainter {
+final class MineralVatRenderer
+        implements
+            BlockEntityRenderer<MineralVatBlockEntity>,
+            HologramPainter<MineralVatRenderer.MineralView> {
     /** How far the panel stands in front of the face it turns to, and above the block, as the gel vat's. */
     private static final float PANEL_FRONT = 0.1F;
     private static final float PANEL_RISE = 0.1F;
@@ -69,8 +72,6 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
     private final BlockRenderDispatcher blocks;
     private final ItemRenderer items;
     private final VatHologram hologram;
-    /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
-    private @Nullable MineralView current;
     /** The mineral {@link #ore} and {@link #specimen} were looked up for. */
     private @Nullable ResourceLocation known;
     private @Nullable BlockState ore;
@@ -90,7 +91,7 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
      * One mineral vat's client state, kept in its render data until the block is removed or unloaded: the hologram
      * panel with its laid-out lines, made again only when the vat sends new values.
      */
-    private static final class MineralView {
+    static final class MineralView {
         final HologramPanel hologram = new HologramPanel().colour(VatView.MINT).scanlines(true);
         final PanelLook look = new PanelLook();
         @Nullable
@@ -150,20 +151,17 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
         boolean looked = Minecraft.getInstance().hitResult instanceof BlockHitResult hit
                 && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos);
         view.hologram.power(view.look.lit(display, looked, gameTime), gameTime);
-        current = view;
-        Holograms.draw(pose, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick, this);
-        current = null;
+        Holograms.draw(pose, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick, this,
+                view);
     }
 
     /** The panel's content: the lines of the vat being drawn. */
     @Override
-    public void paint(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
-        MineralView view = current;
-        if (view != null) {
-            MineralPanel panel = view.source;
-            long tick = (long) Math.floor(time);
-            hologram.paint(view.layout, panel == null ? 0F : panel.progress(tick, time - tick), pose, buffers, height);
-        }
+    public void paint(MineralView view, PoseStack pose, MultiBufferSource buffers, float width, float height,
+            float time) {
+        MineralPanel panel = view.source;
+        long tick = (long) Math.floor(time);
+        hologram.paint(view.layout, panel == null ? 0F : panel.progress(tick, time - tick), pose, buffers, height);
     }
 
     @Override

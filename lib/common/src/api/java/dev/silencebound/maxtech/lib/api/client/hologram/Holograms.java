@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.api.client.hologram;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -28,8 +31,16 @@ import org.joml.Vector3f;
  * are drawn per frame (Lib resets the count at the start of each frame). Quads use vanilla's position-colour
  * {@code debug_quads} type: translucent, depth-tested, no culling, no lightmap, so panels hide behind walls and light
  * nothing. Nothing a panel draws, painter content included, writes depth, so translucent blocks behind a panel (glass)
- * still show; the buffers a {@link HologramPainter} receives already do this. Client render thread only; nothing
- * allocates per frame.
+ * still show; the buffers a {@link HologramPainter} receives already do this.
+ * <p>
+ * While the level draws its block entities, the draw methods only check the limits and queue the panel with a copy of
+ * the pose; Lib draws the queue once the whole level is drawn, farthest panel first, depth-tested against the solid
+ * level only (blocks, entities and block entities as they stood before translucent terrain). Whatever stands behind a
+ * panel, a sign's text, glass, water or particles, is then already on screen and the panel blends over it, while solid
+ * things in front still hide it. The trade-off: glass, water and particles in front of a panel do not cover it either.
+ * A painter therefore runs after the draw call has returned and gets its state as the {@code content} handed to the
+ * draw call, not from fields set around it. Outside level rendering (a guide scene, a screen) the draw methods draw at
+ * once. Client render thread only; nothing allocates per frame once the queue has grown to the frame's panel count.
  */
 @ApiStatus.Experimental
 public final class Holograms {
@@ -55,6 +66,20 @@ public final class Holograms {
     private static final Long2IntOpenHashMap DRAWN = new Long2IntOpenHashMap();
     private static final Quaternionf ROTATION = new Quaternionf();
     private static final Vector3f CORNER = new Vector3f();
+    private static final int PANEL = 0;
+    private static final int ITEM = 1;
+    private static final int CHART = 2;
+    private static final HologramPainter<Object> NO_PAINTER = (content, pose, buffers, width, height, time) -> {
+    };
+    /** Panels queued this frame, the first {@link #queued} in use; entries are reused across frames. */
+    private static Entry[] queue = new Entry[16];
+    private static int queued;
+    /** Entries made so far; grows only while a frame queues more panels than any frame before. */
+    private static int pooled;
+    /** True between {@link #beginFrame} and {@link #flush}: block entities are drawing and panels are queued. */
+    private static boolean deferring;
+    private static final PoseStack FLUSH_POSE = new PoseStack();
+    private static final EntryDrawer DRAW_ENTRY = Holograms::drawEntry;
 
     private Holograms() {
     }
@@ -80,10 +105,87 @@ public final class Holograms {
         return shown.getAsBoolean();
     }
 
-    /** Starts a frame: every chunk may draw its panels again. Lib calls it once per frame. */
+    /**
+     * Starts a frame: every chunk may draw its panels again, and panels are queued until {@link #flush}. Lib calls it
+     * once per frame, before the level's block entities draw.
+     */
     @ApiStatus.Internal
     public static void beginFrame() {
         DRAWN.clear();
+        clearQueue();
+        deferring = true;
+    }
+
+    /** How many panels wait for {@link #flush}. */
+    @ApiStatus.Internal
+    public static int queued() {
+        return queued;
+    }
+
+    /**
+     * Draws the queued panels into {@code buffers}, farthest from the camera first, empties the queue and draws at once
+     * until the next {@link #beginFrame}. Lib calls it once per frame after the level, with the level's buffer source,
+     * the camera's rotation in the model-view matrix as for block entities and the solid level's depth in place.
+     */
+    @ApiStatus.Internal
+    public static void flush(MultiBufferSource buffers) {
+        flush(buffers, DRAW_ENTRY);
+    }
+
+    /** {@link #flush} with {@code drawer} drawing each entry; tests record instead of drawing. */
+    static void flush(MultiBufferSource buffers, EntryDrawer drawer) {
+        deferring = false;
+        int count = queued;
+        sortFarFirst(count);
+        PoseStack pose = FLUSH_POSE;
+        for (int i = 0; i < count; i++) {
+            Entry entry = queue[i];
+            HologramPanel panel = entry.panel;
+            if (panel == null) {
+                continue;
+            }
+            pose.setIdentity();
+            pose.last().pose().set(entry.pose);
+            pose.last().normal().set(entry.normal);
+            drawer.draw(entry, panel, pose, buffers);
+        }
+        clearQueue();
+    }
+
+    /** Draws one queued entry at its pose. */
+    @FunctionalInterface
+    interface EntryDrawer {
+        void draw(Entry entry, HologramPanel panel, PoseStack pose, MultiBufferSource buffers);
+    }
+
+    private static void drawEntry(Entry entry, HologramPanel panel, PoseStack pose, MultiBufferSource buffers) {
+        switch (entry.kind) {
+            case PANEL -> paintPanel(pose, buffers, panel, entry.cameraX, entry.cameraZ, entry.visible, entry.time,
+                    entry.painter(), entry.content);
+            case ITEM -> {
+                ItemStack stack = entry.stack;
+                paintItem(pose, buffers, panel, stack == null ? ItemStack.EMPTY : stack, entry.cameraX, entry.cameraZ,
+                        entry.time, entry.painter(), entry.content);
+            }
+            default -> {
+                HologramChart chart = entry.chart;
+                if (chart != null) {
+                    paintChart(pose, buffers, panel, chart, entry.cameraX, entry.cameraZ, entry.visible);
+                }
+            }
+        }
+    }
+
+    /** How many queue entries were ever made; for tests. */
+    static int pooled() {
+        return pooled;
+    }
+
+    private static void clearQueue() {
+        for (int i = 0; i < queued; i++) {
+            queue[i].release();
+        }
+        queued = 0;
     }
 
     /** The client's view distance for panels, in blocks. */
@@ -125,7 +227,9 @@ public final class Holograms {
     /**
      * Draws {@code panel}: its backdrop, then {@code painter}'s content while it is at least half visible. Skips a
      * panel beyond the view distance, past its chunk's cap or fully faded, and every panel while holograms are hidden
-     * ({@link #shown()}). Returns whether anything was drawn.
+     * ({@link #shown()}). Returns whether the panel is drawn. During level rendering the panel is queued and drawn
+     * after the block entities: {@code painter} gets {@code content} later in the frame, so what it reads must be in
+     * {@code content} and stay unchanged until then.
      *
      * @param cameraX
      *            the camera's position relative to the pose's origin, as the anchor is
@@ -133,13 +237,27 @@ public final class Holograms {
      *            the chunk the panel belongs to ({@code ChunkPos.toLong} of its block), for the per-chunk cap
      * @param time
      *            game time in ticks plus the partial tick
+     * @param content
+     *            what {@code painter} draws, handed to it as is
      */
-    public static boolean draw(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, double cameraX,
-            double cameraY, double cameraZ, long chunk, float time, HologramPainter painter) {
+    public static <T> boolean draw(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, double cameraX,
+            double cameraY, double cameraZ, long chunk, float time, HologramPainter<T> painter, T content) {
         float visible = visible(panel, cameraX, cameraY, cameraZ, chunk, time);
         if (visible <= 0F) {
             return false;
         }
+        if (deferring) {
+            Entry entry = enqueue(PANEL, pose, panel, cameraX, cameraY, cameraZ, time, visible);
+            entry.painter = painter;
+            entry.content = content;
+            return true;
+        }
+        paintPanel(pose, buffers, panel, cameraX, cameraZ, visible, time, painter, content);
+        return true;
+    }
+
+    private static <T> void paintPanel(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, double cameraX,
+            double cameraZ, float visible, float time, HologramPainter<T> painter, T content) {
         float w = panel.width();
         float h = panel.height();
         pose.pushPose();
@@ -149,23 +267,37 @@ public final class Holograms {
         backdrop(pose.last().pose(), flat.getBuffer(RenderType.debugQuads()), panel, w, h, visible, time);
         if (visible >= 0.5F) {
             pose.translate(0F, 0F, CONTENT_LIFT);
-            painter.paint(pose, flat, w, h, time);
+            painter.paint(content, pose, flat, w, h, time);
         }
         pose.popPose();
-        return true;
     }
 
     /**
      * Draws {@code stack} as a slowly spinning, gently bobbing render filling the upper part of {@code panel}'s area
      * (no backdrop), lit full bright, and {@code label}'s content in a strip along the bottom fifth, turned like a
-     * panel. The same view distance, cap and fade apply as for {@link #draw}; an empty stack draws only the label.
+     * panel. The same view distance, cap, fade and queueing apply as for {@link #draw}; an empty stack draws only the
+     * label. A queued render draws {@code stack} later in the frame, so it must not change until then.
      */
-    public static boolean drawItem(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, ItemStack stack,
-            double cameraX, double cameraY, double cameraZ, long chunk, float time, HologramPainter label) {
+    public static <T> boolean drawItem(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, ItemStack stack,
+            double cameraX, double cameraY, double cameraZ, long chunk, float time, HologramPainter<T> label,
+            T content) {
         float visible = visible(panel, cameraX, cameraY, cameraZ, chunk, time);
         if (visible < 0.5F) {
             return visible > 0F;
         }
+        if (deferring) {
+            Entry entry = enqueue(ITEM, pose, panel, cameraX, cameraY, cameraZ, time, visible);
+            entry.stack = stack;
+            entry.painter = label;
+            entry.content = content;
+            return true;
+        }
+        paintItem(pose, buffers, panel, stack, cameraX, cameraZ, time, label, content);
+        return true;
+    }
+
+    private static <T> void paintItem(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, ItemStack stack,
+            double cameraX, double cameraZ, float time, HologramPainter<T> label, T content) {
         float w = panel.width();
         float h = panel.height();
         float strip = h * LABEL_SHARE;
@@ -185,15 +317,15 @@ public final class Holograms {
         pose.pushPose();
         place(pose, panel, cameraX, cameraZ);
         pose.translate(-w / 2, 0F, 0F);
-        label.paint(pose, NoDepthWrite.over(buffers), w, strip, time);
+        label.paint(content, pose, NoDepthWrite.over(buffers), w, strip, time);
         pose.popPose();
-        return true;
     }
 
     /**
      * Draws {@code chart} as translucent columns rising from {@code panel}'s anchor, side by side across its width and
      * as tall as its height at a share of 1, turned like a panel, with a faint base plate. Eases the chart's columns
-     * first ({@link HologramChart#ease}). The same view distance, cap and fade apply as for {@link #draw}.
+     * first ({@link HologramChart#ease}). The same view distance, cap, fade and queueing apply as for {@link #draw}; a
+     * queued chart draws the columns it shows when the queue is drawn.
      */
     public static boolean drawChart(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, HologramChart chart,
             double cameraX, double cameraY, double cameraZ, long chunk, float time) {
@@ -202,6 +334,16 @@ public final class Holograms {
         if (visible <= 0F) {
             return false;
         }
+        if (deferring) {
+            enqueue(CHART, pose, panel, cameraX, cameraY, cameraZ, time, visible).chart = chart;
+            return true;
+        }
+        paintChart(pose, buffers, panel, chart, cameraX, cameraZ, visible);
+        return true;
+    }
+
+    private static void paintChart(PoseStack pose, MultiBufferSource buffers, HologramPanel panel, HologramChart chart,
+            double cameraX, double cameraZ, float visible) {
         float w = panel.width();
         float h = panel.height();
         int count = Math.max(1, chart.count());
@@ -226,7 +368,84 @@ public final class Holograms {
             column(matrix, buffer, x0, x1, -depth / 2, depth / 2, height, side, top);
         }
         pose.popPose();
-        return true;
+    }
+
+    /** Takes the next free queue entry, making one only when the queue is longer than ever before. */
+    private static Entry enqueue(int kind, PoseStack pose, HologramPanel panel, double cameraX, double cameraY,
+            double cameraZ, float time, float visible) {
+        if (queued == queue.length) {
+            queue = Arrays.copyOf(queue, queue.length * 2);
+        }
+        Entry entry = queue[queued];
+        if (entry == null) {
+            entry = new Entry();
+            queue[queued] = entry;
+            pooled++;
+        }
+        queued++;
+        entry.kind = kind;
+        entry.pose.set(pose.last().pose());
+        entry.normal.set(pose.last().normal());
+        entry.panel = panel;
+        entry.cameraX = cameraX;
+        entry.cameraZ = cameraZ;
+        entry.time = time;
+        entry.visible = visible;
+        double dx = cameraX - panel.anchorX();
+        double dy = cameraY - (panel.anchorY() + panel.height() / 2);
+        double dz = cameraZ - panel.anchorZ();
+        entry.distance = dx * dx + dy * dy + dz * dz;
+        return entry;
+    }
+
+    /** Insertion sort, farthest first: a frame's queue is short and mostly in the order of the last frame's. */
+    private static void sortFarFirst(int count) {
+        for (int i = 1; i < count; i++) {
+            Entry entry = queue[i];
+            int j = i - 1;
+            while (j >= 0 && queue[j].distance < entry.distance) {
+                queue[j + 1] = queue[j];
+                j--;
+            }
+            queue[j + 1] = entry;
+        }
+    }
+
+    /** One queued panel: what to draw and the pose it was handed with. */
+    static final class Entry {
+        int kind;
+        final Matrix4f pose = new Matrix4f();
+        final Matrix3f normal = new Matrix3f();
+        @Nullable
+        HologramPanel panel;
+        HologramPainter<?> painter = NO_PAINTER;
+        /** The painter's content; {@link #NO_PAINTER} itself while there is none. */
+        Object content = NO_PAINTER;
+        @Nullable
+        ItemStack stack;
+        @Nullable
+        HologramChart chart;
+        double cameraX;
+        double cameraZ;
+        float time;
+        float visible;
+        double distance;
+
+        /** The painter, typed for the content it was queued with. */
+        // The draw call that queued the painter and its content checked that they fit.
+        @SuppressWarnings("unchecked")
+        HologramPainter<Object> painter() {
+            return (HologramPainter<Object>) painter;
+        }
+
+        /** Lets go of the frame's objects, so a removed block entity's view is not kept. */
+        void release() {
+            panel = null;
+            painter = NO_PAINTER;
+            content = NO_PAINTER;
+            stack = null;
+            chart = null;
+        }
     }
 
     /**
