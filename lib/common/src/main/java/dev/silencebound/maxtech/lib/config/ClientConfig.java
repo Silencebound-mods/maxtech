@@ -76,8 +76,8 @@ public final class ClientConfig {
 
         BUILDER.push("gui");
         GUI_THEME = BUILDER
-                .comment("The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The settings",
-                        "button in a MaxTech screen's corner changes it too.")
+                .comment("The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The Screen",
+                        "settings tab of a MaxTech screen changes it too.")
                 .define("theme", GuiTheme.DARK.configName(), ClientConfig::validGuiTheme);
         GUI_MOTION = BUILDER
                 .comment("How much MaxTech screens animate: full (hover fades, button presses, tab slides, bars that",
@@ -179,14 +179,16 @@ public final class ClientConfig {
     }
 
     /**
-     * Sets and saves the theme by its config name (the settings popover on MaxTech screens). Client thread; ignored
+     * Sets and saves the theme by its config name (the Screen settings tab of MaxTech screens). Client thread; ignored
      * before loading.
      */
     public static void setGuiTheme(String theme) {
         setAndSave(GUI_THEME_PATH, theme);
     }
 
-    /** Sets and saves the motion level by its config name (the settings popover on MaxTech screens). Client thread. */
+    /**
+     * Sets and saves the motion level by its config name (the Screen settings tab of MaxTech screens). Client thread.
+     */
     public static void setGuiMotion(String motion) {
         setAndSave(GUI_MOTION_PATH, motion);
     }

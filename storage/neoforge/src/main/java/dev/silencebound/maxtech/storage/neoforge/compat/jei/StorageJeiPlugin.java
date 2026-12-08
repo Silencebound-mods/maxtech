@@ -124,8 +124,8 @@ public final class StorageJeiPlugin implements IModPlugin {
     }
 
     /**
-     * Keeps JEI's overlays clear of the terminal's tab strips, a device screen's side tabs and open flyout, and the
-     * terminals' label tab (JEI matches a handler's class with {@code isInstance}, so one handler covers every screen).
+     * Keeps JEI's overlays clear of the terminals' label tab (JEI matches a handler's class with {@code isInstance}, so
+     * one handler covers every screen); Lib's plugin keeps them clear of the side tabs and open flyouts.
      */
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
@@ -133,14 +133,7 @@ public final class StorageJeiPlugin implements IModPlugin {
                 new IGuiContainerHandler<AbstractContainerScreen<?>>() {
                     @Override
                     public List<Rect2i> getGuiExtraAreas(AbstractContainerScreen<?> screen) {
-                        List<Rect2i> device = TabbedScreen.areasOf(screen);
-                        List<Rect2i> label = LabelTab.areas(screen.children());
-                        if (device.isEmpty()) {
-                            return label;
-                        }
-                        List<Rect2i> all = new ArrayList<>(device);
-                        all.addAll(label);
-                        return all;
+                        return LabelTab.areas(screen.children());
                     }
                 });
         registration.addGuiContainerHandler(TerminalScreen.class, new IGuiContainerHandler<TerminalScreen>() {

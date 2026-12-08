@@ -27,7 +27,9 @@ import org.jspecify.annotations.Nullable;
  * showing only the tabs present now ({@link Entry#shown} and a flyout with content, {@link SideTabs.Flyout#hasContent})
  * with no gap for a missing one. A tab carries the accent dot while its settings differ from the defaults
  * ({@link Entry#changed}) and a badge when something needs the player ({@link Entry#badge}, or the column's
- * {@link #badge}).
+ * {@link #badge}). The column always ends with the {@link ScreenSettings} tab ("Screen settings"), so a screen with no
+ * tabs of its own has a column holding only that one. A flyout opens right of the column and never under a tab icon
+ * ({@link SideTabs#place}); {@link #areas} is the column and the open flyout, which recipe viewers keep clear of.
  *
  * <p>
  * A mod declares its tabs in its screen's constructor:
@@ -52,6 +54,9 @@ public class TabColumn {
     public static final int MAX_TABS = 64;
 
     private final List<Entry> entries = new ArrayList<>();
+    /** The screen settings tab, last in every column; not one of {@link #entries}. */
+    private final Entry settings = new Entry(Integer.MAX_VALUE, ScreenSettings.icon(), ScreenSettings.title(),
+            ScreenSettings.flyout());
     private Supplier<SideTabs.@Nullable Badge> columnBadge = () -> null;
     private @Nullable Entry badgePreferred;
     private @Nullable SideTabs tabs;
@@ -243,8 +248,11 @@ public class TabColumn {
         for (int i = 0; i < entries.size(); i++) {
             signatures[i] = entries.get(i).flyout.signature();
         }
-        shown = shownNow();
-        Entry badgeTab = badgeTab(shown);
+        List<Entry> declared = shownNow();
+        Entry badgeTab = badgeTab(declared);
+        List<Entry> all = new ArrayList<>(declared);
+        all.add(settings);
+        shown = List.copyOf(all);
         List<SideTabs.Tab> list = new ArrayList<>(shown.size());
         for (Entry entry : shown) {
             Runnable press = entry.press;
@@ -350,33 +358,48 @@ public class TabColumn {
     }
 
     /**
-     * Whether the open flyout overlaps the panel: on a window too small for it beside the panel it is pushed over it,
-     * and must then draw above the panel's slots and hide them from the mouse.
+     * Whether the open flyout or the tab column overlaps the panel: on a window too small for the flyout beside the
+     * panel they are pushed over it, and must then draw above the panel's slots and hide them from the mouse.
      */
     boolean coversPanel() {
         SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        return box != null && box.x() < panelX + panelWidth && box.right() > panelX && box.y() < panelY + panelHeight
-                && box.bottom() > panelY;
+        if (current == null) {
+            return false;
+        }
+        SideTabs.Rect box = current.flyoutBox();
+        return overlapsPanel(current.columnRect()) || (box != null && overlapsPanel(box));
     }
 
-    /** Whether ({@code x}, {@code y}) is on the open flyout. */
+    private boolean overlapsPanel(SideTabs.Rect rect) {
+        return rect.x() < panelX + panelWidth && rect.right() > panelX && rect.y() < panelY + panelHeight
+                && rect.bottom() > panelY;
+    }
+
+    /** Whether ({@code x}, {@code y}) is on the open flyout or the tab column. */
     boolean overFlyout(double x, double y) {
         SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        return box != null && box.contains(x, y);
+        if (current == null) {
+            return false;
+        }
+        SideTabs.Rect box = current.flyoutBox();
+        return (box != null && box.contains(x, y)) || current.columnRect().contains(x, y);
     }
 
-    /** Draws the open flyout's widgets again, for a flyout drawn above the panel's slots ({@link #coversPanel}). */
+    /**
+     * Draws the tab buttons and the open flyout's widgets again, for a column drawn above the panel's slots
+     * ({@link #coversPanel}).
+     */
     void extractFlyoutWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        if (box == null) {
+        if (current == null) {
             return;
         }
+        SideTabs.Rect box = current.flyoutBox();
+        SideTabs.Rect column = current.columnRect();
         for (int i = 0; i < widgets.size(); i++) {
             AbstractWidget widget = widgets.get(i);
-            if (box.contains(widget.getX(), widget.getY())) {
+            if (column.contains(widget.getX(), widget.getY())
+                    || (box != null && box.contains(widget.getX(), widget.getY()))) {
                 widget.render(graphics.graphics(), mouseX, mouseY, a);
             }
         }

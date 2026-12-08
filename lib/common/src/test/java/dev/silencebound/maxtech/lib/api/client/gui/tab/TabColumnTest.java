@@ -125,13 +125,62 @@ class TabColumnTest {
         m.sidesShown = false;
         m.labelFlyout.content = false;
         m.layout();
-        assertEquals(2 * SideTabs.TAB + SideTabs.SPACING, m.column.areas().get(0).getHeight());
+        assertEquals(3 * SideTabs.TAB + SideTabs.SPACING * 2, m.column.areas().get(0).getHeight(),
+                "two tabs and the screen settings tab");
         m.column.open(m.sides);
         assertNull(m.column.openTab(), "a hidden tab cannot open");
         m.column.open(m.machine);
         assertSame(m.machine, m.column.openTab());
         // The open tab is the shown list's index 1 (hologram, machine): the flyout follows the shown order.
         assertEquals(2, m.column.areas().size());
+    }
+
+    @Test
+    void aColumnWithoutTabsHoldsOnlyTheScreenSettingsTab() {
+        TabColumn column = new TabColumn();
+        column.layout(50, 20, 176, 166, 1000, 1000, HOST);
+        assertEquals(1, column.areas().size());
+        assertEquals(SideTabs.TAB, column.areas().get(0).getHeight());
+        assertTrue(column.contains(50 + 176 + SideTabs.GAP + 1, 20 + SideTabs.TOP + 1));
+        assertEquals(List.of(), column.shownNow(), "declared tabs only; the settings tab is added at layout");
+    }
+
+    @Test
+    void theOpenFlyoutNeverOverlapsTheTabColumn() {
+        int[] screens = {200, 240, 280, 320, 400, 1000};
+        for (int screen : screens) {
+            Machine m = new Machine();
+            m.column.layout((screen - 176) / 2, 20, 176, 166, screen, 300, HOST);
+            for (TabColumn.Entry entry : m.column.entries()) {
+                m.column.open(entry);
+                if (m.column.openTab() == null) {
+                    continue;
+                }
+                List<net.minecraft.client.renderer.Rect2i> areas = m.column.areas();
+                assertEquals(2, areas.size(), "column and flyout on a " + screen + " wide window");
+                net.minecraft.client.renderer.Rect2i column = areas.get(0);
+                net.minecraft.client.renderer.Rect2i flyout = areas.get(1);
+                assertTrue(
+                        flyout.getX() >= column.getX() + column.getWidth()
+                                || flyout.getX() + flyout.getWidth() <= column.getX(),
+                        "flyout x " + flyout.getX() + " overlaps the column at " + column.getX() + " on " + screen);
+                assertTrue(flyout.getX() >= 0 && flyout.getX() + flyout.getWidth() <= screen, "on the window");
+            }
+        }
+    }
+
+    @Test
+    void theAreasCoverTheColumnAndTheOpenFlyout() {
+        Machine m = new Machine();
+        m.column.layout(100, 20, 176, 166, 1000, 300, HOST);
+        List<net.minecraft.client.renderer.Rect2i> closed = m.column.areas();
+        assertEquals(1, closed.size());
+        assertEquals(100 + 176 + SideTabs.GAP, closed.get(0).getX());
+        m.column.open(m.machine);
+        List<net.minecraft.client.renderer.Rect2i> open = m.column.areas();
+        assertEquals(2, open.size());
+        assertEquals(closed.get(0).getX() + SideTabs.TAB + SideTabs.GAP, open.get(1).getX(), "after the icons");
+        assertTrue(m.column.contains(open.get(1).getX() + 1, open.get(1).getY() + 1));
     }
 
     @Test

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.Motion;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.ScreenSettings;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
@@ -40,6 +41,7 @@ public final class MaxtechLibClient {
         TextScale.setOptionSource(ClientConfig::textScale);
         Accent.setThemeSource(ClientConfig::guiTheme);
         Motion.setLevelSource(ClientConfig::guiMotion);
+        ScreenSettings.setWriters(ClientConfig::setGuiTheme, ClientConfig::setGuiMotion);
         Holograms.setLimits(ClientConfig::hologramViewDistance, ClientConfig::hologramsPerChunk);
         Holograms.setShownSource(ClientConfig::hologramsShown);
         ResourceLooks.register(ResourceTypes.FLUID, new NeoForgeFluidLook());

@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * How much MaxTech screens animate, picked in Lib's client config ({@code gui.motion}) or the settings button in a
- * MaxTech screen's corner. The same widgets run at every level; a level only sets durations to zero ({@link Motion}).
- * Any thread.
+ * How much MaxTech screens animate, picked in Lib's client config ({@code gui.motion}) or the Screen settings tab of a
+ * MaxTech screen. The same widgets run at every level; a level only sets durations to zero ({@link Motion}). Any
+ * thread.
  */
 @ApiStatus.Experimental
 public enum GuiMotion {

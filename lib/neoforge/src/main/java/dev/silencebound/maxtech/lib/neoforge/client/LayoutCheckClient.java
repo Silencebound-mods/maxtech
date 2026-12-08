@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
-import dev.silencebound.maxtech.lib.client.gui.accent.GuiSettings;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -64,7 +63,7 @@ public final class LayoutCheckClient {
         }
     }
 
-    // Before the settings button and popovers draw, so their text is not taken for the screen's.
+    // Before the settings tab and popovers draw, so their text is not taken for the screen's.
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     static void drawn(ScreenEvent.Render.Post event) {
         Screen screen = event.getScreen();
@@ -81,15 +80,12 @@ public final class LayoutCheckClient {
                         container.getXSize(), container.getYSize()))
                 : List.of();
         List<LayoutCheck.Box> widgets = new ArrayList<>(LayoutCheck.widgets(screen.children()));
-        LayoutCheck.Box settings = GuiSettings.button();
+        LayoutCheck.Box settings = ScreenSettingsClient.box(screen);
         if (settings != null) {
             widgets.add(settings);
         }
         List<String> problems = new ArrayList<>(
                 LayoutCheck.problems(screen.width, screen.height, panels, widgets, texts));
-        if (settings == null && !screen.getClass().getSimpleName().equals("ScreenshotScreen")) {
-            problems.add(GuiSettings.NAME + " has no free spot");
-        }
         for (String problem : problems) {
             String line = screen.getClass().getSimpleName() + " at " + screen.width + "x" + screen.height + ": "
                     + problem;

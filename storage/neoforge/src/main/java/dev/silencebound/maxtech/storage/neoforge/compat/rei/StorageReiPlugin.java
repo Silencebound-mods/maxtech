@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.crafting.book.client.RecipeEditorScreen;
 import dev.silencebound.maxtech.lib.content.ConduitEntry;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
-import dev.silencebound.maxtech.lib.api.client.gui.tab.TabbedScreen;
+import dev.silencebound.maxtech.lib.neoforge.client.ScreenSettingsClient;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -131,7 +131,7 @@ public final class StorageReiPlugin implements REIClientPlugin {
     @Override
     public void registerExclusionZones(ExclusionZones zones) {
         zones.register(AbstractContainerScreen.class,
-                screen -> convert(joined(LabelTab.areas(screen.children()), TabbedScreen.areasOf(screen))));
+                screen -> convert(joined(LabelTab.areas(screen.children()), ScreenSettingsClient.tabAreasOf(screen))));
         zones.register(TerminalScreen.class, screen -> convert(screen.extraAreas()));
         zones.register(EncodingTerminalScreen.class, screen -> convert(screen.extraAreas()));
     }

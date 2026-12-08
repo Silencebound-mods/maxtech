@@ -167,7 +167,7 @@
   "maxtech_lib.configuration.gui.motion": "Motion",
   "maxtech_lib.configuration.gui.motion.tooltip": "How much MaxTech screens animate: full (hover fades, button presses, tab slides, bars that ease), minimal (hover fades and button presses only) or off.",
   "maxtech_lib.configuration.gui.theme": "Theme",
-  "maxtech_lib.configuration.gui.theme.tooltip": "The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The settings button in a MaxTech screen's corner changes it too.",
+  "maxtech_lib.configuration.gui.theme.tooltip": "The look of MaxTech screens: dark, light (vanilla-like grey) or high_contrast. The Screen settings tab of a MaxTech screen changes it too.",
   "maxtech_lib.configuration.highlights": "Highlights",
   "maxtech_lib.configuration.highlights.renderDistance": "Draw distance (blocks)",
   "maxtech_lib.configuration.highlights.renderDistance.tooltip": "Outlines and overlay lines (locate, network analyzer) farther away than this many blocks are not drawn.",
