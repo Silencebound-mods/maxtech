@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelLook;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
@@ -20,6 +23,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -43,8 +47,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * Draws the culture inside a mineral vat (mockup FM4 5A): the bed's ore with its living specimen on top, small and
  * still, in the gel. A crystal seed (mockup FM4 6A) shows the crystal the tank grows, getting bigger over the cycle, or
- * the seed while it grows none. Nothing is drawn for an empty vat, and nothing is ticked: it is two block models or one
- * item a frame. Client render thread only.
+ * the seed while it grows none; none of it with the vat's inside view off. Nothing is drawn for an empty vat, and
+ * nothing is ticked: it is two block models or one item a frame. With its hologram on, the panel stands above the block
+ * over the side the settings name, relative to the vat's front, never turned to the player, lit while the player looks
+ * at the vat and a moment after, or always ({@link MachineDisplay}). Client render thread only.
  */
 final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEntity>, HologramPainter {
     /** How far the panel stands in front of the face it turns to, and above the block, as the gel vat's. */
@@ -86,6 +92,7 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
      */
     private static final class MineralView {
         final HologramPanel hologram = new HologramPanel().colour(VatView.MINT).scanlines(true);
+        final PanelLook look = new PanelLook();
         @Nullable
         MineralPanel source;
         VatHologram.Layout layout = VatHologram.Layout.NONE;
@@ -99,7 +106,9 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
             return;
         }
         MineralPanel panel = vat.shownPanel();
-        drawCulture(vat, mineral, panel, partialTick, pose, buffers, packedLight);
+        if (vat.display().drawsInside()) {
+            drawCulture(vat, mineral, panel, partialTick, pose, buffers, packedLight);
+        }
         if (panel != null) {
             drawPanel(vat, panel, partialTick, pose, buffers);
         }
@@ -126,21 +135,21 @@ final class MineralVatRenderer implements BlockEntityRenderer<MineralVatBlockEnt
         double cx = camera.x - pos.getX();
         double cy = camera.y - pos.getY();
         double cz = camera.z - pos.getZ();
-        // The side facing the player: the panel turns to it, standing above the block as over a gel vat's box.
-        double dx = cx - 0.5;
-        double dz = cz - 0.5;
-        int side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
+        // Above the block over the chosen side, as over a gel vat's box.
+        MachineDisplay display = vat.display();
+        Direction side = display.side().facing(vat.front());
         float y = 1F + PANEL_RISE;
         switch (side) {
-            case 0 -> view.hologram.anchor(0.5F, y, 1F + PANEL_FRONT);
-            case 1 -> view.hologram.anchor(1F + PANEL_FRONT, y, 0.5F);
-            case 2 -> view.hologram.anchor(0.5F, y, -PANEL_FRONT);
-            default -> view.hologram.anchor(-PANEL_FRONT, y, 0.5F);
+            case EAST -> view.hologram.anchor(1F + PANEL_FRONT, y, 0.5F);
+            case NORTH -> view.hologram.anchor(0.5F, y, -PANEL_FRONT);
+            case WEST -> view.hologram.anchor(-PANEL_FRONT, y, 0.5F);
+            default -> view.hologram.anchor(0.5F, y, 1F + PANEL_FRONT);
         }
-        view.hologram.size(VatHologram.WIDTH, view.layout.height()).angles(side * 90F, 0F);
+        view.hologram.size(VatHologram.WIDTH, view.layout.height()).angles(PanelSide.yaw(side), 0F);
         long gameTime = level.getGameTime();
-        view.hologram.power(Minecraft.getInstance().hitResult instanceof BlockHitResult hit
-                && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos), gameTime);
+        boolean looked = Minecraft.getInstance().hitResult instanceof BlockHitResult hit
+                && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos);
+        view.hologram.power(view.look.lit(display, looked, gameTime), gameTime);
         current = view;
         Holograms.draw(pose, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick, this);
         current = null;

@@ -112,6 +112,7 @@ final class MineralVatData {
                 case NO_CULTURE -> "No outputs known for this culture";
                 case NO_LAB -> "Not connected to a lab hub";
                 case LAB_FULL -> "Lab full: over the server's vat limit";
+                case REDSTONE_OFF -> "Off by redstone";
                 case NEEDS_RESEARCH -> "Needs research:";
                 case NO_MEDIUM -> "No medium in the hub";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";

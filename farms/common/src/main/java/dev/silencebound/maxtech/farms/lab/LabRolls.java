@@ -163,6 +163,7 @@ public final class LabRolls extends ScheduledTask {
     }
 
     @Override
+    @SuppressWarnings("ReferenceEquality") // paid holds the same specimen objects as due; identity is the point
     protected int run(TaskGroup group, long gameTime) {
         runs++;
         working = true;
@@ -198,8 +199,20 @@ public final class LabRolls extends ScheduledTask {
             }
             rollBatch(hub, group, gameTime);
             int fill = fillPercent(hub);
+            // The paid vats are a subsequence of the due ones, in order.
+            int paidNext = 0;
             for (int i = 0; i < due.size(); i++) {
                 LabSpecimen vat = due.get(i);
+                boolean rolledNow = paidNext < paid.size() && paid.get(paidNext) == vat;
+                if (rolledNow) {
+                    paidNext++;
+                }
+                // A vat that could not roll keeps its run (a pulse is not used up) and tries again next cycle.
+                if (rolledNow && !vat.continueCycle()) {
+                    vat.setNextRoll(-1);
+                    vat.refreshLook();
+                    continue;
+                }
                 // Each cycle runs and pays at the rate chosen when it starts, from the tank as this pass left it.
                 vat.updateBoost(fill, boostAbove, normalBelow);
                 int cycle = vat.cycleTicks(pass);
@@ -212,7 +225,7 @@ public final class LabRolls extends ScheduledTask {
                 vat.refreshLook();
                 earliest = Math.min(earliest, next);
             }
-            hub.setNextRoll(earliest);
+            hub.setNextRoll(earliest == Long.MAX_VALUE ? -1 : earliest);
             // Drops that did not fit wait in the hub's roll overflow; the lab pauses until they are in.
             paused = hub.storage().hasRollOverflow();
             return paused ? WAIT : sleep(earliest, gameTime);

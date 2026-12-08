@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.multiblock.Multiblock;
 import dev.silencebound.maxtech.lib.api.multiblock.MultiblockCore;
@@ -36,6 +37,8 @@ public final class VatControllerBlockEntity extends BlockEntity {
     private static final int LOOK_LENGTH = 7;
     /** The hologram panel's values on the wire ({@link VatPanel}), beside the look. */
     private static final String PANEL = "panel";
+    /** The vat's {@link MachineDisplay} on the wire, beside the look; left out for the defaults. */
+    private static final String DISPLAY = "display";
 
     private final MultiblockCore<GelVat> core = Multiblocks.newCore(VatCage.TYPE);
     /** The look this core shows ({@link VatLook}, offset, size); null while it shows none. */
@@ -48,6 +51,8 @@ public final class VatControllerBlockEntity extends BlockEntity {
     private @Nullable VatSettings keptSettings;
     /** The panel a client draws, as last received; null on the server and while the block shows no look. */
     private @Nullable VatPanel panel;
+    /** How the vat shows itself, as last received; the defaults on the server. */
+    private MachineDisplay display = MachineDisplay.DEFAULT;
     /** The client renderer's state for this vat (model and panel); never on a dedicated server, never saved. */
     private @Nullable Object renderData;
     /** How many updates this block sent to clients; for tests. */
@@ -80,6 +85,11 @@ public final class VatControllerBlockEntity extends BlockEntity {
     /** The hologram panel's values a client draws, or null: none received yet, or the block shows no look. */
     public @Nullable VatPanel panel() {
         return panel;
+    }
+
+    /** The vat's hologram and inside view settings a client draws by, as last received. */
+    public MachineDisplay display() {
+        return display;
     }
 
     /** The client renderer's state for this vat; null until the renderer sets it. Client render thread. */
@@ -145,6 +155,9 @@ public final class VatControllerBlockEntity extends BlockEntity {
         if (settings != null) {
             vat.applySettings(settings);
         }
+        if (level != null) {
+            vat.redstone().start(level, worldPosition);
+        }
     }
 
     /**
@@ -189,6 +202,7 @@ public final class VatControllerBlockEntity extends BlockEntity {
             VatCage.load(server, worldPosition, core);
             GelVat vat = coreVat().orElse(null);
             if (vat != null) {
+                vat.redstone().start(server, worldPosition);
                 showLook(vat);
             }
         }
@@ -221,6 +235,7 @@ public final class VatControllerBlockEntity extends BlockEntity {
             int[] read = tag.getIntArray(LOOK);
             look = read.length == LOOK_LENGTH ? read : null;
             panel = look != null && tag.contains(PANEL) ? VatPanel.read(tag.getCompound(PANEL)) : null;
+            display = tag.contains(DISPLAY) ? MachineDisplay.read(tag.getCompound(DISPLAY)) : MachineDisplay.DEFAULT;
             return;
         }
         if (level != null && level.isClientSide()) {
@@ -230,7 +245,7 @@ public final class VatControllerBlockEntity extends BlockEntity {
         core.load(SaveViews.input(TagValueInput.create(PortSaving.reporter(this), registries, tag)));
     }
 
-    /** The look and the hologram panel's values only; the vat stays on the server. */
+    /** The look, the hologram panel's values and the vat's display settings only; the vat stays on the server. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
@@ -241,6 +256,11 @@ public final class VatControllerBlockEntity extends BlockEntity {
             CompoundTag values = new CompoundTag();
             vat.panel().write(values);
             tag.put(PANEL, values);
+            if (!vat.display().isDefault()) {
+                CompoundTag shown = new CompoundTag();
+                vat.display().write(shown);
+                tag.put(DISPLAY, shown);
+            }
         }
         return tag;
     }

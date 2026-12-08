@@ -28,6 +28,11 @@ import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import net.minecraft.core.Direction;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
@@ -78,19 +83,33 @@ import org.jspecify.annotations.Nullable;
  * Research is checked for the team of the player who placed the vat, as on the gel vat: an upgrade card or a rate the
  * team has not researched counts nothing, a culture output that names an unlock is not rolled without it, and
  * {@link FarmsGates#ofMineralMedium} is the gate of growing the culture at all (Nether and End minerals; FM4 item 10).
- * All of them are the Minerals tab's. The block drops itself with the specimen, the cards, the filter and the rate;
- * never with its cycle, its owner or its place in the lab's order, which the placed block starts afresh. Server thread
- * only.
+ * All of them are the Minerals tab's. The block drops itself with the specimen, the cards, the filter, the rate, its
+ * display settings ({@link MachineDisplay}), redstone mode and label; never with its cycle, its owner, its front or its
+ * place in the lab's order, which the placed block starts afresh.
+ * <p>
+ * The vat has no facing in its block state; its front, which the hologram panel's side counts from, is the side that
+ * faced the player who placed it ({@link #placedFacing}), north for a vat placed by no one. Server thread only, but for
+ * the values a client draws.
  */
 public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
     private static final String SHOWN = "shown";
     private static final String PANEL = "panel";
+    private static final String DISPLAY = "display";
+    private static final String FRONT = "front";
+    private static final String REDSTONE = "redstone";
+    private static final String LABEL = "label";
     /** The mineral a client draws; null for none. Client only. */
     private @Nullable ResourceLocation shown;
     /** What the hologram panel shows, as of the last {@link #refreshLook}; the server's. */
     private final MineralPanel panel = new MineralPanel();
     /** The panel a client draws, as last received; null on the server and while the vat holds no mineral. */
     private @Nullable MineralPanel shownPanel;
+    /** How the vat shows itself: the server's own, and on a client as last received. */
+    private MachineDisplay display = MachineDisplay.DEFAULT;
+    /** The side that faced the placing player: the front the hologram's side counts from. */
+    private Direction front = Direction.NORTH;
+    private MachineLabel label = MachineLabel.NONE;
+    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::redstoneChanged, true);
     /** The client renderer's state for this vat; never on a dedicated server, never saved. */
     private @Nullable Object renderData;
     private int updatesSent;
@@ -378,7 +397,84 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return hasCulture() && refreshResearch(pass.level());
+        return hasCulture() && refreshResearch(pass.level()) && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
+    @Override
+    public boolean continueCycle() {
+        if (redstone.mode() != RedstoneMode.PULSE) {
+            return true;
+        }
+        redstone.runEnded();
+        return redstone.tryStartRun();
+    }
+
+    /** The vat's redstone mode and the signal at it. Server thread. */
+    public RedstoneControl redstone() {
+        return redstone;
+    }
+
+    /**
+     * The redstone mode or signal changed whether the vat may run: a vat that stops drops its cycle and starts a fresh
+     * one when it may run again; the lab and the panel look again.
+     */
+    private void redstoneChanged() {
+        // In Pulse a run that started keeps its cycle whatever the signal does.
+        if (redstone.mode() == RedstoneMode.PULSE ? !redstone.pulseRunning() : !redstone.allowsRun()) {
+            setNextRoll(-1);
+        }
+        changed();
+    }
+
+    /** How the vat shows itself: on the server its settings, on a client what it last received. */
+    public MachineDisplay display() {
+        return display;
+    }
+
+    /** Sets how the vat shows itself, from its screen; saves and sends it to clients. Server thread. */
+    public void setDisplay(MachineDisplay value) {
+        if (value.equals(display)) {
+            return;
+        }
+        display = value;
+        setChanged();
+        sendUpdate();
+    }
+
+    /** The side the vat's front faces: the one that faced the player who placed it. */
+    public Direction front() {
+        return front;
+    }
+
+    /** Takes {@code facing} (horizontal) as the vat's front, when placed; saves and sends it. Server thread. */
+    void placedFacing(Direction facing) {
+        if (facing.getAxis().isHorizontal() && facing != front) {
+            front = facing;
+            setChanged();
+            sendUpdate();
+        }
+    }
+
+    /** The player's label for the vat; {@link MachineLabel#NONE} for none. */
+    public MachineLabel label() {
+        return label;
+    }
+
+    /** Sets the label, from the screen's Label tab; saves. Server thread. */
+    public void setLabel(MachineLabel value) {
+        if (!value.equals(label)) {
+            label = value;
+            setChanged();
+        }
+    }
+
+    private void sendUpdate() {
+        Level at = level;
+        if (at instanceof ServerLevel) {
+            updatesSent++;
+            at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     @Override
@@ -631,9 +727,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         };
     }
 
-    /** The filter and rate the block's item keeps; empty when they are a new vat's. */
+    /** The filter, rate, display, redstone mode and label the block's item keeps; empty when they are a new vat's. */
     public Optional<VatSettings> settings() {
-        VatSettings settings = new VatSettings(filter, chosenRate);
+        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), redstone.overflow(),
+                label);
         return settings.isDefault() ? Optional.empty() : Optional.of(settings);
     }
 
@@ -864,6 +961,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
                 placedAt = server.getGameTime();
                 setChanged();
             }
+            redstone.start(server, worldPosition);
             // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab.
             LabTubes.neighbourChanged(server, worldPosition);
         }
@@ -932,6 +1030,13 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        if (!display.isDefault()) {
+            out.store(DISPLAY, MachineDisplay.CODEC, display);
+        }
+        redstone.save(SaveViews.output(out.child(REDSTONE)));
+        if (!label.isEmpty()) {
+            out.store(LABEL, MachineLabel.CODEC, label);
+        }
     }
 
     /** What to draw in the vat, from the last update on a client; the server reads {@link #grows()}. */
@@ -939,10 +1044,20 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         return Optional.ofNullable(shown);
     }
 
-    /** What grows ({@link #grows()}) and the panel only; the vat's state stays on the server. */
+    /**
+     * What grows ({@link #grows()}), the panel, the display and the front only; the vat's state stays on the server.
+     */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
+        if (!display.isDefault()) {
+            CompoundTag shownDisplay = new CompoundTag();
+            display.write(shownDisplay);
+            tag.put(DISPLAY, shownDisplay);
+        }
+        if (front != Direction.NORTH) {
+            tag.putByte(FRONT, (byte) front.get3DDataValue());
+        }
         grows().ifPresent(id -> tag.putString(SHOWN, id.toString()));
         if (mineral().isPresent()) {
             // The first update of a vat that never ran has no panel yet.
@@ -958,6 +1073,13 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         shown = tag.contains(SHOWN) ? ResourceLocation.tryParse(tag.getString(SHOWN)) : null;
         shownPanel = shown != null && tag.contains(PANEL) ? MineralPanel.read(tag.getCompound(PANEL)) : null;
+        display = tag.contains(DISPLAY) ? MachineDisplay.read(tag.getCompound(DISPLAY)) : MachineDisplay.DEFAULT;
+        front = readFront(tag.getByte(FRONT));
+    }
+
+    private static Direction readFront(int value) {
+        Direction read = Direction.from3DDataValue(value);
+        return read.getAxis().isHorizontal() ? read : Direction.NORTH;
     }
 
     @Override
@@ -982,6 +1104,9 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (owner.isOwned()) {
             out.store(OWNER, UUIDUtil.CODEC, owner.owner());
         }
+        if (front != Direction.NORTH) {
+            out.putInt(FRONT, front.get3DDataValue());
+        }
     }
 
     @Override
@@ -991,6 +1116,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
         filter = in.read(FILTER, FILTER_CODEC).orElse(GelVat.NO_FILTER);
         chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        display = in.read(DISPLAY, MachineDisplay.CODEC).orElse(MachineDisplay.DEFAULT);
+        in.child(REDSTONE).map(SaveViews::input).ifPresent(redstone::load);
+        label = in.read(LABEL, MachineLabel.CODEC).orElse(MachineLabel.NONE);
+        front = readFront(Nbt.getIntOr(in, FRONT, Direction.NORTH.get3DDataValue()));
         // Read after the slots, whose load starts a fresh cycle.
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);

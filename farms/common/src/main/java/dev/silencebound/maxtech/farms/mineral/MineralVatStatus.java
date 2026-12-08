@@ -15,6 +15,8 @@ public enum MineralVatStatus implements MenuStatus {
     NO_LAB("no_lab", Tone.WARN),
     /** The lab already has the server's most specimen blocks ({@code limits.maxVatsPerLab}). */
     LAB_FULL("lab_full", Tone.ERROR),
+    /** The redstone mode keeps the vat from running. */
+    REDSTONE_OFF("redstone_off", Tone.OFF),
     /** The team of the vat's owner has not researched growing this mineral. */
     NEEDS_RESEARCH("needs_research", Tone.ERROR),
     /** The hub's tank holds no medium. */
@@ -51,6 +53,9 @@ public enum MineralVatStatus implements MenuStatus {
         }
         if (lab.isOverVatLimit(vat)) {
             return LAB_FULL;
+        }
+        if (!vat.redstone().allowsRun() && !vat.redstone().pulseRunning()) {
+            return REDSTONE_OFF;
         }
         if (vat.isMineralLocked()) {
             return NEEDS_RESEARCH;

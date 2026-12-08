@@ -80,6 +80,16 @@ public final class BioForgeBlock extends Block implements EntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /** The forge's redstone control reads the signal at the forge. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,
+            boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighbor, from, movedByPiston);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BioForgeBlockEntity forge) {
+            forge.redstone().neighbourChanged(level, pos);
+        }
+    }
+
     /** The loot table's forge, carrying what it holds. */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {

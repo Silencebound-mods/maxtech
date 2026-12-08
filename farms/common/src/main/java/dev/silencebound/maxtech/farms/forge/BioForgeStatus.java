@@ -13,7 +13,9 @@ public enum BioForgeStatus implements MenuStatus {
     /** A smelt needs fuel and the fuel slot holds no biomass; the smelt keeps its progress. */
     NO_FUEL("no_fuel", Tone.WARN),
     /** The result or byproduct slot has no room for the smelt's outputs. */
-    OUTPUT_FULL("output_full", Tone.WARN);
+    OUTPUT_FULL("output_full", Tone.WARN),
+    /** The redstone mode keeps the forge from running; a smelt keeps its progress. */
+    REDSTONE_OFF("redstone_off", Tone.OFF);
 
     /** The prefix of every state's lang key. */
     public static final String KEY_PREFIX = "gui.maxtech_farms.bio_forge.status";

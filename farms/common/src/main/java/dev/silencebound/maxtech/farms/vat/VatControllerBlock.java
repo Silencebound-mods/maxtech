@@ -98,6 +98,19 @@ public final class VatControllerBlock extends Block implements EntityBlock {
         }
     }
 
+    /** The vat's redstone control reads the signal at the controller (owner 2026-12-08). */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,
+            boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighbor, from, movedByPiston);
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof VatControllerBlockEntity controller) {
+            GelVat vat = controller.coreVat().orElse(null);
+            if (vat != null && vat.isAlive()) {
+                vat.redstone().neighbourChanged(level, pos);
+            }
+        }
+    }
+
     /** The vat drops its specimen and cards here before Lib hears of the break, while it is still this block's. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {

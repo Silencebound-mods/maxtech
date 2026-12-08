@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineTabs;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.dev.Showcase;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
@@ -165,6 +168,28 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
         add("gui.maxtech_farms.gel_vat.status.running", "Culturing");
+        add("gui.maxtech_farms.gel_vat.status.redstone_off", "Off by redstone");
+        add(MachineTabs.HOLOGRAM_TAB_KEY, "Hologram");
+        add(MachineTabs.HOLOGRAM_HEADER_KEY, "Shown in the world");
+        add(MachineTabs.SHOW_KEY, "Show");
+        add(MachineTabs.SHOW_KEY + ".hint", "A status panel over the machine");
+        add(MachineTabs.MODE_KEY, "Mode");
+        add(MachineTabs.SIDE_KEY, "Side");
+        add(MachineTabs.SIDE_KEY + ".hint", "Left and right as seen facing the front");
+        add(HologramMode.LOOKED_AT.translationKey(), "Looked at");
+        add(HologramMode.LOOKED_AT.translationKey() + ".hint", "Lit while you look at it, about 1 s after");
+        add(HologramMode.ALWAYS.translationKey(), "Always");
+        add(HologramMode.ALWAYS.translationKey() + ".hint", "Lit all the time");
+        add(PanelSide.FRONT.translationKey(), "Front");
+        add(PanelSide.LEFT.translationKey(), "Left");
+        add(PanelSide.RIGHT.translationKey(), "Right");
+        add(PanelSide.BACK.translationKey(), "Back");
+        add(MachineTabs.MACHINE_TAB_KEY, "Machine");
+        add(MachineTabs.MACHINE_HEADER_KEY, "Machine");
+        add(MachineTabs.REDSTONE_KEY, "Redstone");
+        add(MachineTabs.OVERFLOW_KEY, "Extra pulses");
+        add(MachineTabs.INSIDE_KEY, "Inside view");
+        add(MachineTabs.INSIDE_KEY + ".hint", "Shows what grows inside; off saves frame time");
         add(VatPanelLines.CLASS_KEY, "%s · Gen %s");
         add(VatPanelLines.GROWTH_KEY, "Growth");
         add(VatPanelLines.GAIN_KEY, "Gain");

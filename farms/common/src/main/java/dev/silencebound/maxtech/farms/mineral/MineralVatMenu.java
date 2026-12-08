@@ -15,6 +15,8 @@ import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
+import dev.silencebound.maxtech.farms.machine.MachineTabs;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
@@ -31,8 +33,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The mineral vat's screen, laid out as the gel vat's ({@link VatMenu}): the culture slot, the four upgrade slots, the
  * drop filter, the status line, how many cards still need research, chance, cycle time and cost per cycle, the rate
- * switch and the player's inventory. Like the gel vat's, two definitions: {@link #SWITCH} with the rate switch and
- * {@link #LOCKED} without it, for packs that lock the rate. The handles are public for tests.
+ * switch and the player's inventory, with the Hologram, Machine, Label and Guide side tabs ({@link MachineTabs}). Like
+ * the gel vat's, two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs that
+ * lock the rate. The handles are public for tests.
  */
 public final class MineralVatMenu {
     public static final String CULTURE_KEY = "gui.maxtech_farms.mineral_vat.culture";
@@ -69,6 +72,9 @@ public final class MineralVatMenu {
     public final EnumValue<MineralVatTank> tank;
     public final EnumValue<MineralVatNote> note;
     public final @Nullable CycleAction<RateMode> rateSwitch;
+    public final MachineTabs.Hologram hologram;
+    public final MachineTabs.Machine machine;
+    public final LabelValue label;
 
     public final MenuDefinition<MineralVatBlockEntity> definition;
 
@@ -99,6 +105,12 @@ public final class MineralVatMenu {
             Layout rateNode = action == null
                     ? Layout.spacer(INFO_WIDTH, Layout.BUTTON_HEIGHT)
                     : Layout.cycleButton(action, VatMenu.RATE_KEY, INFO_WIDTH);
+            h.hologram = MachineTabs.hologramTab(m, MineralVatBlockEntity::display, MineralVatBlockEntity::setDisplay);
+            h.machine = MachineTabs.machineTab(m, MineralVatBlockEntity::redstone, MineralVatBlockEntity::display,
+                    MineralVatBlockEntity::setDisplay);
+            h.label = m.labelTab(MachineTabs.LABEL_ORDER, MineralVatBlockEntity::label,
+                    MineralVatBlockEntity::setLabel);
+            m.guideTab(MachineTabs.GUIDE_ORDER, MachineTabs.GUIDE, MachineTabs.guidePage("mineral_vat"));
             m.shiftClick(h.specimen, h.upgrades);
             m.validWhile(MineralVatMenu::stillValid);
             m.theme(HubMenu.THEME);
@@ -149,6 +161,9 @@ public final class MineralVatMenu {
         tank = h.tank;
         note = h.note;
         rateSwitch = h.rateSwitch;
+        hologram = h.hologram;
+        machine = h.machine;
+        label = h.label;
     }
 
     /** Registers both definitions' menu types; once, during mod construction. */
@@ -223,5 +238,8 @@ public final class MineralVatMenu {
         EnumValue<MineralVatNote> note;
         @Nullable
         CycleAction<RateMode> rateSwitch;
+        MachineTabs.Hologram hologram;
+        MachineTabs.Machine machine;
+        LabelValue label;
     }
 }

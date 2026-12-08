@@ -4,6 +4,16 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
+import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
+import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
+import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
+import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
+import java.util.EnumSet;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeInput;
@@ -22,6 +32,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.CombinedResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.RangedResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
@@ -40,6 +51,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,7 +68,14 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * A smelt burns fuel only while it runs: without a recipe, without room or without biomass the burn pauses and the
  * smelt keeps its progress. Inputs stay in their slots until the smelt ends; then one root transaction takes them and
- * puts the result and byproduct into their slots, all or nothing. Time while unloaded never counts. Server thread only.
+ * puts the result and byproduct into their slots, all or nothing. Time while unloaded never counts.
+ * <p>
+ * The screen's Sides tab sets per face whether pipes and hoppers may put items in ("In": the inputs and the biomass,
+ * each item into the slot that takes it) or take results out ("Out"), or neither; by default the top and the sides are
+ * In and the bottom is Out (owner 2026-12-08). Biomass, which is also a flux, fills the fuel slot before an input. The
+ * faces only expose the inventory: the forge never pushes or pulls by itself, so its {@link TransferPort} only holds
+ * the face settings and is never started. A redstone mode ({@link RedstoneControl}) can stop it, and in Pulse each
+ * pulse starts one smelt; a stopped smelt keeps its progress. Server thread only.
  */
 public final class BioForgeBlockEntity extends BlockEntity {
     /** The first input slot. */
@@ -80,6 +99,11 @@ public final class BioForgeBlockEntity extends BlockEntity {
     private static final String BURN_LEFT = "burn_left";
     private static final String BURN_TOTAL = "burn_total";
     private static final String RECIPE = "recipe";
+    private static final String SIDES = "sides";
+    private static final String REDSTONE = "redstone";
+    private static final String LABEL = "label";
+    /** New forges' faces: the top and the four sides In, the bottom Out. */
+    public static final PortSettings DEFAULT_SIDES = defaultSides();
 
     private final ItemSlots slots = ItemSlots.builder(SIZE)
             .input(INPUT_FIRST, INPUT_FIRST + 1, stack -> acceptsInput(INPUT_FIRST, stack))
@@ -88,6 +112,12 @@ public final class BioForgeBlockEntity extends BlockEntity {
     private final MachineRecipePlan plan = new MachineRecipePlan(INPUTS, 0);
     private final Input input = new Input();
     private final Task task = new Task();
+    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake, true);
+    /** The face settings of the Sides tab; never started, see the class comment. */
+    private final TransferPort port = TransferPorts.builder()
+            .items(slots, EnumSet.of(PortFaceMode.PUSH, PortFaceMode.PULL)).defaults(DEFAULT_SIDES)
+            .onSettingsChanged(this::sidesChanged).build();
+    private MachineLabel label = MachineLabel.NONE;
     private final MachineRecipeLookup lookup = new MachineRecipeLookup(BioForgeRecipes.TYPE,
             recipe -> BioForgeRecipes.adjust(recipe, smeltTicksSource()));
     private Function<ServerLevel, TaskGroup> groups = FarmsTasks::group;
@@ -107,7 +137,7 @@ public final class BioForgeBlockEntity extends BlockEntity {
     /** Game time of the last step while a smelt runs; -1 while none runs, so a sleep never counts. */
     private long lastStep = -1;
     private boolean lookUp = true;
-    /** The capability's views: all, top, sides, bottom; made on first use. */
+    /** The capability's views: all, the In faces' (inputs and biomass), the Out faces' (results); made on first use. */
     private ResourceHandler<ItemResource> @Nullable [] sides;
     /** Set while the task runs, so its own slot changes do not wake it again. */
     private boolean working;
@@ -163,10 +193,11 @@ public final class BioForgeBlockEntity extends BlockEntity {
     }
 
     /**
-     * The item capability by side, as on a furnace: inputs from above, biomass from the sides, result and byproduct out
-     * below; all slots (by role) without a side. Lib's handlers, so moves take part in transactions.
+     * The item capability by side, set in the Sides tab: an In face takes inputs and biomass, an Out face gives the
+     * result and byproduct, an off face has none (null); all slots (by role) without a side. Lib's handlers, so moves
+     * take part in transactions.
      */
-    public ResourceHandler<ItemResource> itemHandler(@Nullable Direction side) {
+    public @Nullable ResourceHandler<ItemResource> itemHandler(@Nullable Direction side) {
         ResourceHandler<ItemResource>[] views = sides;
         if (views == null) {
             ResourceHandler<ItemResource> all = HubHandlers.playerItems(slots);
@@ -176,17 +207,61 @@ public final class BioForgeBlockEntity extends BlockEntity {
         if (side == null) {
             return views[0];
         }
-        return switch (side) {
-            case UP -> views[1];
-            case DOWN -> views[3];
-            default -> views[2];
+        return switch (port.settings().mode(ResourceTypes.ITEM, side)) {
+            case PULL -> views[1];
+            case PUSH -> views[2];
+            case OFF -> null;
         };
     }
 
     @SuppressWarnings("unchecked") // a generic array of handlers over the same slots
     private static ResourceHandler<ItemResource>[] newViews(ResourceHandler<ItemResource> all) {
-        return new ResourceHandler[]{all, RangedResourceHandler.of(all, INPUT_FIRST, INPUT_FIRST + INPUTS),
-                RangedResourceHandler.ofSingleIndex(all, FUEL), RangedResourceHandler.of(all, RESULT, SIZE)};
+        // The fuel slot first: biomass is also a flux, and a pipe's biomass should burn before it fills an input.
+        ResourceHandler<ItemResource> in = new CombinedResourceHandler<>(
+                List.of(RangedResourceHandler.ofSingleIndex(all, FUEL),
+                        RangedResourceHandler.of(all, INPUT_FIRST, INPUT_FIRST + INPUTS)));
+        return new ResourceHandler[]{all, in, RangedResourceHandler.of(all, RESULT, SIZE)};
+    }
+
+    private static PortSettings defaultSides() {
+        PortSettings settings = PortSettings.EMPTY;
+        for (Direction face : Direction.values()) {
+            settings = settings.withMode(ResourceTypes.ITEM, face,
+                    face == Direction.DOWN ? PortFaceMode.PUSH : PortFaceMode.PULL);
+        }
+        return settings;
+    }
+
+    /** The Sides tab's face settings; the screen sets them. */
+    public TransferPort port() {
+        return port;
+    }
+
+    /** The redstone mode and the signal at the forge. Server thread. */
+    public RedstoneControl redstone() {
+        return redstone;
+    }
+
+    /** The player's label for the forge; {@link MachineLabel#NONE} for none. */
+    public MachineLabel label() {
+        return label;
+    }
+
+    /** Sets the label, from the screen's Label tab; saves. Server thread. */
+    public void setLabel(MachineLabel value) {
+        if (!value.equals(label)) {
+            label = value;
+            setChanged();
+        }
+    }
+
+    /** A face changed in the Sides tab: pipes and hoppers ask for the capability again. */
+    private void sidesChanged() {
+        setChanged();
+        Level at = level;
+        if (at != null && !at.isClientSide()) {
+            at.invalidateCapabilities(worldPosition);
+        }
     }
 
     /**
@@ -325,7 +400,11 @@ public final class BioForgeBlockEntity extends BlockEntity {
         RecipeHolder<MachineRecipe> holder = current;
         if (holder == null) {
             resetSmelt();
+            redstone.runEnded();
             return pause(input.isEmpty() ? BioForgeStatus.IDLE : BioForgeStatus.NO_RECIPE);
+        }
+        if (!mayRun()) {
+            return pause(BioForgeStatus.REDSTONE_OFF);
         }
         MachineRecipe recipe = holder.value();
         int total = recipe.duration();
@@ -342,10 +421,14 @@ public final class BioForgeBlockEntity extends BlockEntity {
             }
             progress = 0;
             setChanged();
+            redstone.runEnded();
             resolve(at);
             holder = current;
             if (holder == null) {
                 return pause(input.isEmpty() ? BioForgeStatus.IDLE : BioForgeStatus.NO_RECIPE);
+            }
+            if (!mayRun()) {
+                return pause(BioForgeStatus.REDSTONE_OFF);
             }
             recipe = holder.value();
             total = recipe.duration();
@@ -361,6 +444,14 @@ public final class BioForgeBlockEntity extends BlockEntity {
         setLit(true);
         int delay = Math.min(burnLeft, total - progress);
         return Math.max(ScheduledTask.NEXT_TICK, delay);
+    }
+
+    /**
+     * Whether the redstone mode lets the smelt go on or start. In Pulse a smelt that started on a pulse keeps going,
+     * and the next one takes the next waiting pulse.
+     */
+    private boolean mayRun() {
+        return redstone.pulseRunning() || redstone.tryStartRun();
     }
 
     /** Burns one biomass from the fuel slot; false when the slot holds none. */
@@ -475,7 +566,9 @@ public final class BioForgeBlockEntity extends BlockEntity {
                 return false;
             }
         }
-        return slots.overflow().isEmpty() && progress() == 0 && burnLeft() <= 0;
+        return slots.overflow().isEmpty() && progress() == 0 && burnLeft() <= 0
+                && redstone.mode() == RedstoneMode.IGNORE && redstone.overflow() == PulseOverflow.DROP
+                && label.isEmpty() && port.settings().equals(DEFAULT_SIDES);
     }
 
     /** The forge's item with what it holds, for drops. */
@@ -496,6 +589,7 @@ public final class BioForgeBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel server) {
+            redstone.start(server, worldPosition);
             start(server);
         }
     }
@@ -532,6 +626,11 @@ public final class BioForgeBlockEntity extends BlockEntity {
         if (id != null && done > 0) {
             forge.putString(RECIPE, id.toString());
         }
+        port.save(SaveViews.output(out.child(SIDES)));
+        redstone.save(SaveViews.output(out.child(REDSTONE)));
+        if (!label.isEmpty()) {
+            out.store(LABEL, MachineLabel.CODEC, label);
+        }
     }
 
     @Override
@@ -545,6 +644,9 @@ public final class BioForgeBlockEntity extends BlockEntity {
         burnTotal = forge == null ? 0 : Math.max(burnLeft, forge.getIntOr(BURN_TOTAL, 0));
         String saved = forge == null ? "" : forge.getStringOr(RECIPE, "");
         savedRecipe = saved.isEmpty() ? null : ResourceLocation.tryParse(saved);
+        in.child(SIDES).map(SaveViews::input).ifPresent(port::load);
+        in.child(REDSTONE).map(SaveViews::input).ifPresent(redstone::load);
+        label = in.read(LABEL, MachineLabel.CODEC).orElse(MachineLabel.NONE);
         current = null;
         lastStep = -1;
         lookUp = true;

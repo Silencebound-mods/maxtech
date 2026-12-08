@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.lab.LabPass;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.MobRolls;
@@ -17,6 +18,9 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.multiblock.Need;
 import it.unimi.dsi.fastutil.longs.LongCollection;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -111,6 +115,9 @@ public final class GelVat implements Owned, LabSpecimen {
     private static final String BUILD = "build";
     /** The placing player's UUID; the same key and form as the owner FM2's first builds saved. */
     private static final String OWNER = "owner";
+    private static final String DISPLAY = "display";
+    private static final String REDSTONE = "redstone";
+    private static final String LABEL = "label";
 
     /** Lang key of the line for a cage of the wrong size; args: the mob, the size it needs. */
     public static final String NEEDS_SIZE_KEY = "gui.maxtech_farms.gel_vat.need.size";
@@ -147,6 +154,12 @@ public final class GelVat implements Owned, LabSpecimen {
     private long nextRoll = -1;
     /** The rate the player chose; {@link #rateMode()} is the one the vat runs at. */
     private RateMode chosenRate = RateMode.NORMAL;
+    /** How the vat shows in the world: its hologram panel and inside view. */
+    private MachineDisplay display = MachineDisplay.DEFAULT;
+    /** The player's label for the vat. */
+    private MachineLabel label = MachineLabel.NONE;
+    /** The redstone mode and the signal at the controller, read there (owner 2026-12-08). */
+    private final RedstoneControl redstone = new RedstoneControl(this::markChanged, this::redstoneChanged, true);
     /**
      * Whether the vat's current cycle runs boosted, as the lab decided when it started; saved with the cycle (and, like
      * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
@@ -286,9 +299,20 @@ public final class GelVat implements Owned, LabSpecimen {
         return core;
     }
 
+    /** Rolls only while the redstone mode lets it run, and while {@link MobRolls#readyToRoll} says so. */
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return MobRolls.readyToRoll(this, pass);
+        return MobRolls.readyToRoll(this, pass) && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
+    @Override
+    public boolean continueCycle() {
+        if (redstone.mode() != RedstoneMode.PULSE) {
+            return true;
+        }
+        redstone.runEnded();
+        return redstone.tryStartRun();
     }
 
     @Override
@@ -1106,16 +1130,72 @@ public final class GelVat implements Owned, LabSpecimen {
         }
     }
 
-    /** The filter and rate the controller's item keeps for this vat; empty when they are a new vat's. */
+    /**
+     * The filter, rate, display, redstone mode and label the controller's item keeps for this vat; empty when they are
+     * a new vat's.
+     */
     public Optional<VatSettings> settings() {
-        VatSettings settings = new VatSettings(filter, chosenRate);
+        VatSettings settings = new VatSettings(filter, chosenRate, display, redstone.mode(), redstone.overflow(),
+                label);
         return settings.isDefault() ? Optional.empty() : Optional.of(settings);
     }
 
-    /** Takes the filter and rate a controller's item kept, for the vat of the placed controller. */
+    /** Takes the settings a controller's item kept, for the vat of the placed controller. */
     void applySettings(VatSettings settings) {
         setFilter(settings.filter());
         setChosenRate(settings.rate());
+        setDisplay(settings.display());
+        redstone.setMode(settings.redstone());
+        redstone.setOverflow(settings.overflow());
+        setLabel(settings.label());
+    }
+
+    /** How the vat shows in the world: its hologram panel and inside view. */
+    public MachineDisplay display() {
+        return display;
+    }
+
+    /** Sets how the vat shows in the world, from its screen; saves and sends it to clients. Server thread. */
+    public void setDisplay(MachineDisplay value) {
+        if (value.equals(display)) {
+            return;
+        }
+        display = value;
+        markChanged();
+        ServerLevel current = level;
+        if (current != null && alive && pending == null) {
+            VatCage.showLook(current, this, true);
+        }
+    }
+
+    /** The player's label for the vat; {@link MachineLabel#NONE} for none. */
+    public MachineLabel label() {
+        return label;
+    }
+
+    /** Sets the label, from the screen's Label tab; saves. Server thread. */
+    public void setLabel(MachineLabel value) {
+        if (!value.equals(label)) {
+            label = value;
+            markChanged();
+        }
+    }
+
+    /** The vat's redstone mode and the signal at its controller. Server thread. */
+    public RedstoneControl redstone() {
+        return redstone;
+    }
+
+    /**
+     * The redstone mode or signal changed whether the vat may run: a vat that stops drops its cycle, so it starts a
+     * fresh one when it may run again, and the lab and the cage look again.
+     */
+    private void redstoneChanged() {
+        // In Pulse a run that started keeps its cycle whatever the signal does.
+        if (redstone.mode() == RedstoneMode.PULSE ? !redstone.pulseRunning() : !redstone.allowsRun()) {
+            setNextRoll(-1);
+        }
+        changed();
     }
 
     /** The vat's tag: slots, filter, cycle, rate, owner, place in a lab's order. */
@@ -1141,6 +1221,13 @@ public final class GelVat implements Owned, LabSpecimen {
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        if (!display.isDefault()) {
+            out.store(DISPLAY, MachineDisplay.CODEC, display);
+        }
+        redstone.save(SaveViews.output(out.child(REDSTONE)));
+        if (!label.isEmpty()) {
+            out.store(LABEL, MachineLabel.CODEC, label);
+        }
         ServerLevel current = level;
         int build = current == null || panel.mob() == null ? VatPanel.WHOLE : panel.frozenBuild(current.getGameTime());
         if (build != VatPanel.WHOLE) {
@@ -1155,6 +1242,9 @@ public final class GelVat implements Owned, LabSpecimen {
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
         chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        display = in.read(DISPLAY, MachineDisplay.CODEC).orElse(MachineDisplay.DEFAULT);
+        in.child(REDSTONE).map(SaveViews::input).ifPresent(redstone::load);
+        label = in.read(LABEL, MachineLabel.CODEC).orElse(MachineLabel.NONE);
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);
         long savedAt = Nbt.getLongOr(in, PLACED_AT, -1);
         if (savedAt >= 0) {

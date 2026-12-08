@@ -3,7 +3,11 @@ package dev.silencebound.maxtech.farms.forge;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
+import dev.silencebound.maxtech.farms.machine.MachineTabs;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
+import dev.silencebound.maxtech.lib.api.menu.LabelValue;
+import dev.silencebound.maxtech.lib.api.menu.PortValue;
+import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
@@ -14,7 +18,9 @@ import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
 /**
  * The bio-forge's screen: the two input slots over the flame and the biomass slot, the progress arrow, the result slot
  * and the byproduct slot, the status line with the smelts the fuel still gives, and the player's inventory.
- * Shift-clicked biomass goes to the fuel slot first, anything else to the inputs. The handles are public for tests.
+ * Shift-clicked biomass goes to the fuel slot first, anything else to the inputs. Side tabs: Machine (redstone), Sides,
+ * Label and Guide ({@link MachineTabs}); the forge has no hologram and nothing inside to draw. The handles are public
+ * for tests.
  */
 public final class BioForgeMenu {
     /** Lang key of the label over the inputs. */
@@ -34,6 +40,9 @@ public final class BioForgeMenu {
     public static final ProgressValue PROGRESS;
     public static final IntValue FUEL_SMELTS;
     public static final EnumValue<BioForgeStatus> STATUS;
+    public static final MachineTabs.Machine MACHINE;
+    public static final PortValue SIDES;
+    public static final LabelValue LABEL;
     public static final MenuDefinition<BioForgeBlockEntity> MENU;
 
     static {
@@ -49,6 +58,12 @@ public final class BioForgeMenu {
             handles.progress = m.progress(BioForgeBlockEntity::progress, BioForgeBlockEntity::progressTotal);
             handles.fuelSmelts = m.intValue(BioForgeBlockEntity::fuelSmelts);
             handles.status = m.enumValue(BioForgeStatus.class, BioForgeBlockEntity::status);
+            handles.machine = MachineTabs.machineTab(m, BioForgeBlockEntity::redstone, null, null);
+            handles.sides = m.port(BioForgeBlockEntity::port, ResourceTypes.ITEM);
+            m.sidesTab(MachineTabs.SIDES_ORDER, handles.sides);
+            handles.label = m.labelTab(MachineTabs.LABEL_ORDER, BioForgeBlockEntity::label,
+                    BioForgeBlockEntity::setLabel);
+            m.guideTab(MachineTabs.GUIDE_ORDER, MachineTabs.GUIDE, MachineTabs.guidePage("bio_forge"));
             m.shiftClick(handles.fuel, handles.inputs);
             m.theme(HubMenu.THEME);
             m.layout(Layout.column(Layout.row(Layout.column(Layout.SMALL_GAP, Layout.label(INPUTS_KEY, 2 * Layout.SLOT),
@@ -69,6 +84,9 @@ public final class BioForgeMenu {
         PROGRESS = handles.progress;
         FUEL_SMELTS = handles.fuelSmelts;
         STATUS = handles.status;
+        MACHINE = handles.machine;
+        SIDES = handles.sides;
+        LABEL = handles.label;
     }
 
     private BioForgeMenu() {
@@ -85,5 +103,8 @@ public final class BioForgeMenu {
         ProgressValue progress;
         IntValue fuelSmelts;
         EnumValue<BioForgeStatus> status;
+        MachineTabs.Machine machine;
+        PortValue sides;
+        LabelValue label;
     }
 }
