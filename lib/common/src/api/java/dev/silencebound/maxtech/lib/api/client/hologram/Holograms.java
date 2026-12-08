@@ -34,11 +34,13 @@ import org.joml.Vector3f;
  * still show; the buffers a {@link HologramPainter} receives already do this.
  * <p>
  * While the level draws its block entities, the draw methods only check the limits and queue the panel with a copy of
- * the pose; Lib draws the queue once all block entities are drawn, farthest panel first, so whatever a block entity
- * draws behind a panel (a sign's text) is already on screen and the panel blends over it. A painter therefore runs
- * after the draw call has returned and gets its state as the {@code content} handed to the draw call, not from fields
- * set around it. Outside level rendering (a guide scene, a screen) the draw methods draw at once. Client render thread
- * only; nothing allocates per frame once the queue has grown to the frame's panel count.
+ * the pose; Lib draws the queue once the whole level is drawn, farthest panel first, depth-tested against the solid
+ * level only (blocks, entities and block entities as they stood before translucent terrain). Whatever stands behind a
+ * panel, a sign's text, glass, water or particles, is then already on screen and the panel blends over it, while solid
+ * things in front still hide it. The trade-off: glass, water and particles in front of a panel do not cover it either.
+ * A painter therefore runs after the draw call has returned and gets its state as the {@code content} handed to the
+ * draw call, not from fields set around it. Outside level rendering (a guide scene, a screen) the draw methods draw at
+ * once. Client render thread only; nothing allocates per frame once the queue has grown to the frame's panel count.
  */
 @ApiStatus.Experimental
 public final class Holograms {
@@ -122,9 +124,8 @@ public final class Holograms {
 
     /**
      * Draws the queued panels into {@code buffers}, farthest from the camera first, empties the queue and draws at once
-     * until the next {@link #beginFrame}. Lib calls it once per frame after the level's block entities, with the
-     * level's buffer source; the model-view matrix still holds the camera's rotation then, as it did for the block
-     * entities.
+     * until the next {@link #beginFrame}. Lib calls it once per frame after the level, with the level's buffer source,
+     * the camera's rotation in the model-view matrix as for block entities and the solid level's depth in place.
      */
     @ApiStatus.Internal
     public static void flush(MultiBufferSource buffers) {

@@ -9,7 +9,7 @@ Api changes are marked **Api**.
 ### Fixed
 - Docs: `LabelFlyout` and `MenuDefinition.Builder.labelTab` say that the last label edit is lost when the server closes the menu first.
 - Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
-- Text and other block entity content behind a hologram panel (a sign) no longer draws over the panel: panels are drawn after the block entities, farthest first.
+- Signs, glass, water and particles behind a hologram panel no longer draw over the panel: panels are drawn after the level, farthest first, tested against the depth of the solid level only. Solid blocks and entities in front still hide a panel; glass and water in front no longer tint it.
 
 ### Changed
 - **Api** Holograms (experimental, Lib 0.62.0, breaking): during level rendering `Holograms.draw`, `drawItem` and `drawChart` queue the panel and Lib draws it after the block entities, so a painter runs after the draw call returns. `HologramPainter<T>` takes the content to draw as its first argument, handed to `draw(..., painter, content)` and `drawItem(..., label, content)`, instead of renderers keeping it in a field around the call.
