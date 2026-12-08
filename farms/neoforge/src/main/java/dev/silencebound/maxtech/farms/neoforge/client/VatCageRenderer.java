@@ -63,7 +63,7 @@ import org.jspecify.annotations.Nullable;
  * {@link VatView} (the mob, the panel's lines) in its controller's render data, made again only when the vat's values
  * change, so a frame allocates nothing of its own.
  */
-final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEntity>, HologramPainter {
+final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEntity>, HologramPainter<VatView> {
     private static final ResourceLocation GEL = MaxtechFarms.id("block/vat_gel");
     private static final ResourceLocation WHITE = MaxtechFarms.id("block/vat_collar");
     private static final ResourceLocation FLOOR = MaxtechFarms.id("block/vat_floor");
@@ -115,8 +115,6 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     private final ModelBounds bounds = new ModelBounds();
     /** Passes on only the mob's parts below the scan line. */
     private final ScanClip clip = new ScanClip();
-    /** The view {@link #paint} draws, set just before {@link Holograms#draw}. */
-    private @Nullable VatView current;
 
     VatCageRenderer(BlockEntityRendererProvider.Context context) {
         this.entities = context.getEntityRenderer();
@@ -184,20 +182,15 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
                 }
             }
             view.hologram.power(view.look.lit(display, looked, gameTime), gameTime);
-            current = view;
             Holograms.draw(poseStack, buffers, view.hologram, cx, cy, cz, ChunkPos.asLong(pos), gameTime + partialTick,
-                    this);
-            current = null;
+                    this, view);
         }
     }
 
     /** The panel's content: the lines of the vat being drawn. */
     @Override
-    public void paint(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
-        VatView view = current;
-        if (view != null) {
-            hologram.paint(view, pose, buffers, height, time);
-        }
+    public void paint(VatView view, PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
+        hologram.paint(view, pose, buffers, height, time);
     }
 
     /**

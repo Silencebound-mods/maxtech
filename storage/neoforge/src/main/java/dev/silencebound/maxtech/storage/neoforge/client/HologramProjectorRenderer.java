@@ -42,7 +42,10 @@ import org.jspecify.annotations.Nullable;
  * again only when the size changes, and the collector is made once per buffer source, so a frame allocates nothing.
  * Client render thread; vanilla and Blaze3D only.
  */
-final class HologramProjectorRenderer implements BlockEntityRenderer<HologramProjectorBlockEntity>, HologramPainter {
+final class HologramProjectorRenderer
+        implements
+            BlockEntityRenderer<HologramProjectorBlockEntity>,
+            HologramPainter<HologramProjectorRenderer.Projection> {
     /** Placement of the panel being drawn; render thread only. */
     private static final ProjectorGeometry GEOMETRY = new ProjectorGeometry();
     /** Ticks a pressed button panel stays lit up. */
@@ -50,12 +53,10 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
     private final Font font;
     private @Nullable MultiBufferSource collectorBuffers;
     private @Nullable SubmitNodeCollector collector;
-    /** What {@link #paint} draws, set just before {@link Holograms#draw}. */
-    private @Nullable Projection current;
-    private final HologramPainter labelPainter = this::paintLabel;
+    private final HologramPainter<Projection> labelPainter = this::paintLabel;
 
     /** One projector's panel and the frame its content is laid out in. */
-    private static final class Projection {
+    static final class Projection {
         final HologramPanel panel = new HologramPanel();
         ScreenPainter.Frame frame = new ScreenPainter.Frame(0, 0, 0, Direction.SOUTH, 1, 1, 0);
         @Nullable
@@ -108,14 +109,13 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
                 .scanlines(placement.scanlines()).power(projector.shown(), gameTime)
                 .highlighted(HologramClient.hovered(projector, geometry) || pressed(projector, gameTime));
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        current = projection;
-        prepareCollector(buffers);
         double cx = camera.x - pos.getX();
         double cy = camera.y - pos.getY();
         double cz = camera.z - pos.getZ();
         long chunk = ChunkPos.asLong(pos);
         switch (placement.style()) {
-            case PANEL, BUTTON -> Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this);
+            case PANEL, BUTTON ->
+                Holograms.draw(pose, buffers, projection.panel, cx, cy, cz, chunk, time, this, projection);
             case ITEM -> {
                 Item item = rules.item().isPresent() ? rules.item().get() : ProjectionData.item(settings, view);
                 if (item == null) {
@@ -129,7 +129,7 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
                     projection.label = Component.literal(AmountFormat.compact(value)).getVisualOrderText();
                 }
                 Holograms.drawItem(pose, buffers, projection.panel, projection.stack, cx, cy, cz, chunk, time,
-                        labelPainter);
+                        labelPainter, projection);
             }
             case CHART -> {
                 // The chart's points may be the value's window; Lib draws it without a painter to sample in.
@@ -142,7 +142,6 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
                 Holograms.drawChart(pose, buffers, projection.panel, projection.chart, cx, cy, cz, chunk, time);
             }
         }
-        current = null;
     }
 
     /** Whether a button panel was pressed within the last {@link #PRESS_TICKS} ticks. */
@@ -170,26 +169,28 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
         return made;
     }
 
-    /** One collector per buffer source: vanilla hands block entity renderers the same one every frame. */
+    /** One collector per buffer source: Lib hands painters the same one every frame. */
     // Identity says whether the buffers are the ones the collector writes into.
     @SuppressWarnings("ReferenceEquality")
-    private void prepareCollector(MultiBufferSource buffers) {
-        if (collectorBuffers != buffers || collector == null) {
+    private SubmitNodeCollector collector(MultiBufferSource buffers) {
+        SubmitNodeCollector made = collector;
+        if (collectorBuffers != buffers || made == null) {
             collectorBuffers = buffers;
-            collector = SubmitNodeCollector.of(buffers, font, false);
+            made = SubmitNodeCollector.of(buffers, font, false);
+            collector = made;
         }
+        return made;
     }
 
     /** The panel's content: what a display with the lead's settings shows, laid out in the panel's plane. */
     @Override
-    public void paint(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
-        Projection projection = current;
-        SubmitNodeCollector target = collector;
-        DisplayView view = projection == null ? null : projection.view;
-        if (projection != null && target != null && view != null) {
+    public void paint(Projection projection, PoseStack pose, MultiBufferSource buffers, float width, float height,
+            float time) {
+        DisplayView view = projection.view;
+        if (view != null) {
             // Sampled here, past the distance and per-chunk cut-offs.
             sample(projection, view);
-            ScreenPainter.submit(pose, target, font, projection.frame, view, projection.settings, time);
+            ScreenPainter.submit(pose, collector(buffers), font, projection.frame, view, projection.settings, time);
         }
     }
 
@@ -206,12 +207,11 @@ final class HologramProjectorRenderer implements BlockEntityRenderer<HologramPro
     }
 
     /** The value under a spinning render, centred in its strip. */
-    private void paintLabel(PoseStack pose, MultiBufferSource buffers, float width, float height, float time) {
-        Projection projection = current;
-        SubmitNodeCollector target = collector;
-        if (projection != null && target != null && projection.labelValue != Long.MIN_VALUE) {
-            ScreenPainter.text(pose, target, font, projection.label, width / 2, height * 0.15F, height * 0.7F,
-                    0xFF000000 | projection.panel.colour(), true, width);
+    private void paintLabel(Projection projection, PoseStack pose, MultiBufferSource buffers, float width, float height,
+            float time) {
+        if (projection.labelValue != Long.MIN_VALUE) {
+            ScreenPainter.text(pose, collector(buffers), font, projection.label, width / 2, height * 0.15F,
+                    height * 0.7F, 0xFF000000 | projection.panel.colour(), true, width);
         }
     }
 
