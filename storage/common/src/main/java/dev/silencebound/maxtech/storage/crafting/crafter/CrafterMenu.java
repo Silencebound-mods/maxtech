@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.crafting.crafter;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.api.crafting.Worker;
 import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -66,7 +66,7 @@ public final class CrafterMenu extends AbstractContainerMenu implements LabelMen
         }
         // The card slots show in the screen's upgrades flyout, as a port's do.
         for (int i = 0; i < cardSlots; i++) {
-            addSlot(new UpgradeSlot(cards, i, DeviceTabLayout.slotX(WIDTH, i), DeviceTabLayout.slotY(i), cardsShown));
+            addSlot(new UpgradeSlot(cards, i, SideTabLayout.slotX(WIDTH, i), SideTabLayout.slotY(i), cardsShown));
         }
         for (int i = 0; i < SLOTS; i++) {
             data[i] = crafter == null ? DataSlot.standalone() : live(crafter.worker(), i);

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.text.TextFit;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs.Rect;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs.Rect;
 import java.util.List;
 import java.util.function.ToIntFunction;
 import net.minecraft.network.chat.Component;

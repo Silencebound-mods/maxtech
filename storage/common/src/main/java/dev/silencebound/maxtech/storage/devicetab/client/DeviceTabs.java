@@ -2,21 +2,23 @@ package dev.silencebound.maxtech.storage.devicetab.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.LabelFlyout;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SettingsFlyout;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.TabColumn;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTab;
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.storage.label.LabelContent;
+import dev.silencebound.maxtech.storage.label.LabelCopy;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.material.DataCrystalContent;
 import dev.silencebound.maxtech.storage.network.ChannelShortage;
+import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.SwitchSource;
@@ -27,16 +29,10 @@ import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import dev.silencebound.maxtech.storage.tool.quarantine.QuarantineContent;
 import dev.silencebound.maxtech.storage.tool.tracepen.TracePenContent;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -46,9 +42,9 @@ import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A device screen's side tabs (B09 item 21b, owner decision 2026-10-18), built on Lib's {@link SideTabs}: in the fixed
- * order of {@link DeviceTab}, only the tabs the device has. A screen ({@link DeviceScreen}) declares them in its
- * constructor:
+ * A device screen's side tabs (B09 item 21b, owner decision 2026-10-18), Storage's set on Lib's {@link TabColumn}: in
+ * the fixed order of {@link DeviceTab}, only the tabs the device has. A screen ({@link DeviceScreen}) declares them in
+ * its constructor:
  * <ul>
  * <li>{@link #mode()}: the device's own settings as {@link SettingsFlyout} rows, plus {@link #redstone}; the status
  * (running, turned off by logic, paused by load shedding, offline for channels) and the power priority follow on their
@@ -59,16 +55,15 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  * Problems show as a badge on the mode tab (else the first tab): offline for channels in red, the device's own
  * ({@link #badge}), logic or load shedding in amber. Tabs whose settings differ from the defaults carry the accent dot.
- * The set of tabs and of the mode flyout's rows is checked every tick ({@link #changed}); the screen lays itself out
- * again when it changes, keeping the open tab. Client only.
+ * Client only.
  */
-public final class DeviceTabs {
+public final class DeviceTabs extends TabColumn {
     private static final int STATUS_ASK_TICKS = 20;
 
     private final AbstractContainerMenu menu;
     private final boolean labelled;
     private final SettingsFlyout mode = new SettingsFlyout();
-    private final List<Spec> specs = new ArrayList<>(DeviceTab.values().length);
+    private final TabColumn.Entry modeTab;
     private BooleanSupplier modeChanged = () -> false;
     private IntSupplier deviceState = () -> 0;
     private Supplier<SideTabs.@Nullable Badge> deviceBuild = () -> null;
@@ -83,34 +78,56 @@ public final class DeviceTabs {
      */
     private SideTabs.@Nullable Badge shownBadge;
     private boolean statusAdded;
-    private @Nullable UpgradesFlyout upgrades;
-    private UpgradeSlot.@Nullable Shown upgradesShown;
-    private @Nullable SideTabs tabs;
-    private List<DeviceTab> shown = List.of();
-    private long signature = Long.MIN_VALUE;
+    /** The label last sent, so nothing is sent twice. */
+    private DeviceLabel sentLabel = DeviceLabel.NONE;
     private int ticks;
-    private int panelX;
-    private int panelY;
-    private int panelWidth;
-    private int panelHeight;
-    /** Every widget the tabs added to the screen (tab buttons and the open flyout's widgets). */
-    private final List<AbstractWidget> widgets = new ArrayList<>();
-    private int screenWidth;
-
-    /** One declared tab. */
-    private record Spec(DeviceTab tab, SideTabs.Flyout flyout, BooleanSupplier shown, BooleanSupplier changed) {
-    }
 
     /** Tabs for {@code menu}'s screen; for a {@link LabelMenu}, asks the server for the label and the status. */
     public DeviceTabs(AbstractContainerMenu menu) {
         this.menu = menu;
         this.labelled = menu instanceof LabelMenu;
+        this.modeTab = add(DeviceTab.MODE, mode).changed(() -> modeChanged.getAsBoolean());
+        badge(() -> shownBadge, modeTab);
         if (labelled) {
             LabelPayloads.forget();
             ask();
-            specs.add(new Spec(DeviceTab.LABEL, new LabelFlyout(menu), () -> true,
-                    () -> LabelPayloads.shownFor(menu.containerId) && !LabelPayloads.shown().isEmpty()));
+            add(DeviceTab.LABEL, labelFlyout())
+                    .changed(() -> LabelPayloads.shownFor(menu.containerId) && !LabelPayloads.shown().isEmpty());
         }
+    }
+
+    private TabColumn.Entry add(DeviceTab tab, SideTabs.Flyout flyout) {
+        return tab(tab.order(), icon(tab), Component.translatable(tab.titleKey()), flyout);
+    }
+
+    /**
+     * The label tab's flyout (M7C item 8): every change is sent at once ({@link LabelPayloads.Change}) unless it is the
+     * label sent last; the server trims the text and treats an empty one as no label. It starts from the label the
+     * server last showed. "Copy to all" copies the device's settings to the devices labelled the same.
+     */
+    private LabelFlyout labelFlyout() {
+        return new LabelFlyout(new LabelFlyout.Binding() {
+            @Override
+            public LabelFlyout.Label start() {
+                DeviceLabel label = LabelPayloads.shownFor(menu.containerId) ? LabelPayloads.shown() : DeviceLabel.NONE;
+                sentLabel = label;
+                return new LabelFlyout.Label(label.text(), label.colour());
+            }
+
+            @Override
+            public void change(LabelFlyout.Label label) {
+                DeviceLabel next = DeviceLabel.of(label.text(), label.colour());
+                if (next.equals(sentLabel)) {
+                    return;
+                }
+                sentLabel = next;
+                Platform.get().network().sendToServer(new LabelPayloads.Change(menu.containerId, next));
+            }
+        }).texts(Component.translatable(LabelContent.TITLE_KEY), Component.translatable(LabelContent.HINT_KEY),
+                Component.translatable(LabelContent.HELP_KEY)).maxLength(DeviceLabel.MAX_LENGTH)
+                .button(Component.translatable(LabelCopy.BUTTON_KEY), Component.translatable(LabelCopy.HINT_KEY),
+                        () -> !sentLabel.isEmpty(),
+                        () -> Platform.get().network().sendToServer(new LabelCopy.Copy(menu.containerId)));
     }
 
     private void ask() {
@@ -153,14 +170,14 @@ public final class DeviceTabs {
 
     /** The shared priority tab for a {@link PriorityMenu}, shown while {@code shown} is true. */
     public <M extends AbstractContainerMenu & PriorityMenu> DeviceTabs priority(M priorityMenu, BooleanSupplier shown) {
-        specs.add(new Spec(DeviceTab.PRIORITY, new PriorityFlyout<>(priorityMenu), shown,
-                () -> priorityMenu.priority() != 0 || !priorityMenu.prioritiesLinked()));
+        add(DeviceTab.PRIORITY, new PriorityFlyout<>(priorityMenu)).shown(shown)
+                .changed(() -> priorityMenu.priority() != 0 || !priorityMenu.prioritiesLinked());
         return this;
     }
 
     /** A priority tab with its own flyout (a stock keeper's rule priority). */
     public DeviceTabs priority(SideTabs.Flyout flyout, BooleanSupplier shown, BooleanSupplier changed) {
-        specs.add(new Spec(DeviceTab.PRIORITY, flyout, shown, changed));
+        add(DeviceTab.PRIORITY, flyout).shown(shown).changed(changed);
         return this;
     }
 
@@ -170,25 +187,14 @@ public final class DeviceTabs {
      */
     public DeviceTabs upgrades(List<Slot> slots, UpgradeSlot.Shown flag, @Nullable Supplier<@Nullable Component> note,
             IntSupplier noteColour) {
-        UpgradesFlyout flyout = new UpgradesFlyout(slots.size(),
-                () -> screenWidth - (panelX + panelWidth + DeviceTabLayout.CONTENT_RIGHT_OF_PANEL) - SideTabs.PAD, note,
-                noteColour);
-        upgrades = flyout;
-        upgradesShown = flag;
-        specs.add(new Spec(DeviceTab.UPGRADES, flyout, () -> !slots.isEmpty(), () -> {
-            for (Slot slot : slots) {
-                if (slot.hasItem()) {
-                    return true;
-                }
-            }
-            return false;
-        }));
+        upgrades(DeviceTab.UPGRADES.order(), icon(DeviceTab.UPGRADES),
+                Component.translatable(DeviceTab.UPGRADES.titleKey()), slots, flag, note, noteColour);
         return this;
     }
 
-    /** The access tab with {@code flyout}, shown while {@code shown} is true. */
+    /** The access tab with {@code flyout}, shown while {@code shown} is true and a row of it shows. */
     public DeviceTabs access(SettingsFlyout flyout, BooleanSupplier shown, BooleanSupplier changed) {
-        specs.add(new Spec(DeviceTab.ACCESS, flyout, () -> shown.getAsBoolean() && flyout.anyShown(), changed));
+        add(DeviceTab.ACCESS, flyout).shown(shown).changed(changed);
         return this;
     }
 
@@ -264,10 +270,6 @@ public final class DeviceTabs {
         Platform.get().network().sendToServer(new LabelPayloads.SetPowerPriority(menu.containerId, next));
     }
 
-    private SideTabs.@Nullable Badge shownBadge() {
-        return shownBadge;
-    }
-
     /**
      * The badge on the badge tab: offline in red, then the device's own problem, then a network without power, logic
      * and load shedding in amber.
@@ -295,99 +297,9 @@ public final class DeviceTabs {
         return null;
     }
 
-    // --- Layout ------------------------------------------------------------------------------------------------
-
-    /** The tabs shown now, as a mask of {@link DeviceTab#bit()}s. */
-    int mask() {
-        int mask = 0;
-        if (mode.anyShown()) {
-            mask |= DeviceTab.MODE.bit();
-        }
-        for (Spec spec : specs) {
-            if (spec.shown.getAsBoolean()) {
-                mask |= spec.tab.bit();
-            }
-        }
-        return mask;
-    }
-
-    private long currentSignature() {
-        long access = 0;
-        for (Spec spec : specs) {
-            if (spec.tab == DeviceTab.ACCESS && spec.flyout instanceof SettingsFlyout flyout) {
-                access = flyout.signature();
-            }
-        }
-        return mask() | ((long) mode.signature() << 8) | (access << 40);
-    }
-
-    /**
-     * Lays the tabs out beside the panel at ({@code x}, {@code y}), {@code width} by {@code height}, on a window
-     * {@code screenWidth} by {@code screenHeight}; call from the screen's {@code init}. Keeps the open tab open.
-     */
-    public void layout(int x, int y, int width, int height, int screenWidth, int screenHeight, SideTabs.Host host) {
+    @Override
+    protected void beforeLayout() {
         addStatusRows();
-        DeviceTab open = openTab();
-        SideTabs old = tabs;
-        if (old != null) {
-            old.close();
-        }
-        panelX = x;
-        panelY = y;
-        panelWidth = width;
-        panelHeight = height;
-        this.screenWidth = screenWidth;
-        signature = currentSignature();
-        int mask = mask();
-        shown = DeviceTab.shown(mask);
-        DeviceTab badgeTab = DeviceTab.badgeTab(mask);
-        List<SideTabs.Tab> list = new ArrayList<>(shown.size());
-        for (DeviceTab tab : shown) {
-            SideTabs.Tab built = SideTabs.Tab.of(icon(tab), Component.translatable(tab.titleKey()), flyout(tab))
-                    .order(tab.order()).changed(changed(tab));
-            if (tab == badgeTab) {
-                built.badge(this::shownBadge);
-            }
-            list.add(built);
-        }
-        SideTabs next = new SideTabs(list);
-        tabs = next;
-        widgets.clear();
-        SideTabs.Host tracking = SideTabs.host(widget -> {
-            widgets.add(widget);
-            host.add(widget);
-        }, widget -> {
-            widgets.remove(widget);
-            host.remove(widget);
-        });
-        next.layout(x, y, width, height, screenWidth, screenHeight, tracking);
-        if (open != null && shown.contains(open)) {
-            next.open(shown.indexOf(open));
-        }
-    }
-
-    private SideTabs.Flyout flyout(DeviceTab tab) {
-        if (tab == DeviceTab.MODE) {
-            return mode;
-        }
-        for (Spec spec : specs) {
-            if (spec.tab == tab) {
-                return spec.flyout;
-            }
-        }
-        throw new IllegalStateException("no flyout for " + tab);
-    }
-
-    private BooleanSupplier changed(DeviceTab tab) {
-        if (tab == DeviceTab.MODE) {
-            return modeChanged;
-        }
-        for (Spec spec : specs) {
-            if (spec.tab == tab) {
-                return spec.changed;
-            }
-        }
-        return () -> false;
     }
 
     private static Icon icon(DeviceTab tab) {
@@ -401,27 +313,11 @@ public final class DeviceTabs {
         return Icon.item(new ItemStack(item));
     }
 
-    /** The tab open now, null for none. */
-    public @Nullable DeviceTab openTab() {
-        SideTabs current = tabs;
-        int index = current == null ? -1 : current.openIndex();
-        return index >= 0 && index < shown.size() ? shown.get(index) : null;
-    }
-
-    /** Opens {@code tab} when the device has it; for tests and screens that open a tab themselves. */
-    public void open(DeviceTab tab) {
-        SideTabs current = tabs;
-        if (current != null && shown.contains(tab) && openTab() != tab) {
-            current.open(shown.indexOf(tab));
-        }
-    }
-
-    // --- Every tick and frame ------------------------------------------------------------------------------------
-
     /**
-     * Called every client tick: asks for the status once a second and returns whether the tabs or the mode flyout's
-     * rows changed, so the screen must lay itself out again.
+     * Called every client tick: asks for the status once a second, rebuilds the badge when its inputs changed and
+     * returns whether the tabs or a flyout's rows changed, so the screen must lay itself out again.
      */
+    @Override
     public boolean tick() {
         if (labelled && ++ticks >= STATUS_ASK_TICKS) {
             ticks = 0;
@@ -436,125 +332,6 @@ public final class DeviceTabs {
             deviceBadge = deviceBuild.get();
             shownBadge = badge();
         }
-        return tabs != null && currentSignature() != signature;
-    }
-
-    /** Called every frame before drawing: shows the upgrade slots while their flyout is open where they sit. */
-    public void frame() {
-        UpgradesFlyout flyout = upgrades;
-        UpgradeSlot.Shown flag = upgradesShown;
-        if (flyout == null || flag == null) {
-            return;
-        }
-        SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        boolean placed = openTab() == DeviceTab.UPGRADES && box != null
-                && box.x() + SideTabs.PAD == panelX + panelWidth + DeviceTabLayout.CONTENT_RIGHT_OF_PANEL
-                && box.y() == panelY;
-        flyout.place(placed);
-        flag.set(placed);
-    }
-
-    /**
-     * Whether the open flyout overlaps the panel: on a window too small for it beside the panel it is pushed over it,
-     * and must then draw above the panel's slots and hide them from the mouse.
-     */
-    public boolean coversPanel() {
-        SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        return box != null && box.x() < panelX + panelWidth && box.right() > panelX && box.y() < panelY + panelHeight
-                && box.bottom() > panelY;
-    }
-
-    /** Whether ({@code x}, {@code y}) is on the open flyout. */
-    public boolean overFlyout(double x, double y) {
-        SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        return box != null && box.contains(x, y);
-    }
-
-    /** Draws the open flyout's widgets again, for a flyout drawn above the panel's slots ({@link #coversPanel}). */
-    public void extractFlyoutWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        SideTabs current = tabs;
-        SideTabs.Rect box = current == null ? null : current.flyoutBox();
-        if (box == null) {
-            return;
-        }
-        for (int i = 0; i < widgets.size(); i++) {
-            AbstractWidget widget = widgets.get(i);
-            if (box.contains(widget.getX(), widget.getY())) {
-                widget.render(graphics.graphics(), mouseX, mouseY, a);
-            }
-        }
-    }
-
-    /** Draws the open flyout's box and content; call from the screen's background after the panel. */
-    public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
-        SideTabs current = tabs;
-        if (current != null) {
-            current.extractFlyout(graphics, font, mouseX, mouseY);
-        }
-    }
-
-    /**
-     * Escape closes an open flyout; while a text field in the flyout has the focus it takes every other key, so typing
-     * never closes the screen or uses the hotbar keys. Returns whether the key was used.
-     */
-    public boolean keyPressed(KeyEvent event, @Nullable GuiEventListener focused) {
-        SideTabs current = tabs;
-        if (current == null) {
-            return false;
-        }
-        SideTabs.Rect box = current.flyoutBox();
-        if (focused instanceof EditBox field && field.isFocused() && box != null
-                && box.contains(field.getX(), field.getY()) && !event.isEscape()) {
-            field.keyPressed(event.key(), event.scancode(), event.modifiers());
-            return true;
-        }
-        return current.keyPressed(event);
-    }
-
-    /**
-     * A click: closes the flyout when it lands outside it, and swallows one inside the flyout or the tab column that
-     * misses their widgets, except on an upgrade slot the flyout shows. Returns whether the screen must stop there.
-     */
-    public boolean mouseClicked(MouseButtonEvent event, @Nullable Slot hovered) {
-        SideTabs current = tabs;
-        if (current == null) {
-            return false;
-        }
-        SideTabs.Rect box = current.flyoutBox();
-        if (hovered instanceof UpgradeSlot && hovered.isActive() && box != null && box.contains(event.x(), event.y())) {
-            return false;
-        }
-        return current.mouseClicked(event);
-    }
-
-    /** Whether ({@code x}, {@code y}) is on the tab column or the open flyout. */
-    public boolean contains(double x, double y) {
-        SideTabs current = tabs;
-        if (current == null) {
-            return false;
-        }
-        for (SideTabs.Rect rect : current.areas()) {
-            if (rect.contains(x, y)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** The tab column and the open flyout, for recipe viewers to keep clear of. */
-    public List<Rect2i> areas() {
-        SideTabs current = tabs;
-        if (current == null) {
-            return List.of();
-        }
-        List<SideTabs.Rect> rects = current.areas();
-        List<Rect2i> out = new ArrayList<>(rects.size());
-        for (SideTabs.Rect rect : rects) {
-            out.add(new Rect2i(rect.x(), rect.y(), rect.width(), rect.height()));
-        }
-        return out;
+        return super.tick();
     }
 }

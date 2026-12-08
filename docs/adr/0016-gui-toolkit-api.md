@@ -32,7 +32,8 @@ experimental until Farms ships.
   (`setOptionSource`, `@ApiStatus.Internal`); without one, text draws at normal size.
 - `Accent` takes the text fitting it used from `ScreenComponents`, which stays internal for its other users.
 - Internal for now: `ScreenComponents`, `PixelScale`, `PanView`, `RightAngleWire`, `UndoStack`, `SidePanel`,
-  `SideTabs`, `VirtualGrid`, `GridScroll`, the demo screen and `lib.gui.transfer`.
+  `VirtualGrid`, `GridScroll`, the demo screen and `lib.gui.transfer`. `SideTabs` became api in Lib 0.55.0 (see the
+  amendment below).
 - Later steps add a theme per mod (Farms mint, Storage cyan), tank, energy and progress bars, a menu value payload,
   `ItemSlots` and `FluidTank` with a NeoForge-side bridge to capabilities, and a menu definition builder with layout
   checks, each in its own PR.
@@ -104,3 +105,11 @@ experimental until Farms ships.
   blocks facing up or down; kinds are stacked, one net each; push is orange, pull blue, off untinted.
 - The preview is a picture-in-picture renderer (`FacePreviewRenderer`, vanilla rendering only, registered by Lib's
   NeoForge client) that draws the block model as block displays do and tints its faces.
+
+## Amendment (2026-12-08): side tabs are api
+
+Owner decision 2026-12-08: Storage's device tab column and its flyouts move into Lib's api so Farms' machines get
+settings tabs too. `lib.api.client.gui.tab` holds `SideTabs`, `TabColumn`, `TabbedScreen`, `SettingsFlyout`,
+`LabelFlyout` and `UpgradesFlyout`; `SideTabLayout` and `UpgradeSlot` are in `lib.api.menu`. Storage's own tab set
+(mode, priority, upgrades, label, access), its status rows, priority flyout and label payloads stay in Storage. Tabs
+for declarative menus (`MenuDefinition`) come in a later step; the side config tab above still uses `SideTabs`.

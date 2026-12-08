@@ -38,7 +38,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterItem;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;

@@ -483,7 +483,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 
 ## Device side tabs and the redstone mode (B09 items 21b and 9; verified 2026-10-18 in the patched 26.1.2.109 sources and by the `redstone_*` GameTests and `DeviceTabTest`; the screens not yet seen in a client)
 
-- `Slot.x` and `Slot.y` are `public final`: a slot cannot move after the menu is made. Slots shown in a flyout beside the panel (Storage's `UpgradeSlot`) sit at fixed positions right of the tab column (`DeviceTabLayout`) and are active only while the flyout is open there; `Slot.isActive()` is asked only by `AbstractContainerScreen`, so shift-clicks into them work with the flyout closed.
+- `Slot.x` and `Slot.y` are `public final`: a slot cannot move after the menu is made. Slots shown in a flyout beside the panel (Lib's `lib.api.menu.UpgradeSlot`, Storage's before Lib 0.55.0) sit at fixed positions right of the tab column (`SideTabLayout`) and are active only while the flyout is open there; `Slot.isActive()` is asked only by `AbstractContainerScreen`, so shift-clicks into them work with the flyout closed.
 - `AbstractContainerScreen.mouseClicked`/`mouseReleased` treat a click on any active slot as inside (NeoForge patch: `if (slot != null) clickedOutside = false`); a click outside `imageWidth`/`imageHeight` that is on no slot throws the carried stack, so a screen with tabs or flyouts outside the panel overrides `hasClickedOutside`.
 - Moving slots on the client (B09 item 21c, verified 2026-10-19 in the patched sources and by the `*terminal*`
   GameTests): `AbstractContainerMenu.slots` is a `public final NonNullList<Slot>` and `Slot.index` a public mutable

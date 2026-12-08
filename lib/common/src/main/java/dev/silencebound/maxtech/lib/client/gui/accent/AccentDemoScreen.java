@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.client.gui.accent;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentEnergyBar;

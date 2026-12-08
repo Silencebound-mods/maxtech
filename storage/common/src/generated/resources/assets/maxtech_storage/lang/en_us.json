@@ -583,7 +583,6 @@
   "gui.maxtech_storage.device_tab.mode": "Mode & redstone",
   "gui.maxtech_storage.device_tab.mode_caption": "Mode",
   "gui.maxtech_storage.device_tab.no_power": "The network has no power",
-  "gui.maxtech_storage.device_tab.no_room": "No room beside the panel; make the window wider",
   "gui.maxtech_storage.device_tab.power_caption": "Power priority",
   "gui.maxtech_storage.device_tab.priority": "Priority",
   "gui.maxtech_storage.device_tab.upgrades": "Upgrades",

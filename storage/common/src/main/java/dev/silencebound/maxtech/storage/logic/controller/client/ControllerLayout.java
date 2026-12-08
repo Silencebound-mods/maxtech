@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.RowLayout;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 
 /**
  * The Logic Controller screen's layout arithmetic (M7L2 chunk 10), kept apart from drawing so it can be tested: the

@@ -1,8 +1,9 @@
-package dev.silencebound.maxtech.lib.client.gui.accent;
+package dev.silencebound.maxtech.lib.api.client.gui.tab;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
@@ -26,12 +27,12 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A device screen's side tabs (owner decision 2026-10-18): a column of {@link #TAB} square icon tabs on the panel's
- * right edge, in a fixed order ({@link Tab#order}), each opening a {@link Flyout} panel beside the main panel. The
- * flyout goes right of the tabs, or left of the panel when the window has no room on the right; only one is open at a
- * time; Escape, a click outside it or a second click on its tab closes it. A tab shows a small accent dot while its
- * settings differ from the defaults ({@link Tab#changed}), and a red or amber {@link Badge} with the reason in its
- * tooltip when something needs the player ({@link Tab#badge}). Tooltips are vanilla widget tooltips.
+ * The low-level side tab column of a MaxTech screen (owner decision 2026-10-18): a column of {@link #TAB} square icon
+ * tabs on the panel's right edge, in a fixed order ({@link Tab#order}), each opening a {@link Flyout} panel beside the
+ * main panel. The flyout goes right of the tabs, or left of the panel when the window has no room on the right; only
+ * one is open at a time; Escape, a click outside it or a second click on its tab closes it. A tab shows a small accent
+ * dot while its settings differ from the defaults ({@link Tab#changed}), and a red or amber {@link Badge} with the
+ * reason in its tooltip when something needs the player ({@link Tab#badge}). Tooltips are vanilla widget tooltips.
  *
  * <p>
  * A screen keeps one instance across resizes and wires it up in four places:
@@ -46,28 +47,33 @@ import org.jspecify.annotations.Nullable;
  * <li>Recipe viewers' exclusion areas: {@link #areas}.</li>
  * </ol>
  * The placement math ({@link #column}, {@link #tabY}, {@link #flyout}, {@link #ordered}) is plain arithmetic for JUnit.
- * Client thread only.
+ * Most screens use {@link TabColumn} and {@link TabbedScreen} instead, which add visibility, layout on change and
+ * upgrade slots on top of this. Moved from Lib's internal {@code lib.client.gui.accent} in Lib 0.55.0. Client thread
+ * only; nothing here returns null unless marked {@code @Nullable}.
  */
 public final class SideTabs {
-    /** A tab's edge length. */
-    public static final int TAB = 18;
+    /** A tab's edge length ({@link SideTabLayout#TAB}). */
+    public static final int TAB = SideTabLayout.TAB;
     /** Room between the panel's right edge and the tabs, and between the tabs and a flyout on the right. */
-    public static final int GAP = 2;
+    public static final int GAP = SideTabLayout.GAP;
     /** Room between two tabs. */
     public static final int SPACING = 2;
     /** How far below the panel's top the first tab sits. */
     public static final int TOP = 4;
     /** A flyout's padding around its content. */
-    public static final int PAD = 6;
+    public static final int PAD = SideTabLayout.PAD;
     /** A flyout's title strip above its content: the title line and the accent line under it. */
-    public static final int TITLE = 14;
+    public static final int TITLE = SideTabLayout.TITLE;
     private static final int DOT = 3;
     /** The badge dot's size, drawn in a tab's top right corner. */
     public static final int BADGE = 4;
 
     /** How urgent a badge is. */
     public enum Level {
-        WARN(Accent.palette().amber()), ERROR(Accent.palette().red());
+        /** Something the player may want to fix (amber). */
+        WARN(Accent.palette().amber()),
+        /** The device can't work (red). */
+        ERROR(Accent.palette().red());
 
         private final int colour;
 
@@ -75,25 +81,47 @@ public final class SideTabs {
             this.colour = colour;
         }
 
+        /** The badge's ARGB colour. */
         public int colour() {
             return colour;
         }
     }
 
-    /** A badge on a tab: its level and the reason shown in the tab's tooltip. */
+    /**
+     * A badge on a tab. Immutable.
+     *
+     * @param level
+     *            how urgent it is, which sets its colour
+     * @param reason
+     *            the line shown in the tab's tooltip
+     */
     public record Badge(Level level, Component reason) {
     }
 
-    /** A rectangle in screen coordinates. */
+    /**
+     * A rectangle in screen coordinates. Immutable.
+     *
+     * @param x
+     *            the left edge
+     * @param y
+     *            the top edge
+     * @param width
+     *            the width, 0 or more
+     * @param height
+     *            the height, 0 or more
+     */
     public record Rect(int x, int y, int width, int height) {
+        /** The first x right of the rectangle. */
         public int right() {
             return x + width;
         }
 
+        /** The first y below the rectangle. */
         public int bottom() {
             return y + height;
         }
 
+        /** Whether ({@code px}, {@code py}) lies inside. */
         public boolean contains(double px, double py) {
             return px >= x && py >= y && px < right() && py < bottom();
         }
@@ -101,8 +129,10 @@ public final class SideTabs {
 
     /** Where a screen's widgets go; {@link #host} builds one from a screen's protected methods. */
     public interface Host {
+        /** Adds {@code widget} to the screen. */
         void add(AbstractWidget widget);
 
+        /** Removes {@code widget} from the screen. */
         void remove(AbstractWidget widget);
     }
 
@@ -127,6 +157,22 @@ public final class SideTabs {
         /** Called when the flyout closes. */
         default void closed() {
         }
+
+        /**
+         * Whether the flyout has anything to show now; {@link TabColumn} leaves out the tab of a flyout without
+         * content. True by default.
+         */
+        default boolean hasContent() {
+            return true;
+        }
+
+        /**
+         * A cheap code of what decides the flyout's size and widgets (such as the rows shown); {@link TabColumn#tick}
+         * lays the tabs out again when it changes. 0 by default: never.
+         */
+        default int signature() {
+            return 0;
+        }
     }
 
     /** One tab. Build with {@link #of} and the {@code with} methods. */
@@ -144,6 +190,7 @@ public final class SideTabs {
             this.flyout = flyout;
         }
 
+        /** A tab showing {@code icon} with {@code title} as its tooltip and flyout title, opening {@code flyout}. */
         public static Tab of(Icon icon, Component title, Flyout flyout) {
             return new Tab(icon, title, flyout);
         }
@@ -166,10 +213,12 @@ public final class SideTabs {
             return this;
         }
 
+        /** The tab's place in the column. */
         public int order() {
             return order;
         }
 
+        /** The tab's title. */
         public Component title() {
             return title;
         }
@@ -246,11 +295,12 @@ public final class SideTabs {
         return new Rect(x, y, width, height);
     }
 
-    /** A flyout's whole width and height for content {@code width} by {@code height}. */
+    /** A flyout's whole width for content {@code width} wide. */
     public static int outerWidth(int width) {
         return width + 2 * PAD;
     }
 
+    /** A flyout's whole height for content {@code height} high. */
     public static int outerHeight(int height) {
         return height + TITLE + 2 * PAD;
     }
