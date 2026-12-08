@@ -78,8 +78,8 @@ public final class HologramPanel {
     }
 
     /**
-     * Switches the panel on or off at game time {@code gameTime}. A change starts the short power-up flicker, or the
-     * flicker off; setting the state it already has changes nothing, so call this every frame with the current state.
+     * Switches the panel on or off at game time {@code gameTime}. A change starts the short fade in, or the fade out;
+     * setting the state it already has changes nothing, so call this every frame with the current state.
      */
     public HologramPanel power(boolean on, long gameTime) {
         if (on != this.on) {

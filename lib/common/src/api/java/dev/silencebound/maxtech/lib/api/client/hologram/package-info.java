@@ -2,7 +2,7 @@
  * Floating see-through panels in the world (holograms):
  * {@link dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel} says where a panel floats and how it looks,
  * {@link dev.silencebound.maxtech.lib.api.client.hologram.Holograms} draws its translucent backdrop (glow, faint
- * scanlines, the power-up flicker) and hands the panel's plane to a
+ * scanlines, the fade in and out) and hands the panel's plane to a
  * {@link dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter} that draws the content. A mod's block entity
  * renderer keeps one panel per block entity and calls {@code Holograms.draw} each frame; Lib applies the client's view
  * distance ({@code holograms.viewDistance}) and the per-chunk cap ({@code holograms.maxPerChunk}).
