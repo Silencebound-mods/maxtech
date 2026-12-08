@@ -52,8 +52,10 @@ public sealed interface Layout {
     int TITLE_TAB = 11;
     /** The side of one face button in a {@link #faces} node. */
     int FACE = 18;
-    /** The width of a {@link #faces} node: a block net four faces wide. */
+    /** The width of a {@link #faces} node: the preview's, four faces; the net and the kind's name share it. */
     int FACES_WIDTH = 4 * FACE;
+    /** The width of one kind's block net in a {@link #faces} node: three faces, at the node's left edge. */
+    int FACES_NET_WIDTH = 3 * FACE;
     /** The height of one kind's block net in a {@link #faces} node: three faces. */
     int FACES_NET_HEIGHT = 3 * FACE;
     /** The height of the rotatable block preview at the top of a {@link #faces} node. */
@@ -142,14 +144,16 @@ public sealed interface Layout {
 
     /**
      * The side config of {@code port}: a rotatable 3D preview of the host's block on top, then for each of
-     * {@code kinds} (every kind of {@code port} when none are given) a block net of {@link #FACE} pixel face buttons
-     * (top above front, then left, front, right and back, bottom below) named relative to the host's facing
+     * {@code kinds} (every kind of {@code port} when none are given) a block net three {@link #FACE} pixel face buttons
+     * wide (top above front, then left, front and right, bottom below front and back in the bottom right corner, the
+     * kind's name in the top right) named relative to the host's facing
      * ({@link dev.silencebound.maxtech.lib.api.transfer.RelativeFace}), or absolutely for a host without one. A face
-     * shows its mode (push orange, pull blue, off untinted); a left click asks the server for the next allowed mode, a
-     * right click for the previous one. The preview turns with a drag, tints its faces in the modes of the kind last
-     * hovered (the first at the start), and a click on one of its faces works like that face's button. The node is
-     * {@link #FACES_WIDTH} wide and {@link #FACES_PREVIEW} plus one net and {@link #SMALL_GAP} per kind high. Every
-     * kind must be one of {@code port}'s (the definition reports a problem otherwise).
+     * shows the block next to it on that side, small, framed in its mode's colour (push orange, pull blue, off none); a
+     * left click asks the server for the next allowed mode, a right click for the previous one. The preview turns with
+     * a drag, tints its faces in the modes of the kind last hovered (the first at the start), and a click on one of its
+     * faces works like that face's button. The node is {@link #FACES_WIDTH} wide and {@link #FACES_PREVIEW} plus one
+     * net and {@link #SMALL_GAP} per kind high. Every kind must be one of {@code port}'s (the definition reports a
+     * problem otherwise).
      */
     @ApiStatus.Experimental
     static Layout faces(PortValue port, ResourceType<?>... kinds) {

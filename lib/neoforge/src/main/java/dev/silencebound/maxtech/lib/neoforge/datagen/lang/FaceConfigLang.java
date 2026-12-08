@@ -20,6 +20,8 @@ final class FaceConfigLang {
         lang.accept(FaceTexts.MODE_KEY, "%s: %s");
         lang.accept(FaceTexts.HINT_KEY, "Left click: next mode, right click: previous");
         lang.accept(FaceTexts.FIXED_KEY, "This side can't be changed");
+        lang.accept(FaceTexts.NEIGHBOUR_KEY, "Next to it: %s");
+        lang.accept(FaceTexts.NO_NEIGHBOUR_KEY, "Next to it: nothing");
         for (RelativeFace face : RelativeFace.values()) {
             String name = face.name().toLowerCase(Locale.ROOT);
             lang.accept(FaceTexts.relativeKey(face), Character.toUpperCase(name.charAt(0)) + name.substring(1));

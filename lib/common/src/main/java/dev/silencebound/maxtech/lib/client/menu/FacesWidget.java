@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.client.menu;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
@@ -8,32 +9,44 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.RelativeFace;
+import dev.silencebound.maxtech.lib.client.gui.OverItems;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A {@link Layout.Faces} node on screen: the block preview on top, then one block net of face buttons per kind, named
- * relative to the host's facing ({@link RelativeFace}) or absolutely without one. Faces show their mode in colour (push
- * orange, pull blue, off untinted); a left click asks the server for the next mode the kind allows, a right click for
- * the previous one. The preview turns with a left drag, shows the modes of the kind last hovered (the first at the
- * start), and a click on one of its faces works like that face's button. Every face's tooltip names it, its kind and
- * mode; the widget narrates the hovered face. Client thread.
+ * A {@link Layout.Faces} node on screen: the block preview on top, then one block net of face buttons per kind, three
+ * wide with back in the bottom right corner, named relative to the host's facing ({@link RelativeFace}) or absolutely
+ * without one. Each face button shows the block next to the host on that side, small, framed in the face's mode colour
+ * (push orange, pull blue, off none); the neighbours are read from the client's level at most once a tick while the
+ * screen is open (a multiblock's are those of the block the menu was opened on). A left click asks the server for the
+ * next mode the kind allows, a right click for the previous one. The preview turns with a left drag, shows the modes of
+ * the kind last hovered (the first at the start), and a click on one of its faces works like that face's button. Every
+ * face's tooltip names it, its kind and mode; the widget narrates the hovered face. Client thread.
  */
 final class FacesWidget extends ExtractWidget {
     /** The colour of a pushing face. */
@@ -44,8 +57,16 @@ final class FacesWidget extends ExtractWidget {
     private static final double CLICK_SLOP = 3.0;
     /** GUI pixels per block in the preview: its diagonal fits the preview's height. */
     private static final float PREVIEW_SCALE = Layout.FACES_PREVIEW / 1.8F;
-    /** Where each relative face sits in a net, in cells: top above front, then left, front, right, back, bottom. */
-    private static final int[][] CELLS = {{1, 1}, {3, 1}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
+    /**
+     * Where each relative face ({@link RelativeFace} order) sits in a net, in cells: top above front, then left, front
+     * and right, bottom below front and back in the bottom right corner. The top right cell holds the kind's name.
+     */
+    private static final int[][] CELLS = {{1, 1}, {2, 2}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
+    /** How far a neighbour's render sits inside its button: the mode frame's width. */
+    private static final int FRAME = 2;
+    /** The neighbour's render is this much of a full 16 pixel item. */
+    private static final float ICON_SCALE = (Layout.FACE - 2 * FRAME) / 16.0F;
+    private static final Direction[] DIRECTIONS = Direction.values();
     private static final RelativeFace[] FACES = RelativeFace.values();
 
     private final Layout.Faces node;
@@ -59,6 +80,12 @@ final class FacesWidget extends ExtractWidget {
     private double pressX;
     private double pressY;
     private boolean pressedPreview;
+    /** The blocks next to the host by {@code get3DDataValue}, as last read, and what each face button shows. */
+    private final BlockState[] neighbours = new BlockState[6];
+    private final ItemStack[] icons = new ItemStack[6];
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private long readTick = Long.MIN_VALUE;
+    private long readPos;
 
     FacesWidget(int x, int y, Layout.Faces node, DefinedMenu<?> menu, AccentTheme theme) {
         super(x, y, node.width(), node.height(), Component.translatable(FaceTexts.PREVIEW_KEY));
@@ -66,6 +93,18 @@ final class FacesWidget extends ExtractWidget {
         this.port = node.port();
         this.menu = menu;
         this.theme = theme;
+        Arrays.fill(neighbours, Blocks.AIR.defaultBlockState());
+        Arrays.fill(icons, ItemStack.EMPTY);
+    }
+
+    /** Where {@code face} sits in a net: its column and row, in cells. */
+    static int[] cell(RelativeFace face) {
+        for (int f = 0; f < FACES.length; f++) {
+            if (FACES[f] == face) {
+                return CELLS[f].clone();
+            }
+        }
+        throw new IllegalArgumentException(face.name());
     }
 
     /** The colour a face in {@code mode} shows, or 0 for none. */
@@ -95,6 +134,7 @@ final class FacesWidget extends ExtractWidget {
             pitch = FacePick.startPitch(facing);
             turned = true;
         }
+        readNeighbours(minecraft);
         Hit hit = hit(mouseX, mouseY);
         if (hit != null) {
             shownKind = hit.kind();
@@ -125,28 +165,78 @@ final class FacesWidget extends ExtractWidget {
         ResourceType<?> kind = node.kinds().get(k);
         int top = getY() + node.netY(k);
         Minecraft minecraft = Minecraft.getInstance();
-        // The kind's name in the empty cells right of the top face.
-        Accent.text(graphics, minecraft.font, kindName(kind), getX() + 2 * Layout.FACE + 2, top + 5,
-                2 * Layout.FACE - 2, Accent.theme(theme).text(), mouseX, mouseY);
+        // The kind's name in the free top right corner of the net and the room right of it.
+        int nameX = getX() + 2 * Layout.FACE + 2;
+        Accent.text(graphics, minecraft.font, kindName(kind), nameX, top + 5, getX() + width - nameX,
+                Accent.theme(theme).text(), mouseX, mouseY);
         Set<PortFaceMode> allowed = port.allowed(values(), kind);
+        boolean fixed = allowed.size() <= 1;
         Direction facing = reference();
         for (int f = 0; f < FACES.length; f++) {
             Direction face = FACES[f].toAbsolute(facing);
             int cx = getX() + CELLS[f][0] * Layout.FACE;
             int cy = top + CELLS[f][1] * Layout.FACE;
             boolean over = hit != null && hit.kind() == k && hit.face() == face && !hit.preview();
-            PortFaceMode mode = port.mode(values(), kind, face);
-            int colour = tint(mode);
-            if (allowed.size() <= 1) {
-                Accent.face(graphics, cx, cy, Layout.FACE, Layout.FACE, false, theme);
-                graphics.fill(cx + 1, cy + 1, cx + Layout.FACE - 1, cy + Layout.FACE - 1, 0x80000000);
-            } else if (colour == 0) {
-                Accent.face(graphics, cx, cy, Layout.FACE, Layout.FACE, over, theme);
-            } else {
-                graphics.fill(cx, cy, cx + Layout.FACE, cy + Layout.FACE,
-                        over ? Accent.theme(theme).accent() : Accent.palette().slotEdge());
-                graphics.fill(cx + 1, cy + 1, cx + Layout.FACE - 1, cy + Layout.FACE - 1, colour);
+            Accent.face(graphics, cx, cy, Layout.FACE, Layout.FACE, over && !fixed, theme);
+            int colour = tint(port.mode(values(), kind, face));
+            if (colour != 0) {
+                int x1 = cx + Layout.FACE;
+                int y1 = cy + Layout.FACE;
+                graphics.fill(cx, cy, x1, cy + FRAME, colour);
+                graphics.fill(cx, y1 - FRAME, x1, y1, colour);
+                graphics.fill(cx, cy + FRAME, cx + FRAME, y1 - FRAME, colour);
+                graphics.fill(x1 - FRAME, cy + FRAME, x1, y1 - FRAME, colour);
             }
+            ItemStack icon = icons[face.get3DDataValue()];
+            if (!icon.isEmpty()) {
+                PoseStack pose = graphics.graphics().pose();
+                pose.pushPose();
+                pose.translate(cx + FRAME, cy + FRAME, 0.0F);
+                pose.scale(ICON_SCALE, ICON_SCALE, 1.0F);
+                graphics.fakeItem(icon, 0, 0);
+                pose.popPose();
+            }
+            if (fixed) {
+                // Over the neighbour's render, which sits above anything drawn at the screen's own depth.
+                OverItems.push(graphics);
+                graphics.fill(cx + 1, cy + 1, cx + Layout.FACE - 1, cy + Layout.FACE - 1, 0x80000000);
+                OverItems.pop(graphics);
+            }
+        }
+    }
+
+    /**
+     * Reads the blocks next to the host from the client's level, at most once a tick (and when the host changes), and
+     * the item each face button shows for its block: what pick-block gives, nothing for air.
+     */
+    private void readNeighbours(Minecraft minecraft) {
+        ClientLevel level = minecraft.level;
+        Optional<BlockPos> host = port.pos(values());
+        Player player = minecraft.player;
+        if (level == null || player == null || host.isEmpty()) {
+            return;
+        }
+        long packed = host.get().asLong();
+        long tick = level.getGameTime();
+        if (tick == readTick && packed == readPos) {
+            return;
+        }
+        readTick = tick;
+        readPos = packed;
+        for (Direction direction : DIRECTIONS) {
+            cursor.setWithOffset(host.get(), direction);
+            BlockState state = level.getBlockState(cursor);
+            int at = direction.get3DDataValue();
+            if (state.equals(neighbours[at])) {
+                continue;
+            }
+            neighbours[at] = state;
+            BlockPos next = cursor.immutable();
+            icons[at] = state.isAir()
+                    ? ItemStack.EMPTY
+                    : state.getCloneItemStack(
+                            new BlockHitResult(Vec3.atCenterOf(next), direction.getOpposite(), next, false), level,
+                            next, player);
         }
     }
 
@@ -168,6 +258,12 @@ final class FacesWidget extends ExtractWidget {
         ResourceType<?> kind = node.kinds().get(hit.kind());
         List<Component> lines = new ArrayList<>();
         lines.add(faceName(hit.face()));
+        if (port.pos(values()).isPresent()) {
+            BlockState neighbour = neighbours[hit.face().get3DDataValue()];
+            lines.add(neighbour.isAir()
+                    ? Component.translatable(FaceTexts.NO_NEIGHBOUR_KEY)
+                    : Component.translatable(FaceTexts.NEIGHBOUR_KEY, neighbour.getBlock().getName()));
+        }
         lines.add(Component.translatable(FaceTexts.MODE_KEY, kindName(kind),
                 Component.translatable(FaceTexts.modeKey(port.mode(values(), kind, hit.face())))));
         lines.add(Component
