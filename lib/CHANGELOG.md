@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Fixed
+- Docs: `LabelFlyout` and `MenuDefinition.Builder.labelTab` say that the last label edit is lost when the server closes the menu first.
 - Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
 
 ### Changed

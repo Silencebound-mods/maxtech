@@ -12,7 +12,9 @@ import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.lib.api.client.gui.tab.SettingsFlyout;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
@@ -44,10 +46,11 @@ public final class StockKeeperScreen extends DeviceScreen<StockKeeperMenu> {
                 .setting(Component.translatable(StockTexts.CPU_CAPTION), this::cpuName,
                         () -> MenuClick.send(menu, StockKeeperMenu.CYCLE_CPU), null, menu::cpuTier, tier -> cpuName())
                 .setting(Component.translatable(RedstoneTexts.CAPTION_KEY),
-                        () -> Component.translatable(menu.redstone().translationKey()),
-                        () -> MenuClick.send(menu, StockKeeperMenu.CYCLE_REDSTONE), null, () -> menu.redstone().id(),
-                        id -> Component.translatable(StockRule.Redstone.byId(id).translationKey()));
-        tabs.modeChanged(() -> menu.cpuTier() != 0 || menu.redstone() != StockRule.Redstone.ALWAYS);
+                        () -> Component.translatable(RedstoneTexts.key(menu.redstone())),
+                        () -> MenuClick.send(menu, StockKeeperMenu.CYCLE_REDSTONE), null,
+                        () -> DeviceRedstone.modeId(menu.redstone()),
+                        id -> Component.translatable(RedstoneTexts.key(DeviceRedstone.modeById(id))));
+        tabs.modeChanged(() -> menu.cpuTier() != 0 || menu.redstone() != RedstoneMode.IGNORE);
         tabs.priority(
                 new SettingsFlyout().line(this::ruleLine, () -> AccentFrame.label(), () -> true).setting(
                         Component.translatable(DeviceTab.PRIORITY.titleKey()),

@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.registry;
 
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -34,7 +36,7 @@ import dev.silencebound.maxtech.storage.port.PortCards;
 import dev.silencebound.maxtech.storage.port.PortEntrySettings;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortOrder;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeData;
@@ -284,8 +286,15 @@ public final class ModDataComponents {
      * the tooltip.
      */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<RedstoneMode>> REDSTONE_MODE = COMPONENTS
-            .register("redstone_mode", () -> DataComponentType.<RedstoneMode>builder().persistent(RedstoneMode.CODEC)
-                    .networkSynchronized(RedstoneMode.STREAM_CODEC).build());
+            .register("redstone_mode",
+                    () -> DataComponentType.<RedstoneMode>builder().persistent(DeviceRedstone.MODE_CODEC)
+                            .networkSynchronized(DeviceRedstone.MODE_STREAM_CODEC).build());
+
+    /** What a port in pulse mode does with extra pulses, only when it queues them. Synced for the tooltip. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<PulseOverflow>> REDSTONE_OVERFLOW = COMPONENTS
+            .register("redstone_overflow",
+                    () -> DataComponentType.<PulseOverflow>builder().persistent(DeviceRedstone.OVERFLOW_CODEC)
+                            .networkSynchronized(DeviceRedstone.OVERFLOW_STREAM_CODEC).build());
 
     /** A Logic Controller's graphs with their memory (M7L area B); not synced, the client never reads them. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<List<GraphSlot>>> LOGIC_GRAPHS = COMPONENTS

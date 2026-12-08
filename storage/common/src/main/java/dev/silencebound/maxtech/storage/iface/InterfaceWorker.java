@@ -16,7 +16,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.save.KeptValue;
@@ -163,7 +163,7 @@ public final class InterfaceWorker {
     /**
      * The redstone mode (B09 item 9); inactive, the stock task sleeps and neighbours can neither insert nor extract.
      */
-    private final RedstoneControl redstone;
+    private final DeviceRedstone redstone;
 
     /**
      * @param saved
@@ -173,13 +173,13 @@ public final class InterfaceWorker {
         this.device = device;
         this.link = device.deviceLink();
         this.saved = saved;
-        this.redstone = new RedstoneControl(link, false, () -> false, saved, this::wake);
+        this.redstone = new DeviceRedstone(link, false, () -> false, saved, this::wake);
         Arrays.fill(pendingSlots, true);
         rebuild();
     }
 
     /** The redstone mode and last reading. */
-    public RedstoneControl redstone() {
+    public DeviceRedstone redstone() {
         return redstone;
     }
 
@@ -904,7 +904,7 @@ public final class InterfaceWorker {
         if (cardContents != null) {
             cardContents.copyInto(card.getItems());
         }
-        redstone.restore(RedstoneControl.mode(components));
+        redstone.restore(components);
     }
 
     /** The ghost slots: a change re-reads the targets. */

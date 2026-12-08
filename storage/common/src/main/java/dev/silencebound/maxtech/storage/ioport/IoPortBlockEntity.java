@@ -26,9 +26,10 @@ import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.port.PortContent;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -105,18 +106,18 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     private boolean idled;
     private long moved;
     /** The redstone mode (B09 item 9); in pulse mode each rising edge allows one operation. */
-    private final RedstoneControl redstone;
+    private final DeviceRedstone redstone;
 
     public IoPortBlockEntity(BlockPos pos, BlockState state) {
         super(IoPortContent.BLOCK_ENTITY.get(), pos, state);
         for (int i = 0; i < INPUTS; i++) {
             passes[i] = new Pass();
         }
-        redstone = new RedstoneControl(deviceLink(), true, () -> true, this::setChanged, task::wakeFromOutside);
+        redstone = new DeviceRedstone(deviceLink(), true, () -> true, this::setChanged, task::wakeFromOutside);
     }
 
     @Override
-    public RedstoneControl redstone() {
+    public DeviceRedstone redstone() {
         return redstone;
     }
 
@@ -234,7 +235,8 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     /** Whether the port's item must carry anything: cells, cards or settings other than the defaults. */
     public boolean hasContents() {
         return inputCount() + outputCount() > 0 || !cards.isEmpty() || mode != IoPortMode.UNLOAD
-                || output != IoPortOutput.WORK_DONE || redstone.mode() != RedstoneMode.IGNORE;
+                || output != IoPortOutput.WORK_DONE || redstone.mode() != RedstoneMode.IGNORE
+                || redstone.overflow() != PulseOverflow.DROP;
     }
 
     /**
@@ -496,12 +498,12 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
 
         @Override
         public int run(StorageTransfer transfer, long gameTime) {
-            // Pulse mode: one operation per rising edge since the last run. Edges without cells are dropped; edges
-            // the network refuses (no energy) wait, as they are taken only once it can operate.
+            // Pulse mode: one operation per counted rising edge, one edge a run. Edges without cells are dropped;
+            // edges the network refuses (no energy) wait, as they are taken only once it can operate.
             boolean pulsing = redstone.pulsing();
             if (!loaded || inputCount() == 0) {
                 if (pulsing) {
-                    redstone.takePulses();
+                    redstone.dropPulses();
                 }
                 return WAIT;
             }
@@ -511,14 +513,16 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             if (!transfer.canOperate()) {
                 return Math.max(1, transfer.retryTicks());
             }
-            int pulses = pulsing ? redstone.takePulses() : 0;
+            if (pulsing && !redstone.tryStartRun()) {
+                return WAIT;
+            }
             if (idled) {
                 idled = false;
                 for (Pass pass : passes) {
                     pass.reset();
                 }
             }
-            budget = pulsing ? pulses : operations();
+            budget = pulsing ? 1 : operations();
             scans = budget * IoPortLogic.SCANS_PER_OPERATION;
             boolean parked = false;
             boolean waitsForOutput = false;
@@ -531,7 +535,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                     Pass pass = passes[slot];
                     Turn turn = pass.parked ? Turn.PARKED : turn(slot, pass, transfer);
                     if (turn == Turn.SPENT) {
-                        return pulsing ? WAIT : NEXT_TICK;
+                        return pulsing ? afterPulse() : NEXT_TICK;
                     }
                     if (turn == Turn.REFUSED) {
                         return Math.max(1, transfer.retryTicks());
@@ -545,11 +549,14 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                     }
                 }
             } finally {
+                if (pulsing) {
+                    // While running, so its wake does not reset the passes.
+                    redstone.runEnded();
+                }
                 running = false;
             }
             if (pulsing) {
-                // The next edge wakes the port.
-                return WAIT;
+                return afterPulse();
             }
             if (parked) {
                 idled = true;
@@ -557,6 +564,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             }
             // Nothing in the inputs, or only cells waiting for a free output slot: a slot change wakes the port.
             return waitsForOutput ? WAIT : inputCount() > 0 ? NEXT_TICK : WAIT;
+        }
+
+        /** After a pulse's operation: a queued edge runs next tick, otherwise the next edge wakes the port. */
+        private int afterPulse() {
+            return redstone.hasPulses() ? NEXT_TICK : WAIT;
         }
 
         /** Works on input slot {@code slot}'s cell until it moves on, is set aside or the run's budget is spent. */

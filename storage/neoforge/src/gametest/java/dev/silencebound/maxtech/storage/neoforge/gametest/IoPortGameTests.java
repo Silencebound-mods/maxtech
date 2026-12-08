@@ -30,7 +30,7 @@ import dev.silencebound.maxtech.storage.ioport.IoPortMode;
 import dev.silencebound.maxtech.storage.ioport.IoPortOutput;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortContent;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.research.ResearchState;
 import dev.silencebound.maxtech.lib.api.research.ResearchTree;
@@ -270,7 +271,7 @@ public final class StockKeepingGameTests {
     private static void priorityAndRedstone(GameTestHelper helper) {
         StockKeeperBlockEntity keeper = keeper(helper);
         helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
-            keeper.worker().setRule(2, rule(DIRT, 10, 0, 0).withRedstone(StockRule.Redstone.HIGH));
+            keeper.worker().setRule(2, rule(DIRT, 10, 0, 0).withRedstone(RedstoneMode.WITH_SIGNAL));
             keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0).withPriority(1));
             keeper.worker().setRule(1,
                     rule(StorageKeys.of(ItemKey.of(Items.STONE)), 10, 0, 0).withPriority(5).withCpuTier(2));
@@ -364,7 +365,7 @@ public final class StockKeepingGameTests {
     /** The rules travel in the dropped item and come back when it is placed. */
     private static void rulesInItem(GameTestHelper helper) {
         StockKeeperBlockEntity keeper = keeper(helper);
-        StockRule kept = rule(COBBLE, 500, 100, 64).withPriority(3).withRedstone(StockRule.Redstone.LOW);
+        StockRule kept = rule(COBBLE, 500, 100, 64).withPriority(3).withRedstone(RedstoneMode.WITHOUT_SIGNAL);
         keeper.worker().setRule(1, kept);
         ItemStack item = new ItemStack(StockKeeperContent.KEEPER.item().get());
         item.applyComponents(keeper.collectComponents());

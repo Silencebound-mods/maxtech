@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.settings.DeviceSettings;
@@ -26,7 +26,7 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
 
     /** The redstone mode (B09 item 9); see {@link InterfaceWorker#redstone()}. */
     @Override
-    default RedstoneControl redstone() {
+    default DeviceRedstone redstone() {
         return worker().redstone();
     }
 
@@ -69,7 +69,7 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
             for (int i = 0; i < slots.size(); i++) {
                 config.setItem(i, slots.get(i));
             }
-            redstone().setMode(RedstoneControl.mode(components));
+            redstone().read(components);
             craft().setBlocking(components.getOrDefault(ModDataComponents.INTERFACE_BLOCKING.get(), BlockingMode.OFF));
         });
     }

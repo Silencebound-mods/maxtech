@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
 import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
@@ -151,7 +153,7 @@ public final class StackFormatGameTests {
         ByteBufCodecs.VAR_LONG.encode(buffer, rule.batch());
         ByteBufCodecs.VAR_INT.encode(buffer, rule.priority());
         ByteBufCodecs.VAR_INT.encode(buffer, rule.cpuTier());
-        ByteBufCodecs.VAR_INT.encode(buffer, rule.redstone().id());
+        ByteBufCodecs.VAR_INT.encode(buffer, DeviceRedstone.modeId(rule.redstone()));
         ByteBufCodecs.BOOL.encode(buffer, rule.switchedOff());
     }
 
@@ -160,7 +162,7 @@ public final class StackFormatGameTests {
      * a rule of another kind goes as a rule without a key.
      */
     private static void stockRules(GameTestHelper helper) {
-        StockRule base = new StockRule(Optional.empty(), 64, 16, 8, 2, 1, StockRule.Redstone.HIGH, true);
+        StockRule base = new StockRule(Optional.empty(), 64, 16, 8, 2, 1, RedstoneMode.WITH_SIGNAL, true);
         List<Optional<StoredKey<?>>> keys = List.of(Optional.of(StorageKeys.of(NAMED)),
                 Optional.of(StorageKeys.of(WATER)), Optional.empty(),
                 Optional.of(new StoredKey<>(ResourceTypes.ENERGY, EnergyKey.INSTANCE)));

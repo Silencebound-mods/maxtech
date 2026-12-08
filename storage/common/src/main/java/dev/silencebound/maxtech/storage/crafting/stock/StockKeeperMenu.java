@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
+import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -180,8 +183,8 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
         return data[CPU].get();
     }
 
-    public StockRule.Redstone redstone() {
-        return StockRule.Redstone.byId(data[REDSTONE].get());
+    public RedstoneMode redstone() {
+        return DeviceRedstone.modeById(data[REDSTONE].get());
     }
 
     public boolean filling() {
@@ -253,7 +256,7 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
             case PRIORITY_DOWN -> rule.withPriority(rule.priority() - 1);
             case PRIORITY_UP -> rule.withPriority(rule.priority() + 1);
             case CYCLE_CPU -> rule.withCpuTier((rule.cpuTier() + 1) % 4);
-            case CYCLE_REDSTONE -> rule.withRedstone(rule.redstone().next());
+            case CYCLE_REDSTONE -> rule.withRedstone(RedstoneSync.next(rule.redstone(), false));
             case TOGGLE_ON -> rule.withSwitchedOff(!rule.switchedOff());
             default -> id >= FIRST_STEP && id < FIRST_STEP + STEP_COUNT ? stepped(rule, id - FIRST_STEP) : null;
         };
@@ -359,7 +362,7 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
                 case FIELD -> field.id();
                 case PRIORITY -> rule.priority() & 0xFFFF;
                 case CPU -> rule.cpuTier();
-                case REDSTONE -> rule.redstone().id();
+                case REDSTONE -> DeviceRedstone.modeId(rule.redstone());
                 case FILLING -> worker.filling(shown) ? 1 : 0;
                 case SWITCHED_OFF -> rule.switchedOff() ? 1 : 0;
                 case RULE_SLOTS -> StockKeeperWorker.ruleSlots();

@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.StoragePriority;
-import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.storage.redstone.DeviceRedstone;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchTexts;
@@ -26,8 +26,8 @@ import net.minecraft.world.level.block.Block;
  * {@code DataComponents.CONTAINER} (nine slots, listed by vanilla's tooltip), the mode in
  * {@code maxtech_storage:port_mode}, the speed cards in {@code maxtech_storage:port_speed_cards} and the storage bus's
  * access and priority in {@code maxtech_storage:port_access} and {@code maxtech_storage:port_priority} and the redstone
- * mode in {@code maxtech_storage:redstone_mode}, each only when it differs from a new port's, so a fresh port stacks
- * with others.
+ * mode and pulse overflow in {@code maxtech_storage:redstone_mode} and {@code maxtech_storage:redstone_overflow}, each
+ * only when it differs from a new port's, so a fresh port stacks with others.
  */
 public final class PortItems {
     private PortItems() {
@@ -58,7 +58,7 @@ public final class PortItems {
         StoragePriority priority = PriorityControl.read(components, ModDataComponents.PORT_PRIORITY.get());
         worker.setPriorities(priority.insert(), priority.extract(), priority.linked());
         worker.setOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
-        worker.redstone().setMode(RedstoneControl.mode(components));
+        worker.redstone().read(components);
     }
 
     /** {@link #readBus} for a port being placed or loaded from its item: sets the values without saving or waking. */
@@ -66,7 +66,7 @@ public final class PortItems {
         worker.restoreBus(components.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH),
                 PriorityControl.read(components, ModDataComponents.PORT_PRIORITY.get()));
         worker.restoreOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
-        worker.redstone().restore(RedstoneControl.mode(components));
+        worker.redstone().restore(components);
     }
 
     /** Writes {@code filter}, {@code mode} and the held {@code cards} into {@code components}, leaving out defaults. */
@@ -152,7 +152,7 @@ public final class PortItems {
                         Component.translatable(PortContent.ORDER_KEY, Component.translatable(order.translationKey())));
             }
         }
-        RedstoneMode redstone = RedstoneControl.mode(stack);
+        RedstoneMode redstone = DeviceRedstone.mode(stack);
         if (redstone != RedstoneMode.IGNORE) {
             lines.accept(RedstoneTexts.line(redstone));
         }

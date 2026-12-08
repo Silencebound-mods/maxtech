@@ -42,7 +42,7 @@ public final class IoPortScreen extends DeviceScreen<IoPortMenu> {
                                 Component.translatable(IoPortContent.OUTPUT_HINT_KEY)
                                         .withColor(Accent.palette().label())));
         tabs.modeChanged(() -> menu.mode() != IoPortMode.UNLOAD || menu.output() != IoPortOutput.WORK_DONE);
-        tabs.redstone(menu::redstone, IoPortMenu.CYCLE_REDSTONE, IoPortMenu.REDSTONE_BACK);
+        tabs.redstone(menu::redstone, IoPortMenu.CYCLE_REDSTONE, IoPortMenu.REDSTONE_BACK, IoPortMenu.CYCLE_OVERFLOW);
         tabs.upgrades(menu.cardSlots(), menu.cardsShown(),
                 () -> Component.translatable(IoPortContent.SPEED_KEY, menu.operations()),
                 () -> Accent.palette().label());

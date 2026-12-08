@@ -2174,3 +2174,15 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `BlockItem` placement does; GameTests use it to place a dropped item's data back (2026-12-04).
 
 - FTB Library 2101.1.40 adds `sidebar.SidebarGroupGuiButton` to every screen: anchored at the window corner set by `FTBLibraryClientConfig.SIDEBAR_POSITION` (top-left by default), sized (columns x rows) x 17 px by its enabled buttons and capped by the window; no exclusion api for other mods (only a static `lastDrawnArea` Rect2i for recipe viewers). Read from the jar with javap, not seen running.
+
+## Device redstone on Lib's RedstoneControl (2026-12-08; verified in Lib's `lib.shim.saving` and `lib.api.schedule` sources and the `redstone_*` GameTests)
+
+- Lib's `TagValueInput.child(key)` on a key holding another tag type (an int) returns empty but reports a type problem
+  to the reporter, so a new child key must not reuse an old scalar key's name: Storage's devices save Lib's control in
+  `redstone_control` and read the old int `redstone` only when that child is missing.
+- `RedstoneControl` has no setter for the reading; `load` is the only way to set mode, overflow and reading without the
+  `changed`/`wake` callbacks. `DeviceRedstone` builds a small `CompoundTag` with Lib's saved keys for item restores and
+  old saves.
+- `ScheduledTask.wake()` from inside the task's own run queues it again for the group's next pass; `RedstoneControl.runEnded()`
+  calls `wake` while edges wait, so a pulse device should gate a queued edge itself (the port waits for its rate's
+  credit before `tryStartRun()`) rather than rely on its returned delay.

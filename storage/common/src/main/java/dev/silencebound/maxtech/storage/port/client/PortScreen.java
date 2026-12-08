@@ -87,7 +87,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
                         Component.translatable(PortOrder.byId(id).hintKey()).withColor(Accent.palette().label())),
                 () -> true, this::export);
         tabs.modeChanged(() -> menu.mode() != PortMode.IMPORT || menu.order() != PortOrder.FILTER);
-        tabs.redstone(menu::redstone, PortMenu.CYCLE_REDSTONE, PortMenu.REDSTONE_BACK);
+        tabs.redstone(menu::redstone, PortMenu.CYCLE_REDSTONE, PortMenu.REDSTONE_BACK, PortMenu.CYCLE_OVERFLOW);
         tabs.priority(menu, this::storage);
         tabs.upgrades(menu.slots.subList(PortMenu.FIRST_CARD_SLOT, PortMenu.FIRST_CARD_SLOT + menu.cardSlots()),
                 menu.cardsShown(), () -> storage() ? Component.translatable(DeviceTabTexts.CARDS_IDLE_KEY) : null,
