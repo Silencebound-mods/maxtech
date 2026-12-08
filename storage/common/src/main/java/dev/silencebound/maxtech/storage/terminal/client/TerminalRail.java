@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.resource.StoredKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;

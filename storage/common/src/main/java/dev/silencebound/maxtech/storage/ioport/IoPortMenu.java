@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.ioport;
 
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import java.util.List;
 
@@ -81,7 +81,7 @@ public final class IoPortMenu extends AbstractContainerMenu implements LabelMenu
         }
         for (int i = 0; i < IoPortBlockEntity.CARD_SLOTS; i++) {
             // Shown in the screen's upgrades flyout (B09 item 21b).
-            addSlot(new UpgradeSlot(cards, i, DeviceTabLayout.slotX(WIDTH, i), DeviceTabLayout.slotY(i), cardsShown));
+            addSlot(new UpgradeSlot(cards, i, SideTabLayout.slotX(WIDTH, i), SideTabLayout.slotY(i), cardsShown));
         }
         {
             Container portInventory = inventory;

@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.port;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.cell.FilterKeys;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -117,7 +117,7 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
         }
         // The card slots show in the screen's upgrades flyout (B09 item 21b).
         for (int i = 0; i < cardSlots; i++) {
-            addSlot(new UpgradeSlot(cards, i, DeviceTabLayout.slotX(WIDTH, i), DeviceTabLayout.slotY(i), cardsShown));
+            addSlot(new UpgradeSlot(cards, i, SideTabLayout.slotX(WIDTH, i), SideTabLayout.slotY(i), cardsShown));
         }
         addDataSlot(mode);
         addDataSlot(research);

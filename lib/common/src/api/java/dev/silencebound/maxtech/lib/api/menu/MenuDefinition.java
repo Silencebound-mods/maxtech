@@ -565,11 +565,9 @@ public final class MenuDefinition<H> {
         private final String modId;
         private final String name;
         private final Class<H> hostClass;
-        /** The side tab column beside the panel: gap, tab, gap (the client's {@code SideTabs}). */
-        private static final int SIDE_TAB_COLUMN = 2 + 18 + 2;
-        /** A flyout's padding and title strip (the client's {@code SideTabs.PAD} and {@code TITLE}). */
-        private static final int FLYOUT_PAD = 6;
-        private static final int FLYOUT_TITLE = 14;
+        private static final int SIDE_TAB_COLUMN = SideTabLayout.COLUMN;
+        private static final int FLYOUT_PAD = SideTabLayout.PAD;
+        private static final int FLYOUT_TITLE = SideTabLayout.TITLE;
         private static final PortFaceMode[] MODES = PortFaceMode.values();
         private final MenuValues.Builder<H> values = MenuValues.builder();
         private final List<MenuItems<H>> items = new ArrayList<>();

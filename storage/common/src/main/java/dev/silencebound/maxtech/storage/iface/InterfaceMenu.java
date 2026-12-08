@@ -5,8 +5,8 @@ import dev.silencebound.maxtech.storage.crafting.record.RecipeRecorderItem;
 import dev.silencebound.maxtech.storage.crafting.record.Recordings;
 import dev.silencebound.maxtech.storage.crafting.worker.BlockingMode;
 import dev.silencebound.maxtech.storage.crafting.worker.StuckReason;
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -96,7 +96,7 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
             addSlot(new GhostSlot(held, i, STOCK_X + i * 18, HELD_Y));
         }
         // Shown in the screen's upgrades flyout (B09 item 21b).
-        addSlot(new CardSlot(card, DeviceTabLayout.slotX(WIDTH, 0), DeviceTabLayout.slotY(0), cardShown));
+        addSlot(new CardSlot(card, SideTabLayout.slotX(WIDTH, 0), SideTabLayout.slotY(0), cardShown));
         {
             Container portInventory = inventory;
             int portLeft = INVENTORY_X;

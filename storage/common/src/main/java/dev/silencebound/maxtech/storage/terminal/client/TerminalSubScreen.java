@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
+import dev.silencebound.maxtech.lib.api.client.gui.tab.SideTabs;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
