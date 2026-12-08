@@ -41,10 +41,10 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * {@link TabbedScreen} wires the column into the screen; the calls that protocol needs (layout, frame, drawing, key and
- * mouse input) are package-private and not for mods. A subclass may add work to {@link #beforeLayout} and
- * {@link #tick}. The set of tabs shown and each flyout's {@link SideTabs.Flyout#signature} are checked every tick; the
- * screen lays itself out again when they change, keeping the open tab. At most {@link #MAX_TABS} tabs. Client thread
- * only; nothing returns null unless marked {@code @Nullable}.
+ * mouse input) are package-private and not for mods, except {@link #contains}. A subclass may add work to
+ * {@link #beforeLayout} and {@link #tick}. The set of tabs shown and each flyout's {@link SideTabs.Flyout#signature}
+ * are checked every tick; the screen lays itself out again when they change, keeping the open tab. At most
+ * {@link #MAX_TABS} tabs. Client thread only; nothing returns null unless marked {@code @Nullable}.
  */
 public class TabColumn {
     /** The most tabs a column takes: one bit each in the mask that tells when the tabs shown changed. */
@@ -401,7 +401,7 @@ public class TabColumn {
     }
 
     /** Whether ({@code x}, {@code y}) is on the tab column or the open flyout. */
-    boolean contains(double x, double y) {
+    public boolean contains(double x, double y) {
         SideTabs current = tabs;
         if (current == null) {
             return false;
