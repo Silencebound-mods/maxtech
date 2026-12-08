@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceType;
 import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
+import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import io.netty.buffer.Unpooled;
@@ -381,16 +382,19 @@ public final class MenuDefinition<H> {
      */
     @ApiStatus.Internal
     public record Port<H>(PortValue value, Function<? super H, ? extends TransferPort> port, int shown) {
+        /** The face number that stands for all six faces in {@link #apply}. */
+        public static final int ALL_FACES = 6;
+
         /**
-         * Sets {@code face} of the kind at {@code kind} (its position in the value's kinds) to the mode with id
-         * {@code mode} on the host's port. Returns false and changes nothing for a kind index, face or mode id out of
-         * range, a kind no faces node shows, or a mode the port does not allow for that kind; true otherwise, also when
-         * the face already had that mode (nothing changes then). Server thread.
+         * Sets {@code face} ({@link #ALL_FACES} for all six) of the kind at {@code kind} (its position in the value's
+         * kinds) to the mode with id {@code mode} on the host's port. Returns false and changes nothing for a kind
+         * index, face or mode id out of range, a kind no faces node shows, or a mode the port does not allow for that
+         * kind; true otherwise, also when the face already had that mode (nothing changes then). Server thread.
          */
         public boolean apply(H host, int kind, int face, int mode) {
             List<ResourceType<?>> kinds = value.kinds();
             Optional<PortFaceMode> asked = PortFaceMode.byId(mode);
-            if (kind < 0 || kind >= kinds.size() || (shown & (1 << kind)) == 0 || face < 0 || face > 5
+            if (kind < 0 || kind >= kinds.size() || (shown & (1 << kind)) == 0 || face < 0 || face > ALL_FACES
                     || asked.isEmpty()) {
                 return false;
             }
@@ -399,9 +403,17 @@ public final class MenuDefinition<H> {
             if (!target.allowed(resource).contains(asked.get())) {
                 return false;
             }
-            Direction direction = Direction.from3DDataValue(face);
-            if (target.settings().mode(resource, direction) != asked.get()) {
-                target.setSettings(target.settings().withMode(resource, direction, asked.get()));
+            PortSettings settings = target.settings();
+            boolean changed = false;
+            for (int f = face == ALL_FACES ? 0 : face; f <= (face == ALL_FACES ? 5 : face); f++) {
+                Direction direction = Direction.from3DDataValue(f);
+                if (settings.mode(resource, direction) != asked.get()) {
+                    settings = settings.withMode(resource, direction, asked.get());
+                    changed = true;
+                }
+            }
+            if (changed) {
+                target.setSettings(settings);
             }
             return true;
         }

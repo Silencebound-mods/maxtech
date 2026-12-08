@@ -10,6 +10,7 @@ Api changes are marked **Api**.
 - Hologram panels no longer hide the translucent blocks behind them (a vat's glass): nothing a panel draws writes depth any more, walls still hide panels.
 
 ### Changed
+- **Api** Side config (experimental, Lib 0.57.0): one 3-wide net for the chosen kind with a row of kind buttons above it (none with a single kind), instead of a net per kind; the preview always shows the chosen kind. Shift + click on a face resets it to off, Ctrl + click steps it and gives all six faces that mode (one server action, face number 6 of `MenuDefinition.Port.apply`, `DefinedMenu.allFacesButton`); the face tooltip lists both. `Layout.Faces.netY(int)` is `netY()` and `switcherY()`, `Layout.FACES_SWITCHER` is new; the node is shorter with several kinds.
 - **Api** Side config (experimental, Lib 0.55.0): the block net is 3 wide (top above front, left, front and right, bottom below front, back in the bottom right corner) and each face button shows the block next to that side, framed in the face's mode colour, its name in the tooltip. `PortValue.pos` gives the host's position for this; `Layout.FACES_NET_WIDTH` is new.
 - **Api** Holograms (experimental, Lib 0.55.0): a client master switch, `holograms.shown` (on by default), hides every panel; `Holograms.shown()` reads it.
 - **Api** Holograms (experimental, Lib 0.54.0): a panel fades in and out over a few ticks instead of flickering; `Holograms.FLICKER_TICKS` is now `FADE_IN_TICKS` (4) and `FADE_TICKS` is `FADE_OUT_TICKS` (4).

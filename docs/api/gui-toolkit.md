@@ -152,21 +152,24 @@ PortValue port = m.port(host -> host.port, ResourceTypes.ITEM, ResourceTypes.FLU
 m.sideConfig(port);                        // one side tab; or Layout.faces(port) inside the layout
 ```
 
-The node (`Layout.FACES_WIDTH` wide) has a block preview on top and one block net of 18 pixel faces per type below it,
-three faces wide: top above front, then left, front and right, bottom below front and back in the bottom right corner
-(owner 2026-12-08). Each face button shows the block next to the host on that side, small, and names it in the tooltip;
-a multiblock shows the neighbours of the block entity the menu was opened on. Faces are named relative to the host's facing as a
-player in front of the block sees them, with top towards north for a block facing up or down (`RelativeFace`, owner
-2026-11-28). The facing is the block's vanilla `HORIZONTAL_FACING` or `FACING` property (other properties need the
-getter overload); a host without one gets absolute names. Pushing faces have an orange frame, pulling faces a blue
-one, off faces none; a type that allows only off is greyed. A left click asks for the next mode the type allows, a right click
-for the previous one. The preview turns with a left drag, shows the modes of the type last hovered, and a click on one
-of its faces works like that face's button.
+The node (`Layout.FACES_WIDTH` wide) has a block preview on top, then (with several types) a row of type buttons
+(`Layout.FACES_SWITCHER` high) and one block net of 18 pixel faces for the chosen type, three faces wide: top above front,
+then left, front and right, bottom below front and back in the bottom right corner (owner 2026-12-08). The net and the preview
+show the chosen type (the first at the start, kept while the screen is open). Each face button shows the block next to the host
+on that side, small, and names it in the tooltip; a multiblock shows the neighbours of the block entity the menu was opened on.
+Faces are named relative to the host's facing as a player in front of the block sees them, with top towards north for a block
+facing up or down (`RelativeFace`, owner 2026-11-28). The facing is the block's vanilla `HORIZONTAL_FACING` or `FACING` property
+(other properties need the getter overload); a host without one gets absolute names. Pushing faces have an orange frame, pulling
+faces a blue one, off faces none; a type that allows only off is greyed. A left click asks for the next mode the type allows, a
+right click for the previous one; Shift resets the face to off, Ctrl steps the face and gives all six faces that mode (one
+button id, face number 6, `MenuDefinition.Port.ALL_FACES`; `DefinedMenu.allFacesButton`). The preview turns with a left drag,
+and a click on one of its faces works like that face's button.
 
 The server sets the asked-for mode with `TransferPort.setSettings` only when `port.allowed(kind)` holds it, so the
 port's settings listener runs as for a wrench; every other click, and any click on a type no faces node shows, is
 ignored. With a side config the screen centres the panel, the tab column and the flyout together, so they fit side by
-side: three types beside a 176 wide panel fit a 320 by 240 GUI, and a fourth is a layout problem. Name a compat type with the lang key
+side: the flyout is one net high however many types there are (the type buttons share its width, a long name is shortened).
+Name a compat type with the lang key
 `kind.<namespace>.<path>` (Lib ships items, fluids and energy); without one the screen shows the id's path.
 
 ## Item filters

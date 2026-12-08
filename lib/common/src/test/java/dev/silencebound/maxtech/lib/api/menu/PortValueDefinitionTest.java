@@ -44,7 +44,8 @@ class PortValueDefinitionTest {
         assertEquals(List.of(), definition.problems());
         LayoutPlan.Box box = definition.plan().boxes().getFirst();
         assertEquals(Layout.FACES_WIDTH, box.width());
-        assertEquals(Layout.FACES_PREVIEW + 2 * (Layout.SMALL_GAP + Layout.FACES_NET_HEIGHT), box.height());
+        assertEquals(Layout.FACES_PREVIEW + Layout.SMALL_GAP + Layout.FACES_SWITCHER + Layout.SMALL_GAP
+                + Layout.FACES_NET_HEIGHT, box.height());
         assertEquals(List.of(A, B), handle.get().kinds());
         assertEquals(1, handle.get().kindIndex(B));
         assertEquals(-1, handle.get().kindIndex(C));
@@ -62,7 +63,7 @@ class PortValueDefinitionTest {
     }
 
     @Test
-    void sideConfigOfThreeKindsFitsAndFourDoNot() {
+    void sideConfigFitsWhateverTheNumberOfKinds() {
         MenuDefinition<Host> three = Menus.define("test", "side_three", Host.class, m -> {
             m.sideConfig(m.port(Host::port, A, B, C));
             m.layout(Layout.playerInventory());
@@ -73,8 +74,7 @@ class PortValueDefinitionTest {
             m.sideConfig(m.port(Host::port, A, B, C, D));
             m.layout(Layout.playerInventory());
         });
-        assertEquals(1, four.problems().size(), four.problems().toString());
-        assertTrue(four.problems().getFirst().startsWith("Side config flyout"), four.problems().toString());
+        assertEquals(List.of(), four.problems());
     }
 
     @Test

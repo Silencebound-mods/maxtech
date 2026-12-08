@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.client.menu;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.menu.Layout;
@@ -43,5 +44,36 @@ class FacesWidgetTest {
         assertEquals(PortFaceMode.PUSH, FacesWidget.previous(PortFaceMode.OFF, pushOnly));
         assertEquals(PortFaceMode.OFF, FacesWidget.previous(PortFaceMode.PUSH, pushOnly));
         assertEquals(PortFaceMode.OFF, FacesWidget.previous(PortFaceMode.OFF, EnumSet.of(PortFaceMode.OFF)));
+    }
+
+    private static final Set<PortFaceMode> ALL = EnumSet.allOf(PortFaceMode.class);
+
+    @Test
+    void shiftResetsOnlyToOff() {
+        assertEquals(new FacesWidget.Step(PortFaceMode.OFF, false),
+                FacesWidget.step(PortFaceMode.PUSH, ALL, false, true, false));
+        assertEquals(new FacesWidget.Step(PortFaceMode.OFF, false),
+                FacesWidget.step(PortFaceMode.PULL, ALL, true, true, false));
+        assertNull(FacesWidget.step(PortFaceMode.OFF, ALL, false, true, false));
+    }
+
+    @Test
+    void ctrlStepsAndFillsTheSide() {
+        assertEquals(new FacesWidget.Step(PortFaceMode.PUSH, true),
+                FacesWidget.step(PortFaceMode.OFF, ALL, false, false, true));
+        assertEquals(new FacesWidget.Step(PortFaceMode.PULL, true),
+                FacesWidget.step(PortFaceMode.OFF, ALL, true, false, true));
+        Set<PortFaceMode> pullOnly = EnumSet.of(PortFaceMode.OFF, PortFaceMode.PULL);
+        assertEquals(new FacesWidget.Step(PortFaceMode.PULL, true),
+                FacesWidget.step(PortFaceMode.OFF, pullOnly, false, false, true));
+        assertEquals(new FacesWidget.Step(PortFaceMode.PUSH, false),
+                FacesWidget.step(PortFaceMode.OFF, ALL, false, false, false));
+        assertNull(FacesWidget.step(PortFaceMode.OFF, EnumSet.of(PortFaceMode.OFF), false, false, true));
+    }
+
+    @Test
+    void switcherButtonsCoverTheWidth() {
+        assertEquals(0, FacesWidget.switcherEdge(0, 3, Layout.FACES_WIDTH));
+        assertEquals(Layout.FACES_WIDTH, FacesWidget.switcherEdge(3, 3, Layout.FACES_WIDTH));
     }
 }

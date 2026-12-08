@@ -39,9 +39,10 @@ import org.jspecify.annotations.Nullable;
  * the definition (declaration order, counting only tanks that take bucket clicks) is {@link ToolkitMenu#TANK_BUTTONS}
  * plus n; choice {@code c} (the constant's ordinal) of cycle action {@code a} is {@link ToolkitMenu#ACTION_BUTTONS}
  * plus {@code a * }{@link CycleAction#MAX_CHOICES}{@code  + c}. Mode {@code m} ({@link PortFaceMode#id()}) of face
- * {@code f} ({@code get3DDataValue}) of kind {@code k} (its position in the value's kinds) of port value {@code p} is
- * {@link ToolkitMenu#PORT_BUTTONS} plus {@code ((p * }{@link PortValue#MAX_KINDS}{@code  + k) * 6 + f) * 3 + m}. Edit
- * {@code e} ({@link MenuDefinition.Filter}'s constants) of filter {@code n} is {@link ToolkitMenu#FILTER_BUTTONS} plus
+ * {@code f} ({@code get3DDataValue}, or 6 for all six faces) of kind {@code k} (its position in the value's kinds) of
+ * port value {@code p} is {@link ToolkitMenu#PORT_BUTTONS} plus
+ * {@code ((p * }{@link PortValue#MAX_KINDS}{@code  + k) * 7 + f) * 3 + m}. Edit {@code e}
+ * ({@link MenuDefinition.Filter}'s constants) of filter {@code n} is {@link ToolkitMenu#FILTER_BUTTONS} plus
  * {@code n * }{@link FilterValue#BUTTON_STRIDE}{@code  + e}. Any other id, an ordinal past the enum's constants, a mode
  * the port does not allow for the kind, or a filter edit the filter's shape or the carried item refuses does nothing.
  */
@@ -51,7 +52,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
 
     private final MenuDefinition<H> definition;
     private final @Nullable H host;
-    private static final int FACES = 6;
+    private static final int FACES = 7;
     private static final int MODES = 3;
 
     private final int[] tankButtons;
@@ -186,6 +187,12 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         }
         return PORT_BUTTONS + ((index * PortValue.MAX_KINDS + kindIndex) * FACES + face.get3DDataValue()) * MODES
                 + mode.id();
+    }
+
+    /** The id that asks for {@code mode} on all six faces of {@code kind}; -1 as for {@link #faceButton}. */
+    public int allFacesButton(PortValue port, ResourceType<?> kind, PortFaceMode mode) {
+        int first = faceButton(port, kind, Direction.DOWN, mode);
+        return first < 0 ? -1 : first + MenuDefinition.Port.ALL_FACES * MODES;
     }
 
     /**

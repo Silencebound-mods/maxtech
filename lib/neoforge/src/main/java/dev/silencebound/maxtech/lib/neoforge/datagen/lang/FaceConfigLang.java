@@ -19,6 +19,7 @@ final class FaceConfigLang {
         lang.accept(FaceTexts.FACE_KEY, "%s (%s)");
         lang.accept(FaceTexts.MODE_KEY, "%s: %s");
         lang.accept(FaceTexts.HINT_KEY, "Left click: next mode, right click: previous");
+        lang.accept(FaceTexts.MODIFIER_KEY, "Shift: reset \u00b7 Ctrl: whole side set");
         lang.accept(FaceTexts.FIXED_KEY, "This side can't be changed");
         lang.accept(FaceTexts.NEIGHBOUR_KEY, "Next to it: %s");
         lang.accept(FaceTexts.NO_NEIGHBOUR_KEY, "Next to it: nothing");

@@ -20,9 +20,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.sounds.SoundManager;
@@ -39,14 +40,16 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A {@link Layout.Faces} node on screen: the block preview on top, then one block net of face buttons per kind, three
- * wide with back in the bottom right corner, named relative to the host's facing ({@link RelativeFace}) or absolutely
- * without one. Each face button shows the block next to the host on that side, small, framed in the face's mode colour
- * (push orange, pull blue, off none); the neighbours are read from the client's level at most once a tick while the
- * screen is open (a multiblock's are those of the block the menu was opened on). A left click asks the server for the
- * next mode the kind allows, a right click for the previous one. The preview turns with a left drag, shows the modes of
- * the kind last hovered (the first at the start), and a click on one of its faces works like that face's button. Every
- * face's tooltip names it, its kind and mode; the widget narrates the hovered face. Client thread.
+ * A {@link Layout.Faces} node on screen: the block preview on top, then (with several kinds) a row of kind buttons and
+ * one block net of face buttons for the chosen kind, three wide with back in the bottom right corner, named relative to
+ * the host's facing ({@link RelativeFace}) or absolutely without one. Each face button shows the block next to the host
+ * on that side, small, framed in the face's mode colour (push orange, pull blue, off none); the neighbours are read
+ * from the client's level at most once a tick while the screen is open (a multiblock's are those of the block the menu
+ * was opened on). A left click asks the server for the next mode the kind allows, a right click for the previous one;
+ * with Shift a click resets the face to off, with Ctrl it steps the face and gives all six faces that mode (one server
+ * action). The preview turns with a left drag, shows the chosen kind (the first at the start, kept while the screen is
+ * open), and a click on one of its faces works like that face's button. Every face's tooltip names it, its kind and
+ * mode; the widget narrates the hovered face. Client thread.
  */
 final class FacesWidget extends ExtractWidget {
     /** The colour of a pushing face. */
@@ -59,7 +62,8 @@ final class FacesWidget extends ExtractWidget {
     private static final float PREVIEW_SCALE = Layout.FACES_PREVIEW / 1.8F;
     /**
      * Where each relative face ({@link RelativeFace} order) sits in a net, in cells: top above front, then left, front
-     * and right, bottom below front and back in the bottom right corner. The top right cell holds the kind's name.
+     * and right, bottom below front and back in the bottom right corner. The top right cell holds the kind's name when
+     * there is a single kind.
      */
     private static final int[][] CELLS = {{1, 1}, {2, 2}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
     /** How far a neighbour's render sits inside its button: the mode frame's width. */
@@ -136,13 +140,9 @@ final class FacesWidget extends ExtractWidget {
         }
         readNeighbours(minecraft);
         Hit hit = hit(mouseX, mouseY);
-        if (hit != null) {
-            shownKind = hit.kind();
-        }
         extractPreview(graphics, hit);
-        for (int k = 0; k < node.kinds().size(); k++) {
-            extractNet(graphics, k, hit, mouseX, mouseY);
-        }
+        extractSwitcher(graphics, mouseX, mouseY);
+        extractNet(graphics, shownKind, hit, mouseX, mouseY);
         if (hit != null) {
             graphics.setComponentTooltipForNextFrame(minecraft.font, tooltip(hit), mouseX, mouseY);
         }
@@ -155,20 +155,64 @@ final class FacesWidget extends ExtractWidget {
         graphics.fill(x + 1, y + 1, x + width - 1, y + Layout.FACES_PREVIEW - 1, Accent.palette().slot());
         ResourceType<?> kind = node.kinds().get(shownKind);
         int blockId = port.blockState(values()).map(Block::getId).orElse(-1);
-        int hovered = hit != null && hit.kind() == shownKind ? hit.face().get3DDataValue() : -1;
+        int hovered = hit != null ? hit.face().get3DDataValue() : -1;
         graphics.submitPictureInPictureRenderState(
                 new FacePreviewState(blockId, port.faces(values(), kind), hovered, yaw, pitch, x + 1, y + 1,
                         x + width - 1, y + Layout.FACES_PREVIEW - 1, PREVIEW_SCALE, graphics.peekScissorStack()));
     }
 
+    /** The row of kind buttons, drawn only with several kinds; the chosen one is lit with an accent line under it. */
+    private void extractSwitcher(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int count = node.kinds().size();
+        if (count < 2) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        int top = getY() + node.switcherY();
+        for (int k = 0; k < count; k++) {
+            int left = getX() + switcherEdge(k, count, width);
+            int w = switcherEdge(k + 1, count, width) - switcherEdge(k, count, width) - (k + 1 < count ? 1 : 0);
+            boolean chosen = k == shownKind;
+            boolean over = switcherAt(mouseX - getX(), mouseY - getY()) == k;
+            Accent.button(graphics, minecraft.font, left, top, w, Layout.FACES_SWITCHER, kindName(node.kinds().get(k)),
+                    over || chosen, mouseX, mouseY, theme);
+            if (chosen) {
+                graphics.fill(left + 1, top + Layout.FACES_SWITCHER - 2, left + w - 1, top + Layout.FACES_SWITCHER - 1,
+                        Accent.theme(theme).text());
+            }
+        }
+    }
+
+    /** The left edge of kind button {@code k} of {@code count} in a row {@code total} wide. */
+    static int switcherEdge(int k, int count, int total) {
+        return k * total / count;
+    }
+
+    /** The kind button at node-relative {@code rx}, {@code ry}, or -1. */
+    private int switcherAt(double rx, double ry) {
+        int count = node.kinds().size();
+        if (count < 2 || ry < node.switcherY() || ry >= node.switcherY() + Layout.FACES_SWITCHER || rx < 0
+                || rx >= width) {
+            return -1;
+        }
+        for (int k = 0; k < count; k++) {
+            if (rx < switcherEdge(k + 1, count, width)) {
+                return k;
+            }
+        }
+        return -1;
+    }
+
     private void extractNet(GuiGraphicsExtractor graphics, int k, @Nullable Hit hit, int mouseX, int mouseY) {
         ResourceType<?> kind = node.kinds().get(k);
-        int top = getY() + node.netY(k);
+        int top = getY() + node.netY();
         Minecraft minecraft = Minecraft.getInstance();
-        // The kind's name in the free top right corner of the net and the room right of it.
-        int nameX = getX() + 2 * Layout.FACE + 2;
-        Accent.text(graphics, minecraft.font, kindName(kind), nameX, top + 5, getX() + width - nameX,
-                Accent.theme(theme).text(), mouseX, mouseY);
+        if (node.kinds().size() == 1) {
+            // The kind's name in the free top right corner of the net and the room right of it.
+            int nameX = getX() + 2 * Layout.FACE + 2;
+            Accent.text(graphics, minecraft.font, kindName(kind), nameX, top + 5, getX() + width - nameX,
+                    Accent.theme(theme).text(), mouseX, mouseY);
+        }
         Set<PortFaceMode> allowed = port.allowed(values(), kind);
         boolean fixed = allowed.size() <= 1;
         Direction facing = reference();
@@ -176,7 +220,7 @@ final class FacesWidget extends ExtractWidget {
             Direction face = FACES[f].toAbsolute(facing);
             int cx = getX() + CELLS[f][0] * Layout.FACE;
             int cy = top + CELLS[f][1] * Layout.FACE;
-            boolean over = hit != null && hit.kind() == k && hit.face() == face && !hit.preview();
+            boolean over = hit != null && hit.face() == face && !hit.preview();
             Accent.face(graphics, cx, cy, Layout.FACE, Layout.FACE, over && !fixed, theme);
             int colour = tint(port.mode(values(), kind, face));
             if (colour != 0) {
@@ -266,12 +310,15 @@ final class FacesWidget extends ExtractWidget {
         }
         lines.add(Component.translatable(FaceTexts.MODE_KEY, kindName(kind),
                 Component.translatable(FaceTexts.modeKey(port.mode(values(), kind, hit.face())))));
-        lines.add(Component
-                .translatable(port.allowed(values(), kind).size() <= 1 ? FaceTexts.FIXED_KEY : FaceTexts.HINT_KEY));
+        boolean fixed = port.allowed(values(), kind).size() <= 1;
+        lines.add(Component.translatable(fixed ? FaceTexts.FIXED_KEY : FaceTexts.HINT_KEY));
+        if (!fixed) {
+            lines.add(Component.translatable(FaceTexts.MODIFIER_KEY).withStyle(ChatFormatting.DARK_GRAY));
+        }
         return lines;
     }
 
-    /** What the mouse is over: a face of a kind, in a net or on the preview; null for nothing. */
+    /** What the mouse is over: a face of the chosen kind, in the net or on the preview; null for nothing. */
     private @Nullable Hit hit(double mouseX, double mouseY) {
         double rx = mouseX - getX();
         double ry = mouseY - getY();
@@ -283,18 +330,16 @@ final class FacesWidget extends ExtractWidget {
                     ry - Layout.FACES_PREVIEW / 2.0);
             return face == null ? null : new Hit(shownKind, face, true);
         }
+        double ny = ry - node.netY();
+        if (ny < 0 || ny >= Layout.FACES_NET_HEIGHT) {
+            return null;
+        }
+        int column = (int) (rx / Layout.FACE);
+        int row = (int) (ny / Layout.FACE);
         Direction facing = reference();
-        for (int k = 0; k < node.kinds().size(); k++) {
-            double ny = ry - node.netY(k);
-            if (ny < 0 || ny >= Layout.FACES_NET_HEIGHT) {
-                continue;
-            }
-            int column = (int) (rx / Layout.FACE);
-            int row = (int) (ny / Layout.FACE);
-            for (int f = 0; f < FACES.length; f++) {
-                if (CELLS[f][0] == column && CELLS[f][1] == row) {
-                    return new Hit(k, FACES[f].toAbsolute(facing), false);
-                }
+        for (int f = 0; f < FACES.length; f++) {
+            if (CELLS[f][0] == column && CELLS[f][1] == row) {
+                return new Hit(shownKind, FACES[f].toAbsolute(facing), false);
             }
         }
         return null;
@@ -315,7 +360,12 @@ final class FacesWidget extends ExtractWidget {
         pressX = event.x();
         pressY = event.y();
         pressedPreview = event.y() - getY() < Layout.FACES_PREVIEW;
-        if (event.button() == 1 || !pressedPreview) {
+        int chosen = switcherAt(event.x() - getX(), event.y() - getY());
+        if (chosen >= 0) {
+            shownKind = chosen;
+            playButtonClickSound(Minecraft.getInstance().getSoundManager());
+            pressedPreview = false;
+        } else if (event.button() == 1 || !pressedPreview) {
             ask(hit(event.x(), event.y()), event.button() == 1);
             pressedPreview = false;
         }
@@ -339,20 +389,49 @@ final class FacesWidget extends ExtractWidget {
         pressedPreview = false;
     }
 
-    /** Asks the server for the next (or previous) allowed mode of the hit face. */
+    /**
+     * What a click on a face asks for: {@code mode} on one face, or on all six when {@code all}.
+     *
+     * @param mode
+     *            the mode wanted
+     * @param all
+     *            whether it goes to every face of the kind
+     */
+    record Step(PortFaceMode mode, boolean all) {
+    }
+
+    /**
+     * The step a click on a face with mode {@code current} asks for, or null for none: Shift resets the face to off,
+     * Ctrl steps like a plain click (back for {@code back}) and gives every face that mode, a plain click only steps
+     * the face.
+     */
+    static @Nullable Step step(PortFaceMode current, Set<PortFaceMode> allowed, boolean back, boolean shift,
+            boolean ctrl) {
+        if (allowed.size() <= 1) {
+            return null;
+        }
+        if (shift) {
+            return current == PortFaceMode.OFF ? null : new Step(PortFaceMode.OFF, false);
+        }
+        PortFaceMode wanted = back ? previous(current, allowed) : current.next(allowed);
+        return wanted == current ? null : new Step(wanted, ctrl);
+    }
+
+    /** Asks the server for the hit face's next or previous mode, with Shift or Ctrl held its reset or whole side. */
     private void ask(@Nullable Hit hit, boolean back) {
         Minecraft minecraft = Minecraft.getInstance();
         if (hit == null || minecraft.gameMode == null) {
             return;
         }
         ResourceType<?> kind = node.kinds().get(hit.kind());
-        Set<PortFaceMode> allowed = port.allowed(values(), kind);
-        PortFaceMode current = port.mode(values(), kind, hit.face());
-        PortFaceMode wanted = back ? previous(current, allowed) : current.next(allowed);
-        if (wanted == current) {
+        Step step = step(port.mode(values(), kind, hit.face()), port.allowed(values(), kind), back,
+                Screen.hasShiftDown(), Screen.hasControlDown());
+        if (step == null) {
             return;
         }
-        int id = menu.faceButton(port, kind, hit.face(), wanted);
+        int id = step.all()
+                ? menu.allFacesButton(port, kind, step.mode())
+                : menu.faceButton(port, kind, hit.face(), step.mode());
         if (id >= 0) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
             playButtonClickSound(minecraft.getSoundManager());
@@ -378,7 +457,7 @@ final class FacesWidget extends ExtractWidget {
         output.add(NarratedElementType.TITLE, getMessage());
     }
 
-    /** A face under the mouse: the kind's position, the absolute face, and whether it is on the preview. */
+    /** A face under the mouse: the chosen kind's position, the absolute face, and whether it is on the preview. */
     private record Hit(int kind, Direction face, boolean preview) {
     }
 }
