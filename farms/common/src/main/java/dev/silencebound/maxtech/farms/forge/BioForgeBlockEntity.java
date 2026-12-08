@@ -73,8 +73,8 @@ import org.jspecify.annotations.Nullable;
  * each item into the slot that takes it) or take results out ("Out"), or neither; by default the top and the sides are
  * In and the bottom is Out (owner 2026-12-08). Biomass, which is also a flux, fills the fuel slot before an input. The
  * faces only expose the inventory: the forge never pushes or pulls by itself, so its {@link TransferPort} only holds
- * the face settings and is never started. A redstone mode ({@link RedstoneControl}) can stop it; a stopped smelt keeps
- * its progress. Server thread only.
+ * the face settings and is never started. A redstone mode ({@link RedstoneControl}) can stop it, and in Pulse each
+ * pulse starts one smelt; a stopped smelt keeps its progress. Server thread only.
  */
 public final class BioForgeBlockEntity extends BlockEntity {
     /** The first input slot. */
@@ -111,7 +111,7 @@ public final class BioForgeBlockEntity extends BlockEntity {
     private final MachineRecipePlan plan = new MachineRecipePlan(INPUTS, 0);
     private final Input input = new Input();
     private final Task task = new Task();
-    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake);
+    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake, true);
     /** The face settings of the Sides tab; never started, see the class comment. */
     private final TransferPort port = TransferPorts.builder()
             .items(slots, EnumSet.of(PortFaceMode.PUSH, PortFaceMode.PULL)).defaults(DEFAULT_SIDES)
@@ -399,9 +399,10 @@ public final class BioForgeBlockEntity extends BlockEntity {
         RecipeHolder<MachineRecipe> holder = current;
         if (holder == null) {
             resetSmelt();
+            redstone.runEnded();
             return pause(input.isEmpty() ? BioForgeStatus.IDLE : BioForgeStatus.NO_RECIPE);
         }
-        if (!redstone.allowsRun()) {
+        if (!mayRun()) {
             return pause(BioForgeStatus.REDSTONE_OFF);
         }
         MachineRecipe recipe = holder.value();
@@ -419,10 +420,14 @@ public final class BioForgeBlockEntity extends BlockEntity {
             }
             progress = 0;
             setChanged();
+            redstone.runEnded();
             resolve(at);
             holder = current;
             if (holder == null) {
                 return pause(input.isEmpty() ? BioForgeStatus.IDLE : BioForgeStatus.NO_RECIPE);
+            }
+            if (!mayRun()) {
+                return pause(BioForgeStatus.REDSTONE_OFF);
             }
             recipe = holder.value();
             total = recipe.duration();
@@ -438,6 +443,14 @@ public final class BioForgeBlockEntity extends BlockEntity {
         setLit(true);
         int delay = Math.min(burnLeft, total - progress);
         return Math.max(ScheduledTask.NEXT_TICK, delay);
+    }
+
+    /**
+     * Whether the redstone mode lets the smelt go on or start. In Pulse a smelt that started on a pulse keeps going,
+     * and the next one takes the next waiting pulse.
+     */
+    private boolean mayRun() {
+        return redstone.pulseRunning() || redstone.tryStartRun();
     }
 
     /** Burns one biomass from the fuel slot; false when the slot holds none. */
@@ -553,7 +566,7 @@ public final class BioForgeBlockEntity extends BlockEntity {
             }
         }
         return slots.overflow().isEmpty() && progress() == 0 && burnLeft() <= 0
-                && redstone.mode() == RedstoneMode.ALWAYS && label.isEmpty() && port.settings().equals(DEFAULT_SIDES);
+                && redstone.mode() == RedstoneMode.IGNORE && label.isEmpty() && port.settings().equals(DEFAULT_SIDES);
     }
 
     /** The forge's item with what it holds, for drops. */

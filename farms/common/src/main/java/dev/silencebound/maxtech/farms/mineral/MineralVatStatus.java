@@ -54,7 +54,7 @@ public enum MineralVatStatus implements MenuStatus {
         if (lab.isOverVatLimit(vat)) {
             return LAB_FULL;
         }
-        if (!vat.redstone().allowsRun()) {
+        if (!vat.redstone().allowsRun() && !vat.redstone().pulseRunning()) {
             return REDSTONE_OFF;
         }
         if (vat.isMineralLocked()) {

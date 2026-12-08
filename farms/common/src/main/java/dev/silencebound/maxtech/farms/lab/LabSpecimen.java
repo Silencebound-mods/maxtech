@@ -39,6 +39,15 @@ public interface LabSpecimen {
     void setNextRoll(long gameTime);
 
     /**
+     * The cycle that just rolled ended; whether the block starts another at once. True unless the block runs on
+     * redstone pulses and no pulse waits (a pulse run ends here and a waiting pulse starts the next). Called by the
+     * pass only, once per rolled cycle, before it sets the next roll.
+     */
+    default boolean continueCycle() {
+        return true;
+    }
+
+    /**
      * Decides whether the next cycle runs boosted from the hub tank's fill in percent and Auto's thresholds; called by
      * the pass only. Returns the decision.
      */

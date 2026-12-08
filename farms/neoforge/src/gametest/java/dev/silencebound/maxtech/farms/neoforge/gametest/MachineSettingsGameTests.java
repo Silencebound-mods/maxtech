@@ -10,9 +10,13 @@ import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.machine.MachineTabs;
 import dev.silencebound.maxtech.farms.machine.PanelSide;
+import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
+import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
@@ -20,6 +24,7 @@ import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.farms.vat.VatSettings;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
@@ -83,7 +88,16 @@ public final class MachineSettingsGameTests {
             Map.entry("mineral_settings_kept", MachineSettingsGameTests::mineralSettingsKept),
             Map.entry("bio_forge_settings_redstone", MachineSettingsGameTests::forgeRedstone),
             Map.entry("bio_forge_settings_sides", MachineSettingsGameTests::forgeSides),
-            Map.entry("bio_forge_settings_kept", MachineSettingsGameTests::forgeSettingsKept));
+            Map.entry("bio_forge_settings_kept", MachineSettingsGameTests::forgeSettingsKept),
+            Map.entry("vat_settings_redstone_stops_cycle", MachineSettingsGameTests::vatRedstoneStopsCycle),
+            Map.entry("mineral_settings_redstone", MachineSettingsGameTests::mineralRedstone),
+            Map.entry("bio_forge_settings_redstone_keeps_progress", MachineSettingsGameTests::forgeKeepsProgress),
+            Map.entry("vat_settings_pulse_drop", MachineSettingsGameTests::vatPulseDrop),
+            Map.entry("vat_settings_pulse_queue", MachineSettingsGameTests::vatPulseQueue),
+            Map.entry("mineral_settings_pulse", MachineSettingsGameTests::mineralPulse),
+            Map.entry("bio_forge_settings_pulse_drop", MachineSettingsGameTests::forgePulseDrop),
+            Map.entry("bio_forge_settings_pulse_queue", MachineSettingsGameTests::forgePulseQueue),
+            Map.entry("settings_old_save_defaults", MachineSettingsGameTests::oldSaveDefaults));
 
     private MachineSettingsGameTests() {
     }
@@ -105,7 +119,7 @@ public final class MachineSettingsGameTests {
             event.registerTest(MaxtechFarms.id(name), new FunctionGameTestInstance(
                     ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
                             MaxtechFarms.id(name)),
-                    new TestData<>(environment, STRUCTURE, 4 * RollGameTests.cycle() + 200, 0, true)));
+                    new TestData<>(environment, STRUCTURE, 4 * RollGameTests.cycle() + 400, 0, true)));
         }
     }
 
@@ -119,21 +133,22 @@ public final class MachineSettingsGameTests {
         helper.assertFalse(vat.display().hologram(), "a new vat's hologram is off");
         helper.assertTrue(vat.settings().isEmpty(), "a new vat keeps no settings");
         vat.setDisplay(SHOWN);
-        vat.redstone().setMode(RedstoneMode.HIGH);
+        vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
         vat.setLabel(LABEL);
         VatControllerBlockEntity controller = GameTestHelpers.getBlockEntity(helper, VAT,
                 VatControllerBlockEntity.class);
         CompoundTag update = controller.getUpdateTag(helper.getLevel().registryAccess());
         helper.assertValueEqual(MachineDisplay.read(update.getCompound("display")), SHOWN, "the display on the wire");
         helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
-        VatSettings expected = new VatSettings(GelVat.NO_FILTER, vat.chosenRate(), SHOWN, RedstoneMode.HIGH, LABEL);
+        VatSettings expected = new VatSettings(GelVat.NO_FILTER, vat.chosenRate(), SHOWN, RedstoneMode.WITH_SIGNAL,
+                LABEL);
         ItemStack item = takeDrop(helper, stack -> stack.is(FarmsContent.VAT_CONTROLLER_ITEM.get()));
         helper.assertValueEqual(item.get(FarmsContent.VAT_SETTINGS.get()), expected, "the controller item's settings");
         place(helper, helper.makeMockPlayer(GameType.SURVIVAL), item, VAT);
         GelVat placed = RollGameTests.vat(helper, VAT);
         helper.assertTrue(placed != vat, "a new vat");
         helper.assertValueEqual(placed.display(), SHOWN, "the display came back");
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.HIGH, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITH_SIGNAL, "the redstone mode came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.succeed();
     }
@@ -156,8 +171,8 @@ public final class MachineSettingsGameTests {
         try (MenuTesting.Session<GelVat> session = MenuTesting.open(menu.definition, player, vat)) {
             helper.assertTrue(session.pressCycleButton(menu.hologram.show(), OnOff.ON), "show the hologram");
             helper.assertTrue(session.pressCycleButton(menu.hologram.side(), PanelSide.BACK), "the back");
-            helper.assertTrue(session.pressCycleButton(menu.machine.redstone(), RedstoneMode.LOW), "without signal");
-            helper.assertFalse(session.pressCycleButton(menu.machine.redstone(), RedstoneMode.NEVER), "never");
+            helper.assertTrue(session.pressCycleButton(menu.machine.redstone(), RedstoneMode.WITHOUT_SIGNAL),
+                    "without signal");
             CycleAction<OnOff> inside = menu.machine.inside();
             if (inside == null) {
                 throw new GameTestAssertException("the gel vat has no inside view row");
@@ -170,7 +185,7 @@ public final class MachineSettingsGameTests {
         }
         helper.assertValueEqual(vat.display(), new MachineDisplay(true, HologramMode.LOOKED_AT, PanelSide.BACK, false),
                 "the vat's display");
-        helper.assertValueEqual(vat.redstone().mode(), RedstoneMode.LOW, "the vat's redstone mode");
+        helper.assertValueEqual(vat.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "the vat's redstone mode");
         helper.succeed();
     }
 
@@ -190,7 +205,7 @@ public final class MachineSettingsGameTests {
     private static void vatRedstone(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
         GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
-        vat.redstone().setMode(RedstoneMode.HIGH);
+        vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
         helper.startSequence().thenExecuteAfter(2 * RollGameTests.cycle() + 40, () -> {
             helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolls without a signal");
             helper.assertValueEqual(VatStatus.of(vat), VatStatus.REDSTONE_OFF, "status without a signal");
@@ -212,7 +227,7 @@ public final class MachineSettingsGameTests {
         helper.assertValueEqual(vat.display(), MachineDisplay.DEFAULT, "a new vat's display");
         helper.assertTrue(vat.isPristine(), "a new vat is pristine");
         vat.setDisplay(SHOWN);
-        vat.redstone().setMode(RedstoneMode.LOW);
+        vat.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
         vat.setLabel(LABEL);
         ItemStack item = vat.toItemStack(helper.getLevel().registryAccess());
         helper.setBlock(MINERAL, Blocks.AIR);
@@ -224,7 +239,7 @@ public final class MachineSettingsGameTests {
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
         MineralVatBlockEntity placed = GameTestHelpers.getBlockEntity(helper, MINERAL, MineralVatBlockEntity.class);
         helper.assertValueEqual(placed.display(), SHOWN, "the display came back");
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.LOW, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "the redstone mode came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.assertValueEqual(placed.front(), Direction.EAST, "the front faces the placer, who looked west");
         helper.succeed();
@@ -233,7 +248,7 @@ public final class MachineSettingsGameTests {
     /** With signal: a forge with a smelt ready does not start without a signal, and does with one. */
     private static void forgeRedstone(GameTestHelper helper) {
         BioForgeBlockEntity forge = forge(helper);
-        forge.redstone().setMode(RedstoneMode.HIGH);
+        forge.redstone().setMode(RedstoneMode.WITH_SIGNAL);
         forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(Items.COPPER_INGOT));
         forge.slots().set(BioForgeBlockEntity.INPUT_FIRST + 1, new ItemStack(Items.BONE_MEAL));
         forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
@@ -282,7 +297,7 @@ public final class MachineSettingsGameTests {
     private static void forgeSettingsKept(GameTestHelper helper) {
         BioForgeBlockEntity forge = forge(helper);
         helper.assertTrue(forge.isPristine(), "a new forge is pristine");
-        forge.redstone().setMode(RedstoneMode.LOW);
+        forge.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
         forge.setLabel(LABEL);
         forge.port()
                 .setSettings(forge.port().settings().withMode(ResourceTypes.ITEM, Direction.NORTH, PortFaceMode.OFF));
@@ -295,10 +310,252 @@ public final class MachineSettingsGameTests {
         item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
         BioForgeBlockEntity placed = GameTestHelpers.getBlockEntity(helper, FORGE, BioForgeBlockEntity.class);
-        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.LOW, "the redstone mode came back");
+        helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "the redstone mode came back");
         helper.assertValueEqual(placed.label(), LABEL, "the label came back");
         helper.assertValueEqual(placed.port().settings().mode(ResourceTypes.ITEM, Direction.NORTH), PortFaceMode.OFF,
                 "the faces came back");
+        helper.succeed();
+    }
+
+    /**
+     * A vat stopped by redstone in the middle of a cycle drops that cycle, rolls nothing while stopped, and starts a
+     * whole new cycle when the signal comes: one roll in all.
+     */
+    private static void vatRedstoneStopsCycle(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        long[] powered = new long[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecuteAfter(RollGameTests.cycle() / 4, () -> {
+                    vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "the stopped vat's cycle is dropped");
+                }).thenExecuteAfter(RollGameTests.cycle() + 20, () -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolls while stopped");
+                    powered[0] = helper.getLevel().getGameTime();
+                    helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK);
+                }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a new cycle started"))
+                .thenExecute(() -> {
+                    helper.assertTrue(vat.nextRoll() >= powered[0] + RollGameTests.cycle() - 5,
+                            "the new cycle is a whole one");
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one roll in all");
+                }).thenSucceed();
+    }
+
+    /** A mineral vat stopped by redstone mid-cycle drops the cycle and rolls once after the signal comes. */
+    private static void mineralRedstone(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = MineralVatGameTests.mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenExecuteAfter(20, () -> {
+                    vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "the stopped vat's cycle is dropped");
+                }).thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolls while stopped");
+                    helper.assertValueEqual(MineralVatStatus.of(vat), MineralVatStatus.REDSTONE_OFF, "status");
+                    helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK);
+                }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a new cycle started"))
+                .thenExecute(() -> {
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one roll in all");
+                }).thenSucceed();
+    }
+
+    /** A smelt stopped mid-run keeps its progress and finishes after the signal comes. */
+    private static void forgeKeepsProgress(GameTestHelper helper) {
+        BioForgeBlockEntity forge = forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(Items.COPPER_INGOT));
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST + 1, new ItemStack(Items.BONE_MEAL));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get(), 8));
+        int[] kept = new int[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(forge.progress() >= 10, "the smelt runs"))
+                .thenExecute(() -> forge.redstone().setMode(RedstoneMode.WITH_SIGNAL)).thenExecuteAfter(3, () -> {
+                    helper.assertValueEqual(forge.status(), BioForgeStatus.REDSTONE_OFF, "stopped");
+                    kept[0] = forge.progress();
+                    helper.assertTrue(kept[0] >= 10, "progress kept, " + kept[0]);
+                }).thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(forge.progress(), kept[0], "progress while stopped");
+                    helper.setBlock(FORGE.above(), Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        forge.slots().stack(BioForgeBlockEntity.RESULT).is(BioForgeContent.BIO_BRONZE_INGOT.get()),
+                        "smelted after the signal"))
+                .thenSucceed();
+    }
+
+    /**
+     * Pulse on a gel vat: nothing without a pulse, one cycle per edge, a pulse during the run is dropped, and the
+     * signal staying on counts nothing more.
+     */
+    private static void vatPulseDrop(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            helper.assertValueEqual(vat.nextRoll(), -1L, "a cycle without a pulse");
+            helper.assertValueEqual(VatStatus.of(vat), VatStatus.REDSTONE_OFF, "status without a pulse");
+            helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK);
+        }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the pulse started a cycle"))
+                .thenExecute(() -> helper.setBlock(VAT.above(), Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(vat.redstone().pendingPulses(), 0, "a pulse during the run is dropped");
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle per pulse");
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle after the run");
+                    helper.assertFalse(vat.redstone().pulseRunning(), "the run ended");
+                }).thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "a held signal started another cycle");
+                    helper.setBlock(VAT.above(), Blocks.AIR);
+                }).thenExecuteAfter(2, () -> helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the second pulse started a cycle"))
+                .thenExecute(() -> {
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 2L, "two pulses, two cycles");
+                }).thenSucceed();
+    }
+
+    /** With Queue a pulse during the run waits and starts the next cycle when the run ends. */
+    private static void vatPulseQueue(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 5000);
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        vat.redstone().setOverflow(PulseOverflow.QUEUE);
+        helper.startSequence().thenExecute(() -> helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the pulse started a cycle"))
+                .thenExecute(() -> helper.setBlock(VAT.above(), Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(vat.redstone().pendingPulses(), 1, "the pulse waits");
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "first cycle");
+                    helper.assertTrue(vat.nextRoll() >= 0, "the queued pulse started the next cycle");
+                    helper.assertValueEqual(vat.redstone().pendingPulses(), 0, "the queue is used");
+                    rollNow(helper);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 2L, "second cycle");
+                    helper.assertValueEqual(vat.nextRoll(), -1L, "nothing more queued");
+                }).thenSucceed();
+    }
+
+    /** Pulse on a mineral vat: one cycle per edge. */
+    private static void mineralPulse(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        MineralVatBlockEntity vat = MineralVatGameTests.mineralVat(helper, VAT, MineralBed.PHOSPHORITE);
+        vat.redstone().setMode(RedstoneMode.PULSE);
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            helper.assertValueEqual(vat.nextRoll(), -1L, "a cycle without a pulse");
+            helper.setBlock(VAT.above(), Blocks.REDSTONE_BLOCK);
+        }).thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "the pulse started a cycle")).thenExecute(() -> {
+            rollNow(helper);
+            helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle per pulse");
+            helper.assertValueEqual(vat.nextRoll(), -1L, "no cycle after the run");
+        }).thenExecuteAfter(40,
+                () -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "a held signal rolled again"))
+                .thenSucceed();
+    }
+
+    /** Pulse on the forge: one smelt per pulse, and a pulse during the smelt is dropped. */
+    private static void forgePulseDrop(GameTestHelper helper) {
+        BioForgeBlockEntity forge = pulseForge(helper, PulseOverflow.DROP);
+        helper.startSequence().thenExecuteAfter(20, () -> {
+            helper.assertValueEqual(forge.status(), BioForgeStatus.REDSTONE_OFF, "status without a pulse");
+            helper.assertValueEqual(forge.progress(), 0, "progress without a pulse");
+            helper.setBlock(FORGE.above(), Blocks.REDSTONE_BLOCK);
+        }).thenWaitUntil(() -> helper.assertTrue(forge.progress() >= 10, "the pulse started a smelt"))
+                .thenExecute(() -> helper.setBlock(FORGE.above(), Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.setBlock(FORGE.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount() == 1,
+                        "one smelt done"))
+                .thenExecuteAfter(120, () -> {
+                    helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount(), 1,
+                            "a second smelt without a pulse");
+                    helper.assertValueEqual(forge.status(), BioForgeStatus.REDSTONE_OFF, "waits for a pulse");
+                }).thenSucceed();
+    }
+
+    /** With Queue a pulse during the smelt starts the next smelt at once. */
+    private static void forgePulseQueue(GameTestHelper helper) {
+        BioForgeBlockEntity forge = pulseForge(helper, PulseOverflow.QUEUE);
+        helper.startSequence().thenExecuteAfter(5, () -> helper.setBlock(FORGE.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(forge.progress() >= 10, "the pulse started a smelt"))
+                .thenExecute(() -> helper.setBlock(FORGE.above(), Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.setBlock(FORGE.above(), Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount() == 2,
+                        "two smelts done"))
+                .thenExecuteAfter(120,
+                        () -> helper.assertValueEqual(forge.slots().stack(BioForgeBlockEntity.RESULT).getCount(), 2,
+                                "a third smelt"))
+                .thenSucceed();
+    }
+
+    /** A forge in Pulse with inputs and fuel for three smelts. */
+    private static BioForgeBlockEntity pulseForge(GameTestHelper helper, PulseOverflow overflow) {
+        BioForgeBlockEntity forge = forge(helper);
+        forge.redstone().setMode(RedstoneMode.PULSE);
+        forge.redstone().setOverflow(overflow);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(Items.COPPER_INGOT, 3));
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST + 1, new ItemStack(Items.BONE_MEAL, 3));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get(), 16));
+        return forge;
+    }
+
+    /** Ends the running cycle of every vat of the lab now, as the pass would at its end. */
+    private static void rollNow(GameTestHelper helper) {
+        LabRolls rolls = RollGameTests.rolls(helper);
+        long now = helper.getLevel().getGameTime();
+        rolls.setNextRolls(now);
+        rolls.runNow(now);
+    }
+
+    /**
+     * A block saved before the settings existed (no display, redstone, label or faces) loads with the defaults: the
+     * hologram off, redstone Ignore, no label and the default faces.
+     */
+    private static void oldSaveDefaults(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        GelVat vat = RollGameTests.vatAt(helper, VAT, "cow");
+        vat.setDisplay(SHOWN);
+        vat.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        vat.setLabel(LABEL);
+        GelVat loadedVat = RollGameTests.reload(helper, vat, state -> {
+            state.remove("display");
+            state.remove("redstone");
+            state.remove("label");
+        });
+        helper.assertValueEqual(loadedVat.display(), MachineDisplay.DEFAULT, "vat display");
+        helper.assertFalse(loadedVat.display().hologram(), "vat hologram off");
+        helper.assertValueEqual(loadedVat.redstone().mode(), RedstoneMode.IGNORE, "vat redstone");
+        helper.assertTrue(loadedVat.label().isEmpty(), "vat label");
+
+        helper.setBlock(MINERAL, MineralVatContent.MINERAL_VAT.get());
+        MineralVatBlockEntity mineral = GameTestHelpers.getBlockEntity(helper, MINERAL, MineralVatBlockEntity.class);
+        mineral.setDisplay(SHOWN);
+        mineral.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        mineral.setLabel(LABEL);
+        CompoundTag mineralTag = mineral.saveWithoutMetadata(registries);
+        mineralTag.remove("display");
+        mineralTag.remove("redstone");
+        mineralTag.remove("label");
+        MineralVatBlockEntity oldMineral = new MineralVatBlockEntity(mineral.getBlockPos(), mineral.getBlockState());
+        oldMineral.loadWithComponents(mineralTag, registries);
+        helper.assertValueEqual(oldMineral.display(), MachineDisplay.DEFAULT, "mineral display");
+        helper.assertValueEqual(oldMineral.redstone().mode(), RedstoneMode.IGNORE, "mineral redstone");
+        helper.assertTrue(oldMineral.label().isEmpty(), "mineral label");
+
+        BioForgeBlockEntity forge = forge(helper);
+        forge.redstone().setMode(RedstoneMode.WITH_SIGNAL);
+        forge.setLabel(LABEL);
+        forge.port()
+                .setSettings(forge.port().settings().withMode(ResourceTypes.ITEM, Direction.NORTH, PortFaceMode.OFF));
+        CompoundTag forgeTag = forge.saveWithoutMetadata(registries);
+        forgeTag.remove("sides");
+        forgeTag.remove("redstone");
+        forgeTag.remove("label");
+        BioForgeBlockEntity oldForge = new BioForgeBlockEntity(forge.getBlockPos(), forge.getBlockState());
+        oldForge.loadWithComponents(forgeTag, registries);
+        helper.assertValueEqual(oldForge.redstone().mode(), RedstoneMode.IGNORE, "forge redstone");
+        helper.assertTrue(oldForge.label().isEmpty(), "forge label");
+        helper.assertValueEqual(oldForge.port().settings(), BioForgeBlockEntity.DEFAULT_SIDES, "forge faces");
         helper.succeed();
     }
 

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.machine;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
@@ -38,6 +39,7 @@ public final class MachineTabs {
     public static final String MACHINE_TAB_KEY = "gui.maxtech_farms.machine.tab.machine";
     public static final String MACHINE_HEADER_KEY = "gui.maxtech_farms.machine.tab.machine.header";
     public static final String REDSTONE_KEY = "gui.maxtech_farms.machine.redstone";
+    public static final String OVERFLOW_KEY = "gui.maxtech_farms.machine.redstone.overflow";
     public static final String INSIDE_KEY = "gui.maxtech_farms.machine.inside_view";
 
     /** Farms' GuideME guide; it has no pages yet, so the Guide tabs stay hidden until it does. */
@@ -89,13 +91,14 @@ public final class MachineTabs {
     }
 
     /**
-     * Adds the Machine tab: the redstone row over {@code control} (Ignore, With signal, Without signal) and, when
-     * {@code display} is given, the inside view row over the host's {@link MachineDisplay}.
+     * Adds the Machine tab: the redstone row over {@code control} (Ignore, With signal, Without signal, Pulse) and its
+     * extra pulses row and, when {@code display} is given, the inside view row over the host's {@link MachineDisplay}.
      */
     public static <H> Machine machineTab(MenuDefinition.Builder<H> m, Function<? super H, RedstoneControl> control,
             @Nullable Function<? super H, MachineDisplay> display,
             @Nullable BiConsumer<? super H, MachineDisplay> setDisplay) {
-        CycleAction<RedstoneMode> redstone = m.redstone(control);
+        CycleAction<RedstoneMode> redstone = m.redstone(control, true);
+        CycleAction<PulseOverflow> overflow = m.pulseOverflow(control);
         CycleAction<OnOff> inside = null;
         if (display != null && setDisplay != null) {
             inside = m.toggle(host -> display.apply(host).insideView(),
@@ -103,11 +106,13 @@ public final class MachineTabs {
         }
         CycleAction<OnOff> insideRow = inside;
         m.tab(MACHINE_ORDER, MACHINE_ICON, MACHINE_TAB_KEY, rows -> {
-            rows.header(MACHINE_HEADER_KEY).row(REDSTONE_KEY, redstone);
+            rows.header(MACHINE_HEADER_KEY).row(REDSTONE_KEY, redstone).row(OVERFLOW_KEY, overflow,
+                    values -> values.get(redstone.value()) == RedstoneMode.PULSE);
             if (insideRow != null) {
                 rows.row(INSIDE_KEY, insideRow);
             }
-            rows.changedWhen(values -> values.get(redstone.value()) != RedstoneMode.ALWAYS
+            rows.changedWhen(values -> values.get(redstone.value()) != RedstoneMode.IGNORE
+                    || values.get(overflow.value()) != PulseOverflow.DROP
                     || (insideRow != null && !values.get(insideRow.value()).on()));
         });
         return new Machine(redstone, inside);

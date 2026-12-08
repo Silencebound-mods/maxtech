@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.multiblock.Need;
 import it.unimi.dsi.fastutil.longs.LongCollection;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -158,7 +159,7 @@ public final class GelVat implements Owned, LabSpecimen {
     /** The player's label for the vat. */
     private MachineLabel label = MachineLabel.NONE;
     /** The redstone mode and the signal at the controller, read there (owner 2026-12-08). */
-    private final RedstoneControl redstone = new RedstoneControl(this::markChanged, this::redstoneChanged);
+    private final RedstoneControl redstone = new RedstoneControl(this::markChanged, this::redstoneChanged, true);
     /**
      * Whether the vat's current cycle runs boosted, as the lab decided when it started; saved with the cycle (and, like
      * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
@@ -301,7 +302,17 @@ public final class GelVat implements Owned, LabSpecimen {
     /** Rolls only while the redstone mode lets it run, and while {@link MobRolls#readyToRoll} says so. */
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return redstone.allowsRun() && MobRolls.readyToRoll(this, pass);
+        return MobRolls.readyToRoll(this, pass) && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
+    @Override
+    public boolean continueCycle() {
+        if (redstone.mode() != RedstoneMode.PULSE) {
+            return true;
+        }
+        redstone.runEnded();
+        return redstone.tryStartRun();
     }
 
     @Override
@@ -1178,7 +1189,8 @@ public final class GelVat implements Owned, LabSpecimen {
      * fresh one when it may run again, and the lab and the cage look again.
      */
     private void redstoneChanged() {
-        if (!redstone.allowsRun()) {
+        // In Pulse a run that started keeps its cycle whatever the signal does.
+        if (redstone.mode() == RedstoneMode.PULSE ? !redstone.pulseRunning() : !redstone.allowsRun()) {
             setNextRoll(-1);
         }
         changed();

@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceTypes;
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
+import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import net.minecraft.core.Direction;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -108,7 +109,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     /** The side that faced the placing player: the front the hologram's side counts from. */
     private Direction front = Direction.NORTH;
     private MachineLabel label = MachineLabel.NONE;
-    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::redstoneChanged);
+    private final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::redstoneChanged, true);
     /** The client renderer's state for this vat; never on a dedicated server, never saved. */
     private @Nullable Object renderData;
     private int updatesSent;
@@ -396,7 +397,17 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return redstone.allowsRun() && hasCulture() && refreshResearch(pass.level());
+        return hasCulture() && refreshResearch(pass.level()) && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
+    @Override
+    public boolean continueCycle() {
+        if (redstone.mode() != RedstoneMode.PULSE) {
+            return true;
+        }
+        redstone.runEnded();
+        return redstone.tryStartRun();
     }
 
     /** The vat's redstone mode and the signal at it. Server thread. */
@@ -409,7 +420,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
      * one when it may run again; the lab and the panel look again.
      */
     private void redstoneChanged() {
-        if (!redstone.allowsRun()) {
+        // In Pulse a run that started keeps its cycle whatever the signal does.
+        if (redstone.mode() == RedstoneMode.PULSE ? !redstone.pulseRunning() : !redstone.allowsRun()) {
             setNextRoll(-1);
         }
         changed();

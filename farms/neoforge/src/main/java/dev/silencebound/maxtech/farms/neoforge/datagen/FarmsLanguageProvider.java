@@ -187,6 +187,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add(MachineTabs.MACHINE_TAB_KEY, "Machine");
         add(MachineTabs.MACHINE_HEADER_KEY, "Machine");
         add(MachineTabs.REDSTONE_KEY, "Redstone");
+        add(MachineTabs.OVERFLOW_KEY, "Extra pulses");
         add(MachineTabs.INSIDE_KEY, "Inside view");
         add(MachineTabs.INSIDE_KEY + ".hint", "Shows what grows inside; off saves frame time");
         add(VatPanelLines.CLASS_KEY, "%s · Gen %s");

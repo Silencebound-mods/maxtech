@@ -41,7 +41,7 @@ public record VatSettings(SlotFilter<ItemKey> filter, RateMode rate, MachineDisp
             RATE.optionalFieldOf("rate", RateMode.NORMAL).forGetter(VatSettings::rate),
             MachineDisplay.CODEC.optionalFieldOf("display", MachineDisplay.DEFAULT).forGetter(VatSettings::display),
             Codec.STRING.xmap(RedstoneMode::byName, RedstoneMode::serializedName)
-                    .optionalFieldOf("redstone", RedstoneMode.ALWAYS).forGetter(VatSettings::redstone),
+                    .optionalFieldOf("redstone", RedstoneMode.IGNORE).forGetter(VatSettings::redstone),
             MachineLabel.CODEC.optionalFieldOf("label", MachineLabel.NONE).forGetter(VatSettings::label))
             .apply(instance, VatSettings::new));
 
@@ -55,13 +55,13 @@ public record VatSettings(SlotFilter<ItemKey> filter, RateMode rate, MachineDisp
 
     /** A filter and rate with a new vat's other settings. */
     public VatSettings(SlotFilter<ItemKey> filter, RateMode rate) {
-        this(filter, rate, MachineDisplay.DEFAULT, RedstoneMode.ALWAYS, MachineLabel.NONE);
+        this(filter, rate, MachineDisplay.DEFAULT, RedstoneMode.IGNORE, MachineLabel.NONE);
     }
 
     /** Whether these are a new vat's settings, which an item need not carry. */
     public boolean isDefault() {
         return filter.equals(GelVat.NO_FILTER) && rate == RateMode.NORMAL && display.isDefault()
-                && redstone == RedstoneMode.ALWAYS && label.isEmpty();
+                && redstone == RedstoneMode.IGNORE && label.isEmpty();
     }
 
     private static RateMode parseRate(String name) {

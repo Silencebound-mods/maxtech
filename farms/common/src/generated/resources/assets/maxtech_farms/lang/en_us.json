@@ -169,6 +169,7 @@
   "gui.maxtech_farms.machine.inside_view": "Inside view",
   "gui.maxtech_farms.machine.inside_view.hint": "Shows what grows inside; off saves frame time",
   "gui.maxtech_farms.machine.redstone": "Redstone",
+  "gui.maxtech_farms.machine.redstone.overflow": "Extra pulses",
   "gui.maxtech_farms.machine.tab.hologram": "Hologram",
   "gui.maxtech_farms.machine.tab.hologram.header": "Shown in the world",
   "gui.maxtech_farms.machine.tab.machine": "Machine",
