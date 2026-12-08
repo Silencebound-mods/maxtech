@@ -18,6 +18,8 @@ public final class FaceTexts {
     public static final String MODE_KEY = "gui.maxtech_lib.faces.mode";
     /** How to change a face. */
     public static final String HINT_KEY = "gui.maxtech_lib.faces.hint";
+    /** The modifier clicks: Shift resets a face, Ctrl sets the whole side. */
+    public static final String MODIFIER_KEY = "gui.maxtech_lib.faces.modifiers";
     /** A kind whose faces cannot change (the port allows only off). */
     public static final String FIXED_KEY = "gui.maxtech_lib.faces.fixed";
     /** The block next to a face: {@code Next to it: %s}. */

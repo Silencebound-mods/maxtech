@@ -41,7 +41,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class SideConfigGameTests {
-    private static final String[] NAMES = {"side_config_cycles", "side_config_invalid", "side_config_facing"};
+    private static final String[] NAMES = {"side_config_cycles", "side_config_invalid", "side_config_facing",
+            "side_config_whole_side"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
     private static final BlockPos POS = BlockPos.ZERO;
@@ -50,6 +51,7 @@ public final class SideConfigGameTests {
         FUNCTIONS.register(NAMES[0], () -> SideConfigGameTests::cycles);
         FUNCTIONS.register(NAMES[1], () -> SideConfigGameTests::invalid);
         FUNCTIONS.register(NAMES[2], () -> SideConfigGameTests::facing);
+        FUNCTIONS.register(NAMES[3], () -> SideConfigGameTests::wholeSide);
     }
 
     private SideConfigGameTests() {
@@ -139,7 +141,7 @@ public final class SideConfigGameTests {
             h.assertValueEqual(machine.port.settings().mode(ResourceTypes.FLUID, Direction.NORTH), PortFaceMode.OFF,
                     "fluid face after a refused click");
             int base = ToolkitMenu.PORT_BUTTONS;
-            int perKind = 6 * 3;
+            int perKind = 7 * 3;
             int[] invalid = {base + 2 * perKind + 1, base + PortValue.MAX_KINDS * perKind + 1,
                     base + PortValue.MAX_KINDS * perKind * 7, Integer.MAX_VALUE};
             for (int id : invalid) {
@@ -181,6 +183,36 @@ public final class SideConfigGameTests {
             h.assertValueEqual(port.facing(session.clientValues()), Optional.of(Direction.EAST), "facing");
             h.assertValueEqual(port.blockState(session.clientValues()), Optional.of(state), "block state");
             h.assertValueEqual(port.pos(session.clientValues()), Optional.of(machine.getBlockPos()), "position");
+        });
+    }
+
+    /**
+     * The whole-side action sets all six faces of the kind to the mode in one click and leaves the other kind alone; a
+     * mode the kind does not allow changes no face; a single face reset to off leaves the other five as they were.
+     */
+    private static void wholeSide(GameTestHelper helper) {
+        withOpenMenu(helper, machine(), (h, player, machine, session) -> {
+            PortValue port = ToolkitDemo.handles().port;
+            DefinedMenu<?> menu = (DefinedMenu<?>) session.menu();
+            h.assertFalse(
+                    menu.clickMenuButton(player, menu.allFacesButton(port, ResourceTypes.FLUID, PortFaceMode.PUSH)),
+                    "push on every face of a pull-only kind");
+            h.assertValueEqual(machine.port.settings().faces(ResourceTypes.FLUID), PortFaces.NONE,
+                    "fluid faces after a refused whole side");
+            h.assertTrue(menu.clickMenuButton(player, menu.allFacesButton(port, ResourceTypes.ITEM, PortFaceMode.PUSH)),
+                    "push on every item face");
+            for (Direction face : Direction.values()) {
+                h.assertValueEqual(machine.port.settings().mode(ResourceTypes.ITEM, face), PortFaceMode.PUSH,
+                        "item face " + face);
+            }
+            h.assertValueEqual(machine.port.settings().faces(ResourceTypes.FLUID), PortFaces.NONE,
+                    "fluid faces after the item whole side");
+            h.assertTrue(session.pressFace(port, ResourceTypes.ITEM, Direction.EAST, PortFaceMode.OFF), "reset east");
+            for (Direction face : Direction.values()) {
+                h.assertValueEqual(machine.port.settings().mode(ResourceTypes.ITEM, face),
+                        face == Direction.EAST ? PortFaceMode.OFF : PortFaceMode.PUSH,
+                        "item face " + face + " after the reset");
+            }
         });
     }
 }

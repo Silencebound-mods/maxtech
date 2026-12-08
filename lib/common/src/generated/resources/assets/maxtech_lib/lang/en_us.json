@@ -36,6 +36,7 @@
   "gui.maxtech_lib.faces.mode.off": "Off",
   "gui.maxtech_lib.faces.mode.pull": "Pull",
   "gui.maxtech_lib.faces.mode.push": "Push",
+  "gui.maxtech_lib.faces.modifiers": "Shift: reset · Ctrl: whole side set",
   "gui.maxtech_lib.faces.neighbour": "Next to it: %s",
   "gui.maxtech_lib.faces.no_neighbour": "Next to it: nothing",
   "gui.maxtech_lib.faces.north": "North",
