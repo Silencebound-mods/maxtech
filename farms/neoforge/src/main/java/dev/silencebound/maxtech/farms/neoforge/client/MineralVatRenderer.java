@@ -58,7 +58,7 @@ final class MineralVatRenderer
             HologramPainter<MineralVatRenderer.MineralView> {
     /** How far the panel stands in front of the face it turns to, and above the block, as the gel vat's. */
     private static final float PANEL_FRONT = 0.1F;
-    private static final float PANEL_RISE = 0.1F;
+    private static final float PANEL_RISE = 0.5F;
 
     /** Where the ore stands: on the vat's floor, which is three pixels up. */
     private static final float FLOOR = 3.2F / 16F;

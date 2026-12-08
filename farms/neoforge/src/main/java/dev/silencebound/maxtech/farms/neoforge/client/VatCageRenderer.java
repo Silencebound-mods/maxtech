@@ -85,8 +85,10 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     private static final int GEL_COLOUR = 0x60FFFFFF;
     /** The least block light the mob is drawn with, so a vat in a dark room still shows its mob's colours. */
     private static final int MOB_MIN_LIGHT = 12;
-    /** How far the panel stands above the box. */
-    private static final float PANEL_RISE = 0.1F;
+    /**
+     * How far the panel stands above the box: high enough that the box and neighbouring tubes don't hide its bottom.
+     */
+    private static final float PANEL_RISE = 0.5F;
     /** How far an untagged modded mob may be turned from the side it faces, so its model has the box's diagonal. */
     private static final float DIAGONAL = 45F;
     private static final int SCAN_COLOUR = 0x909FF5BD;
