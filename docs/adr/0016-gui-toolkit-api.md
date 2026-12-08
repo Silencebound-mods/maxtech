@@ -32,7 +32,7 @@ experimental until Farms ships.
   (`setOptionSource`, `@ApiStatus.Internal`); without one, text draws at normal size.
 - `Accent` takes the text fitting it used from `ScreenComponents`, which stays internal for its other users.
 - Internal for now: `ScreenComponents`, `PixelScale`, `PanView`, `RightAngleWire`, `UndoStack`, `SidePanel`,
-  `VirtualGrid`, `GridScroll`, the demo screen and `lib.gui.transfer`. `SideTabs` became api in Lib 0.55.0 (see the
+  `VirtualGrid`, `GridScroll`, the demo screen and `lib.gui.transfer`. `SideTabs` became api in Lib 0.56.0 (see the
   amendment below).
 - Later steps add a theme per mod (Farms mint, Storage cyan), tank, energy and progress bars, a menu value payload,
   `ItemSlots` and `FluidTank` with a NeoForge-side bridge to capabilities, and a menu definition builder with layout
