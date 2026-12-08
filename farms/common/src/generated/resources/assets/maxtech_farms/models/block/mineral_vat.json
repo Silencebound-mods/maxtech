@@ -1,275 +1,293 @@
 {
   "parent": "minecraft:block/block",
-  "elements": [
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
+  "children": {
+    "casing": {
+      "elements": [
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            0,
+            0
+          ],
+          "to": [
+            16,
+            3,
+            16
+          ]
         },
-        "east": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            13,
+            0
+          ],
+          "to": [
+            16,
+            16,
+            16
+          ]
         },
-        "north": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "up": {
+              "cullface": "up",
+              "texture": "#top"
+            }
+          },
+          "from": [
+            0,
+            13,
+            0
+          ],
+          "to": [
+            16,
+            16,
+            16
+          ]
         },
-        "south": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            3,
+            0
+          ],
+          "to": [
+            2,
+            13,
+            2
+          ]
         },
-        "up": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            3,
+            14
+          ],
+          "to": [
+            2,
+            13,
+            16
+          ]
         },
-        "west": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            14,
+            3,
+            0
+          ],
+          "to": [
+            16,
+            13,
+            2
+          ]
+        },
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            14,
+            3,
+            14
+          ],
+          "to": [
+            16,
+            13,
+            16
+          ]
         }
-      },
-      "from": [
-        0,
-        0,
-        0
       ],
-      "to": [
-        16,
-        3,
-        16
-      ]
+      "render_type": "minecraft:solid",
+      "textures": {
+        "casing": "maxtech_farms:block/mineral_vat_casing",
+        "top": "maxtech_farms:block/mineral_vat_top"
+      }
     },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
+    "glass": {
+      "elements": [
+        {
+          "faces": {
+            "east": {
+              "texture": "#glass"
+            },
+            "north": {
+              "texture": "#glass"
+            },
+            "south": {
+              "texture": "#glass"
+            },
+            "west": {
+              "texture": "#glass"
+            }
+          },
+          "from": [
+            1,
+            3,
+            1
+          ],
+          "to": [
+            15,
+            13,
+            15
+          ]
         },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
+        {
+          "faces": {
+            "east": {
+              "texture": "#gel"
+            },
+            "north": {
+              "texture": "#gel"
+            },
+            "south": {
+              "texture": "#gel"
+            },
+            "up": {
+              "texture": "#gel"
+            },
+            "west": {
+              "texture": "#gel"
+            }
+          },
+          "from": [
+            1.6,
+            3,
+            1.6
+          ],
+          "to": [
+            14.4,
+            12,
+            14.4
+          ]
         }
-      },
-      "from": [
-        0,
-        13,
-        0
       ],
-      "to": [
-        16,
-        16,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "up": {
-          "cullface": "up",
-          "texture": "#top"
-        }
-      },
-      "from": [
-        0,
-        13,
-        0
-      ],
-      "to": [
-        16,
-        16,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "up": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
-        }
-      },
-      "from": [
-        0,
-        3,
-        0
-      ],
-      "to": [
-        2,
-        13,
-        2
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "up": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
-        }
-      },
-      "from": [
-        0,
-        3,
-        14
-      ],
-      "to": [
-        2,
-        13,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "up": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
-        }
-      },
-      "from": [
-        14,
-        3,
-        0
-      ],
-      "to": [
-        16,
-        13,
-        2
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "up": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
-        }
-      },
-      "from": [
-        14,
-        3,
-        14
-      ],
-      "to": [
-        16,
-        13,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "east": {
-          "texture": "#glass"
-        },
-        "north": {
-          "texture": "#glass"
-        },
-        "south": {
-          "texture": "#glass"
-        },
-        "west": {
-          "texture": "#glass"
-        }
-      },
-      "from": [
-        1,
-        3,
-        1
-      ],
-      "to": [
-        15,
-        13,
-        15
-      ]
-    },
-    {
-      "faces": {
-        "east": {
-          "texture": "#gel"
-        },
-        "north": {
-          "texture": "#gel"
-        },
-        "south": {
-          "texture": "#gel"
-        },
-        "up": {
-          "texture": "#gel"
-        },
-        "west": {
-          "texture": "#gel"
-        }
-      },
-      "from": [
-        1.6,
-        3,
-        1.6
-      ],
-      "to": [
-        14.4,
-        12,
-        14.4
-      ]
+      "render_type": "minecraft:translucent",
+      "textures": {
+        "gel": "maxtech_farms:block/vat_gel",
+        "glass": "maxtech_farms:block/lab_glass"
+      }
     }
+  },
+  "item_render_order": [
+    "casing",
+    "glass"
   ],
-  "render_type": "minecraft:translucent",
+  "loader": "neoforge:composite",
   "textures": {
-    "casing": "maxtech_farms:block/mineral_vat_casing",
-    "gel": "maxtech_farms:block/vat_gel",
-    "glass": "maxtech_farms:block/lab_glass",
-    "particle": "maxtech_farms:block/mineral_vat_casing",
-    "top": "maxtech_farms:block/mineral_vat_top"
+    "particle": "maxtech_farms:block/mineral_vat_casing"
   }
 }
