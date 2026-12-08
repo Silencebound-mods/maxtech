@@ -19,6 +19,8 @@ final class SideTabLang {
         // A menu definition's ready-made tabs (MenuDefinition.Builder) and its settings rows (ToolkitScreen).
         lang.accept("gui.maxtech_lib.tab.redstone", "Redstone");
         lang.accept("gui.maxtech_lib.tab.redstone.mode", "Mode");
+        lang.accept("gui.maxtech_lib.tab.redstone.overflow", "Extra pulses");
+        lang.accept("gui.maxtech_lib.tab.redstone.overflow.hint", "Pulses that come while it runs; only in Pulse mode");
         lang.accept("gui.maxtech_lib.tab.upgrades", "Upgrades");
         lang.accept("gui.maxtech_lib.tab.guide", "Open the guide page");
         lang.accept("gui.maxtech_lib.tab.label", "Label");

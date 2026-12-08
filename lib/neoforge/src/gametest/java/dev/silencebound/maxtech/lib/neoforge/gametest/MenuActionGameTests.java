@@ -87,21 +87,21 @@ public final class MenuActionGameTests {
             CycleAction<RedstoneMode> action = ToolkitDemo.handles().redstone;
             var mode = ToolkitDemo.handles().mode;
             session.tick();
-            h.assertValueEqual(session.clientValues().get(mode), RedstoneMode.ALWAYS, "mirror before a click");
-            for (RedstoneMode expected : new RedstoneMode[]{RedstoneMode.HIGH, RedstoneMode.LOW, RedstoneMode.PULSE,
-                    RedstoneMode.NEVER, RedstoneMode.ALWAYS}) {
+            h.assertValueEqual(session.clientValues().get(mode), RedstoneMode.IGNORE, "mirror before a click");
+            for (RedstoneMode expected : new RedstoneMode[]{RedstoneMode.WITH_SIGNAL, RedstoneMode.WITHOUT_SIGNAL,
+                    RedstoneMode.PULSE, RedstoneMode.IGNORE}) {
                 RedstoneMode shown = session.clientValues().get(mode);
                 h.assertTrue(session.pressCycleButton(action, action.next(shown)), "click to " + expected);
                 h.assertValueEqual(machine.redstone.mode(), expected, "host mode");
                 session.tick();
                 h.assertValueEqual(session.clientValues().get(mode), expected, "mirror");
             }
-            h.assertTrue(session.pressCycleButton(action, action.previous(RedstoneMode.ALWAYS)), "click back");
+            h.assertTrue(session.pressCycleButton(action, action.previous(RedstoneMode.IGNORE)), "click back");
             session.tick();
-            h.assertValueEqual(machine.redstone.mode(), RedstoneMode.NEVER, "host mode after a step back");
-            h.assertValueEqual(session.clientValues().get(mode), RedstoneMode.NEVER, "mirror after a step back");
+            h.assertValueEqual(machine.redstone.mode(), RedstoneMode.PULSE, "host mode after a step back");
+            h.assertValueEqual(session.clientValues().get(mode), RedstoneMode.PULSE, "mirror after a step back");
             int sent = session.payloadsSent();
-            h.assertTrue(session.pressCycleButton(action, RedstoneMode.NEVER), "click to the current mode");
+            h.assertTrue(session.pressCycleButton(action, RedstoneMode.PULSE), "click to the current mode");
             session.tick();
             h.assertValueEqual(session.payloadsSent(), sent, "payloads after a click that changed nothing");
         });
@@ -112,8 +112,8 @@ public final class MenuActionGameTests {
         withOpenMenu(helper, (h, player, machine, session) -> {
             CycleAction<RedstoneMode> action = ToolkitDemo.handles().redstone;
             DefinedMenu<?> menu = (DefinedMenu<?>) session.menu();
-            machine.redstone.setMode(RedstoneMode.LOW);
-            int high = menu.cycleButton(action, RedstoneMode.HIGH);
+            machine.redstone.setMode(RedstoneMode.WITHOUT_SIGNAL);
+            int high = menu.cycleButton(action, RedstoneMode.WITH_SIGNAL);
             h.assertValueEqual(high, ToolkitMenu.ACTION_BUTTONS + action.index() * CycleAction.MAX_CHOICES + 1,
                     "button id of high");
             int[] invalid = {ToolkitMenu.ACTION_BUTTONS + RedstoneMode.values().length,
@@ -122,13 +122,13 @@ public final class MenuActionGameTests {
                     Integer.MAX_VALUE, -1, ToolkitMenu.ACTION_BUTTONS - 1};
             for (int id : invalid) {
                 h.assertFalse(menu.clickMenuButton(player, id), "click on id " + id);
-                h.assertValueEqual(machine.redstone.mode(), RedstoneMode.LOW, "mode after id " + id);
+                h.assertValueEqual(machine.redstone.mode(), RedstoneMode.WITHOUT_SIGNAL, "mode after id " + id);
             }
             DefinedMenu<MachineEntity> client = new DefinedMenu<>(ToolkitDemo.DEFINITION, menu.containerId,
                     player.getInventory(), null);
             h.assertFalse(client.clickMenuButton(player, high), "click on the client menu");
             h.assertTrue(menu.clickMenuButton(player, high), "click on the server menu");
-            h.assertValueEqual(machine.redstone.mode(), RedstoneMode.HIGH, "mode after a valid id");
+            h.assertValueEqual(machine.redstone.mode(), RedstoneMode.WITH_SIGNAL, "mode after a valid id");
         });
     }
 }

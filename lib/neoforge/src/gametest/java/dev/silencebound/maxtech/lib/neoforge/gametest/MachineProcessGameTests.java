@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.machine.MachineProcess;
 import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
@@ -102,7 +103,8 @@ public final class MachineProcessGameTests {
             "machine_process_tanks", "machine_process_high_pause", "machine_process_pulse_drop",
             "machine_process_catalyst", "machine_process_half_energy", "machine_process_output_tank_wakes",
             "machine_process_input_taken", "machine_process_deferred_energy", "machine_process_deferred_energy_saved",
-            "machine_process_deferred_energy_other_recipe"};
+            "machine_process_deferred_energy_other_recipe", "machine_process_pulse_overflow_drop",
+            "machine_process_pulse_queue"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
@@ -142,6 +144,8 @@ public final class MachineProcessGameTests {
         FUNCTIONS.register(NAMES[16], () -> MachineProcessGameTests::deferredEnergy);
         FUNCTIONS.register(NAMES[17], () -> MachineProcessGameTests::deferredEnergySaved);
         FUNCTIONS.register(NAMES[18], () -> MachineProcessGameTests::deferredEnergyOtherRecipe);
+        FUNCTIONS.register(NAMES[19], () -> MachineProcessGameTests::pulseOverflowDrop);
+        FUNCTIONS.register(NAMES[20], () -> MachineProcessGameTests::pulseQueue);
         FUNCTIONS.register(RELOAD, () -> MachineProcessGameTests::reload);
     }
 
@@ -320,11 +324,11 @@ public final class MachineProcessGameTests {
                 }).thenSucceed();
     }
 
-    /** High mode runs only with the lever on; never mode does not run with it on either. */
+    /** With signal runs only with the lever on; without signal stops while it is on. */
     private static void redstone(GameTestHelper helper) {
         MachineEntity machine = place(helper);
         placeLever(helper);
-        machine.redstone.setMode(RedstoneMode.HIGH);
+        machine.redstone.setMode(RedstoneMode.WITH_SIGNAL);
         machine.slots.set(0, new ItemStack(Items.COBBLESTONE, 4));
         helper.startSequence().thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.REDSTONE_OFF))
                 .thenIdle(15).thenExecute(() -> {
@@ -332,13 +336,13 @@ public final class MachineProcessGameTests {
                     assertSlot(helper, machine, 2, Items.GRAVEL, 0);
                     helper.pullLever(LEVER);
                 }).thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.GRAVEL, 1)).thenExecute(() -> {
-                    machine.redstone.setMode(RedstoneMode.NEVER);
+                    machine.redstone.setMode(RedstoneMode.WITHOUT_SIGNAL);
                     helper.assertTrue(machine.redstone.powered(), "lever off");
                 }).thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.REDSTONE_OFF)).thenIdle(15)
                 .thenExecute(() -> {
                     assertSlot(helper, machine, 0, Items.COBBLESTONE, 2);
                     assertSlot(helper, machine, 2, Items.GRAVEL, 1);
-                    helper.assertValueEqual(machine.process.progress(), 0L, "progress in never mode");
+                    helper.assertValueEqual(machine.process.progress(), 0L, "progress without signal, powered");
                 }).thenSucceed();
     }
 
@@ -464,7 +468,7 @@ public final class MachineProcessGameTests {
     private static void highPause(GameTestHelper helper) {
         MachineEntity machine = place(helper);
         placeLever(helper);
-        machine.redstone.setMode(RedstoneMode.HIGH);
+        machine.redstone.setMode(RedstoneMode.WITH_SIGNAL);
         machine.slots.set(0, new ItemStack(Items.COBBLESTONE, 2));
         long[] paused = new long[1];
         helper.startSequence().thenExecute(() -> helper.pullLever(LEVER))
@@ -498,6 +502,37 @@ public final class MachineProcessGameTests {
                 }).thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.GRAVEL, 1)).thenIdle(15).thenExecute(() -> {
                     assertSlot(helper, machine, 0, Items.COBBLESTONE, 2);
                     assertStatus(helper, machine, MachineStatus.REDSTONE_OFF);
+                }).thenSucceed();
+    }
+
+    /** Drop: two more rising edges while a pulse run goes on start no run after it. */
+    private static void pulseOverflowDrop(GameTestHelper helper) {
+        pulsesDuringRun(helper, PulseOverflow.DROP, 1);
+    }
+
+    /** Queue: two more rising edges while a pulse run goes on start two runs after it, one at a time. */
+    private static void pulseQueue(GameTestHelper helper) {
+        pulsesDuringRun(helper, PulseOverflow.QUEUE, 3);
+    }
+
+    private static void pulsesDuringRun(GameTestHelper helper, PulseOverflow overflow, int runs) {
+        MachineEntity machine = place(helper);
+        placeLever(helper);
+        machine.redstone.setMode(RedstoneMode.PULSE);
+        machine.redstone.setOverflow(overflow);
+        machine.slots.set(0, new ItemStack(Items.COBBLESTONE, 10));
+        helper.startSequence().thenWaitUntil(() -> assertAsleep(helper, machine, MachineStatus.REDSTONE_OFF))
+                .thenExecute(() -> helper.pullLever(LEVER))
+                .thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.RUNNING)).thenExecute(() -> {
+                    for (int i = 0; i < 4; i++) {
+                        helper.pullLever(LEVER);
+                    }
+                    helper.assertTrue(machine.process.progress() < 10, "edges after the run ended");
+                }).thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.GRAVEL, runs))
+                .thenWaitUntil(() -> assertAsleep(helper, machine, MachineStatus.REDSTONE_OFF)).thenIdle(25)
+                .thenExecute(() -> {
+                    assertSlot(helper, machine, 2, Items.GRAVEL, runs);
+                    assertSlot(helper, machine, 0, Items.COBBLESTONE, 10 - 2 * runs);
                 }).thenSucceed();
     }
 
@@ -792,7 +827,7 @@ public final class MachineProcessGameTests {
         final ItemSlots slots = ItemSlots.builder(4).input(0, 2).output(2, 4).build(this::slotChanged);
         final FluidTank water = FluidTank.create(1000, () -> tankChanged(this.water));
         final FluidTank lava = FluidTank.create(1000, () -> tankChanged(this.lava));
-        final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::wake);
+        final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::wake, true);
         final MachineProcess process;
         @Nullable
         TaskGroup group;

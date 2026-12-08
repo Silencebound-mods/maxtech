@@ -20,7 +20,7 @@ public final class RedstoneTexts {
     public static final String WAITS_FOR_PULSE_KEY = PREFIX + "waits_for_pulse";
 
     static {
-        ModContent.CONTENT.translation(RedstoneMode.IGNORE.translationKey(), "Ignore redstone");
+        ModContent.CONTENT.translation(RedstoneMode.IGNORE.translationKey(), "Ignore");
         ModContent.CONTENT.translation(RedstoneMode.WITH_SIGNAL.translationKey(), "With signal");
         ModContent.CONTENT.translation(RedstoneMode.WITHOUT_SIGNAL.translationKey(), "Without signal");
         ModContent.CONTENT.translation(RedstoneMode.PULSE.translationKey(), "Pulse");
