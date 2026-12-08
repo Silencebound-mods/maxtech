@@ -126,21 +126,24 @@ Lib's scheduler group of the level (`TaskSchedulers.newGroup`), never from a tic
 
 ## Redstone control
 
-`RedstoneControl` (`lib.api.machine`, experimental) holds a machine's `RedstoneMode`: `ALWAYS` (default), `HIGH`, `LOW`,
-`PULSE` (one run per rising edge) or `NEVER`. Compose it into the block entity; nothing ticks:
+`RedstoneControl` (`lib.api.machine`, experimental) holds a machine's `RedstoneMode`: `IGNORE` (default),
+`WITH_SIGNAL`, `WITHOUT_SIGNAL` or `PULSE` (one run per rising edge; Lib 0.59.0 renamed Always, High and Low and dropped
+Never, and old saves load under the new names). Compose it into the block entity; nothing ticks:
 
 ```java
-final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake);
+final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake, true); // true: offers Pulse
 // block:        neighborChanged(...) -> machine.redstone.neighbourChanged(level, pos)
 // block entity: onLoad -> redstone.start(level, worldPosition); save/load -> redstone.save(out.child("redstone"))
-// process:      if (redstone.allowsRun()) { redstone.consumePulse(); startRun(); }
-// menu:         CycleAction<RedstoneMode> mode = m.cycle(m.enumValue(RedstoneMode.class, h -> h.redstone.mode()),
-//                       (h, next) -> h.redstone.setMode(next));
-//               Layout.cycleButton(mode, RedstoneMode.BUTTON_KEY, 48)
+// process:      if (redstone.tryStartRun()) { startRun(); }   ...   on finish or reset: redstone.runEnded();
+// menu:         m.redstoneTab(1, h -> h.redstone, true);   // mode row, plus the Drop/Queue row for Pulse
 ```
 
-Pulse mode keeps up to `RedstoneControl.MAX_PENDING` (8) waiting runs; a changed mode drops them. The mode, the last
-reading and the waiting pulses are saved, so a reload neither loses nor doubles an edge. Lib ships the English names
+Only a machine with a single run offers Pulse: build its control with `pulses` true, gate every run start on
+`tryStartRun()` (in pulse mode it uses one counted edge) and call `runEnded()` when the run finishes or is dropped;
+`MachineProcess` does both. A control without pulses refuses the mode and loads it as Ignore. `PulseOverflow` decides
+what an edge does while a run goes on or another edge waits: `DROP` (default) ignores it, `QUEUE` keeps it, up to
+`RedstoneControl.MAX_QUEUED` (64). A changed mode drops waiting edges. The mode, overflow, last reading, waiting edges
+and running flag are saved, so a reload neither loses nor doubles an edge. Lib ships the English names
 and hints of the modes. The demo machine (`/maxtech_lib_demo toolkit`) has the button; its arrow runs by the mode.
 
 ## Side tabs
@@ -156,7 +159,7 @@ m.tab(0, TabIcon.sprite(id("icon"), 12, 12), "gui.mymod.tab.machine", rows -> ro
         .row("gui.mymod.sounds", sounds)
         .row("gui.mymod.mode", mode, values -> values.get(sounds.value()).on())          // greyed while sounds are off
         .changedWhen(values -> !values.get(sounds.value()).on()));                       // accent dot on the tab
-m.redstoneTab(1, h -> h.redstone);                  // Always / High / Low over a RedstoneControl
+m.redstoneTab(1, h -> h.redstone);                  // Ignore / With signal / Without signal; (.., true) adds Pulse
 MenuSlots cards = m.upgradesTab(2, items, 11, 13);  // card slots in the flyout; name them in shiftClick, slotNotes greys
 m.sidesTab(3, port);                                // the side config below
 m.guideTab(4, guideId, pageId);                     // opens a GuideME page; hidden while the page does not exist
@@ -240,7 +243,7 @@ try (var session = MenuTesting.open(LabBlockEntity.MENU, player, lab)) {
     session.clientValues().current(arrow);            // what a screen would read: the payloads applied to a client menu
     session.serverValues().amount(tank);              // or what the server read last
     session.pressTankButton(tank);                    // a bucket click on the gauge; true if fluid moved
-    session.pressCycleButton(mode, RedstoneMode.HIGH); // a cycle button asking for HIGH; tick() before reading it back
+    session.pressCycleButton(mode, RedstoneMode.WITH_SIGNAL); // a cycle button asking for it; tick() before reading
     session.pressFace(port, ResourceTypes.ITEM, Direction.UP, PortFaceMode.PUSH); // false if the type disallows it
     session.clickFilterSlot(filter, 0, false);        // a ghost slot click with menu().getCarried(); clickFilterTag too
     session.pressFilterMode(filter, true);            // the allow/deny toggle; pressFilterComponents(filter, on)

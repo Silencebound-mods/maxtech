@@ -30,7 +30,7 @@ Click a stock slot with a stack to keep that amount filled from the network; flu
 <Config key="interface.fluidTankMb" unit="mB" />. A [crafting card](stock_keeping.md) asks for crafts when the network
 runs out. Needs [research](research.md).
 
-**Redstone** (mode tab): ignore, active with a signal or active without one. Inactive, it stocks nothing and takes no
+**Redstone** (mode tab): Ignore, With signal or Without signal. Inactive, it stocks nothing and takes no
 inserts or pulls.
 
 **Machines:** an interface also works machines for the network's Recipe Book: it puts a recipe's inputs in and takes

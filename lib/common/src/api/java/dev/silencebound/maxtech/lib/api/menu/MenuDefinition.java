@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.machine.MachineLabel;
+import dev.silencebound.maxtech.lib.api.machine.PulseOverflow;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
@@ -637,8 +638,9 @@ public final class MenuDefinition<H> {
         private static final int FLYOUT_PAD = SideTabLayout.PAD;
         private static final int FLYOUT_TITLE = SideTabLayout.TITLE;
         private static final PortFaceMode[] MODES = PortFaceMode.values();
-        private static final List<RedstoneMode> REDSTONE_CHOICES = List.of(RedstoneMode.ALWAYS, RedstoneMode.HIGH,
-                RedstoneMode.LOW);
+        private static final List<RedstoneMode> REDSTONE_CHOICES = List.of(RedstoneMode.IGNORE,
+                RedstoneMode.WITH_SIGNAL, RedstoneMode.WITHOUT_SIGNAL);
+        private static final List<RedstoneMode> REDSTONE_PULSE_CHOICES = List.of(RedstoneMode.values());
         private static final TabIcon SIDES_ICON = TabIcon.glyph("..###..", "..#.#..", "###.###", "#.....#", "###.###",
                 "..#.#..", "..###..");
         private static final TabIcon REDSTONE_ICON = TabIcon.item(() -> Items.REDSTONE);
@@ -649,6 +651,7 @@ public final class MenuDefinition<H> {
         private static final String SIDES_KEY = "gui.maxtech_lib.faces.tab";
         private static final String REDSTONE_KEY = "gui.maxtech_lib.tab.redstone";
         private static final String REDSTONE_ROW_KEY = "gui.maxtech_lib.tab.redstone.mode";
+        private static final String OVERFLOW_ROW_KEY = "gui.maxtech_lib.tab.redstone.overflow";
         private static final String UPGRADES_KEY = "gui.maxtech_lib.tab.upgrades";
         private static final String GUIDE_KEY = "gui.maxtech_lib.tab.guide";
         private static final String LABEL_KEY = "gui.maxtech_lib.tab.label";
@@ -979,28 +982,71 @@ public final class MenuDefinition<H> {
         }
 
         /**
-         * The host's redstone mode as a cycle action for a row of {@link #tab}, offering Always, High and Low (owner
-         * decision 2026-12-08: ignore, with signal, without signal); the server refuses Pulse and Never from it and
-         * sets a choice through {@link RedstoneControl#setMode}, which saves the host and wakes its process.
-         * {@code control} must not return null.
+         * The host's redstone mode as a cycle action for a row of {@link #tab}, offering Ignore, With signal and
+         * Without signal (owner decision 2026-12-08); the server refuses Pulse from it and sets a choice through
+         * {@link RedstoneControl#setMode}, which saves the host and wakes its process. {@code control} must not return
+         * null.
          */
         @ApiStatus.Experimental
         public CycleAction<RedstoneMode> redstone(Function<? super H, RedstoneControl> control) {
-            Objects.requireNonNull(control, "control");
-            EnumValue<RedstoneMode> value = enumValue(RedstoneMode.class, host -> control.apply(host).mode());
-            return cycle(value, REDSTONE_CHOICES, (host, mode) -> control.apply(host).setMode(mode));
+            return redstone(control, false);
         }
 
         /**
-         * The ready-made redstone tab at {@code order}: one row of {@link #redstone}, with the accent dot while the
-         * mode is not Always. Returns the row's action.
+         * Like {@link #redstone(Function)}, and with {@code pulse} also offering Pulse, for hosts whose control is
+         * built with pulses ({@link RedstoneControl#offersPulse()}); a control without them refuses it.
+         */
+        @ApiStatus.Experimental
+        public CycleAction<RedstoneMode> redstone(Function<? super H, RedstoneControl> control, boolean pulse) {
+            Objects.requireNonNull(control, "control");
+            EnumValue<RedstoneMode> value = enumValue(RedstoneMode.class, host -> control.apply(host).mode());
+            return cycle(value, pulse ? REDSTONE_PULSE_CHOICES : REDSTONE_CHOICES,
+                    (host, mode) -> control.apply(host).setMode(mode));
+        }
+
+        /**
+         * The host's {@link PulseOverflow} (Drop or Queue) as a cycle action for a row of {@link #tab}, set through
+         * {@link RedstoneControl#setOverflow}, which saves the host. {@code control} must not return null.
+         */
+        @ApiStatus.Experimental
+        public CycleAction<PulseOverflow> pulseOverflow(Function<? super H, RedstoneControl> control) {
+            Objects.requireNonNull(control, "control");
+            EnumValue<PulseOverflow> value = enumValue(PulseOverflow.class, host -> control.apply(host).overflow());
+            return cycle(value, (host, overflow) -> control.apply(host).setOverflow(overflow));
+        }
+
+        /**
+         * The ready-made redstone tab at {@code order} without Pulse: one row of {@link #redstone(Function)}, with the
+         * accent dot while the mode is not Ignore. Returns the row's action.
          */
         @ApiStatus.Experimental
         public CycleAction<RedstoneMode> redstoneTab(int order, Function<? super H, RedstoneControl> control) {
-            CycleAction<RedstoneMode> action = redstone(control);
+            return redstoneTab(order, control, false);
+        }
+
+        /**
+         * The ready-made redstone tab at {@code order}: a row of {@link #redstone(Function, boolean)} and, with
+         * {@code pulse}, a row of {@link #pulseOverflow} below it that can be used only while the mode is Pulse (the
+         * server refuses it otherwise). The tab carries the accent dot while the mode is not Ignore or the overflow is
+         * not Drop. Returns the mode row's action; the overflow row's is in the tab's rows ({@link #tabs()}).
+         */
+        @ApiStatus.Experimental
+        public CycleAction<RedstoneMode> redstoneTab(int order, Function<? super H, RedstoneControl> control,
+                boolean pulse) {
+            CycleAction<RedstoneMode> action = redstone(control, pulse);
             EnumValue<RedstoneMode> value = action.value();
-            tab(order, REDSTONE_ICON, REDSTONE_KEY, rows -> rows.row(REDSTONE_ROW_KEY, action)
-                    .changedWhen(values -> values.get(value) != RedstoneMode.ALWAYS));
+            if (!pulse) {
+                tab(order, REDSTONE_ICON, REDSTONE_KEY, rows -> rows.row(REDSTONE_ROW_KEY, action)
+                        .changedWhen(values -> values.get(value) != RedstoneMode.IGNORE));
+                return action;
+            }
+            CycleAction<PulseOverflow> overflow = pulseOverflow(control);
+            EnumValue<PulseOverflow> overflowValue = overflow.value();
+            tab(order, REDSTONE_ICON, REDSTONE_KEY,
+                    rows -> rows.row(REDSTONE_ROW_KEY, action)
+                            .row(OVERFLOW_ROW_KEY, overflow, values -> values.get(value) == RedstoneMode.PULSE)
+                            .changedWhen(values -> values.get(value) != RedstoneMode.IGNORE
+                                    || values.get(overflowValue) != PulseOverflow.DROP));
             return action;
         }
 
@@ -1043,11 +1089,12 @@ public final class MenuDefinition<H> {
 
         /**
          * The ready-made label tab at {@code order}: Lib's label flyout (text and dye colour) over the host's
-         * {@link MachineLabel}, synced. Each edit travels to the server, which cleans it ({@link MachineLabel#of}) and,
-         * while the player may still use the menu and the label differs, calls {@code setter} on the server thread; the
-         * setter should keep it and save the host. Keep the label when the block breaks with
-         * {@link MachineLabel#writeTo} and {@link MachineLabel#readFrom}. The tab carries the accent dot while there is
-         * a label. {@code getter} must not return null. Returns the label's value.
+         * {@link MachineLabel}, synced. Each finished edit (Enter, a colour pick, closing the flyout or the screen)
+         * travels to the server once, which cleans it ({@link MachineLabel#of}) and, while the player may still use the
+         * menu and the label differs, calls {@code setter} on the server thread; the setter should keep it and save the
+         * host. Keep the label when the block breaks with {@link MachineLabel#writeTo} and
+         * {@link MachineLabel#readFrom}. The tab carries the accent dot while there is a label. {@code getter} must not
+         * return null. Returns the label's value.
          *
          * @throws IllegalStateException
          *             when the definition has a label tab already
