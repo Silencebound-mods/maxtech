@@ -83,13 +83,26 @@ final class MineralVatData {
                 .end();
         for (int x : new int[]{0, 14}) {
             for (int z : new int[]{0, 14}) {
-                box(model, x, 3, z, x + 2, 13, z + 2, "#casing", Direction.values());
+                post(model, x, z);
             }
         }
         box(model, 1, 3, 1, 15, 13, 15, "#glass", Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
         box(model, 1.6F, 3, 1.6F, 14.4F, 12, 14.4F, "#gel", Direction.NORTH, Direction.SOUTH, Direction.EAST,
                 Direction.WEST, Direction.UP);
         states.simpleBlockWithItem(vat, model);
+    }
+
+    /**
+     * A corner post samples the plain casing field (texels 4-5), not columns 0-1 or 14-15 where the bevel highlight and
+     * the sprite edge are, so the two faces meeting at the corner match and show no stripe or atlas bleed.
+     */
+    private static void post(BlockModelBuilder model, int x, int z) {
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x, 3, z).to(x + 2, 13, z + 2);
+        for (Direction face : Direction.values()) {
+            boolean side = face.getAxis().isHorizontal();
+            element.face(face).texture("#casing").uvs(4, side ? 3 : 4, 6, side ? 13 : 6).end();
+        }
+        element.end();
     }
 
     private static void box(BlockModelBuilder model, float x0, float y0, float z0, float x1, float y1, float z1,
