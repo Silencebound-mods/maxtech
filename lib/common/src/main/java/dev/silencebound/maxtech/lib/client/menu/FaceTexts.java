@@ -20,6 +20,10 @@ public final class FaceTexts {
     public static final String HINT_KEY = "gui.maxtech_lib.faces.hint";
     /** A kind whose faces cannot change (the port allows only off). */
     public static final String FIXED_KEY = "gui.maxtech_lib.faces.fixed";
+    /** The block next to a face: {@code Next to it: %s}. */
+    public static final String NEIGHBOUR_KEY = "gui.maxtech_lib.faces.neighbour";
+    /** A face with nothing (air) next to it. */
+    public static final String NO_NEIGHBOUR_KEY = "gui.maxtech_lib.faces.no_neighbour";
 
     private FaceTexts() {
     }

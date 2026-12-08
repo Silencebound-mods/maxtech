@@ -169,7 +169,10 @@ public final class SideConfigGameTests {
         });
     }
 
-    /** The block's facing and state reach the client mirror, so the screen names faces relative to the front. */
+    /**
+     * The block's facing, state and position reach the client mirror, so the screen names faces relative to the front
+     * and finds the neighbours.
+     */
     private static void facing(GameTestHelper helper) {
         BlockState state = machine().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
         withOpenMenu(helper, state, (h, player, machine, session) -> {
@@ -177,6 +180,7 @@ public final class SideConfigGameTests {
             session.tick();
             h.assertValueEqual(port.facing(session.clientValues()), Optional.of(Direction.EAST), "facing");
             h.assertValueEqual(port.blockState(session.clientValues()), Optional.of(state), "block state");
+            h.assertValueEqual(port.pos(session.clientValues()), Optional.of(machine.getBlockPos()), "position");
         });
     }
 }

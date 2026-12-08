@@ -696,10 +696,10 @@ public final class MenuDefinition<H> {
         /**
          * The host's transfer port, synced for {@link Layout#faces} and {@link #sideConfig}: per kind of {@code kinds}
          * its face modes and the modes the kind allows, the host's facing and, for a block entity host, its block state
-         * for the preview. The facing is the block state's vanilla {@code BlockStateProperties.HORIZONTAL_FACING} or
-         * {@code FACING} property when the host is a block entity whose block has one (other facing properties are not
-         * detected), and none otherwise (faces are then named absolutely);
-         * {@link #port(Function, Function, ResourceType...)} takes it from the host instead.
+         * and position for the preview and the neighbours on the face buttons. The facing is the block state's vanilla
+         * {@code BlockStateProperties.HORIZONTAL_FACING} or {@code FACING} property when the host is a block entity
+         * whose block has one (other facing properties are not detected), and none otherwise (faces are then named
+         * absolutely); {@link #port(Function, Function, ResourceType...)} takes it from the host instead.
          * <p>
          * A click on a face names the mode it asks for, so a click the server sees twice sets the same mode twice. The
          * server sets it through {@link TransferPort#setSettings} only when the port allows that mode for the kind
@@ -740,6 +740,7 @@ public final class MenuDefinition<H> {
             }
             IntValue facingValue = values.intValue(facing);
             IntValue block = values.intValue(Builder::blockOf);
+            LongValue pos = values.longValue(Builder::posOf);
             IntValue[] faces = new IntValue[list.size()];
             IntValue[] allowed = new IntValue[list.size()];
             for (int i = 0; i < faces.length; i++) {
@@ -747,7 +748,7 @@ public final class MenuDefinition<H> {
                 faces[i] = values.intValue(host -> port.apply(host).settings().faces(kind));
                 allowed[i] = values.intValue(host -> allowedMask(port.apply(host).allowed(kind)));
             }
-            PortValue handle = new PortValue(ports.size(), list, facingValue, block, faces, allowed);
+            PortValue handle = new PortValue(ports.size(), list, facingValue, block, pos, faces, allowed);
             ports.add(new Port<>(handle, port, 0));
             handles.add(handle);
             return handle;
@@ -836,6 +837,11 @@ public final class MenuDefinition<H> {
         /** The block state id of a block entity host, or {@link PortValue#NO_BLOCK}. */
         private static int blockOf(Object host) {
             return host instanceof BlockEntity entity ? Block.getId(entity.getBlockState()) : PortValue.NO_BLOCK;
+        }
+
+        /** The packed position of a block entity host, or 0 (read only with a block, {@link PortValue#pos}). */
+        private static long posOf(Object host) {
+            return host instanceof BlockEntity entity ? entity.getBlockPos().asLong() : 0L;
         }
 
         /** {@code allowed} as a bit mask by mode id, without iterating the set (read every tick). */
