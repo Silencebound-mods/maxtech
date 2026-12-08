@@ -12,7 +12,24 @@ class HologramsTest {
     @AfterEach
     void reset() {
         Holograms.setLimits(() -> Holograms.DEFAULT_VIEW_DISTANCE, () -> Holograms.DEFAULT_MAX_PER_CHUNK);
+        Holograms.setShownSource(() -> true);
         Holograms.beginFrame();
+    }
+
+    @Test
+    void masterSwitchOffDrawsNothing() {
+        Holograms.setShownSource(() -> false);
+        Holograms.beginFrame();
+        HologramPanel panel = new HologramPanel().anchor(0, 0, 0).size(2, 1).power(true, Long.MIN_VALUE);
+        assertFalse(Holograms.draw(new PoseStack(), type -> {
+            throw new AssertionError("a hidden panel drew");
+        }, panel, 1, 0.5, 0, 1L, 0F, (pose, buffers, width, height, time) -> {
+            throw new AssertionError("a hidden panel painted");
+        }), "a panel next to the camera is hidden by the switch");
+        assertFalse(Holograms.drawChart(new PoseStack(), type -> {
+            throw new AssertionError("a hidden chart drew");
+        }, panel, new HologramChart().count(1).set(0, 1F), 1, 0.5, 0, 1L, 0F));
+        assertFalse(Holograms.shown());
     }
 
     @Test

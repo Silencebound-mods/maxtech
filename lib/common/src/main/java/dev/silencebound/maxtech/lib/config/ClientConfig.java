@@ -31,6 +31,7 @@ public final class ClientConfig {
     private static final String GUI_MOTION_PATH = "gui.motion";
     private static final Supplier<String> GUI_THEME;
     private static final Supplier<String> GUI_MOTION;
+    private static final BooleanSupplier HOLOGRAMS_SHOWN;
     private static final IntSupplier HOLOGRAM_VIEW_DISTANCE;
     private static final IntSupplier HOLOGRAMS_PER_CHUNK;
 
@@ -92,6 +93,8 @@ public final class ClientConfig {
         BUILDER.pop();
 
         BUILDER.push("holograms");
+        HOLOGRAMS_SHOWN = BUILDER.comment("Show hologram panels over machines. Off hides every panel.").define("shown",
+                true);
         HOLOGRAM_VIEW_DISTANCE = BUILDER
                 .comment("Hologram panels farther away than this many blocks are not drawn. Block entities are not",
                         "drawn beyond 64 blocks in any case.")
@@ -106,6 +109,11 @@ public final class ClientConfig {
             BUILDER);
 
     private ClientConfig() {
+    }
+
+    /** Whether hologram panels are drawn at all; on by default. Client thread. */
+    public static boolean hologramsShown() {
+        return !FILE.isLoaded() || HOLOGRAMS_SHOWN.getAsBoolean();
     }
 
     /** Hologram panels farther away than this many blocks are not drawn. Client thread. */

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.api.client.hologram;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -21,13 +22,14 @@ import org.joml.Vector3f;
  * Draws floating panels ({@link HologramPanel}), spinning item renders ({@link #drawItem}) and 3D bar charts
  * ({@link #drawChart}). A panel is a translucent backdrop in the panel's colour with an edge glow, faint scanlines and
  * a slow sweep, then the content through a {@link HologramPainter}. A panel switched on fades in over
- * {@link #FADE_IN_TICKS} ticks and fades out over {@link #FADE_OUT_TICKS} when switched off. Panels farther from the
- * camera than the client's {@code holograms.viewDistance} are skipped, and at most {@code holograms.maxPerChunk} panels
- * of one chunk are drawn per frame (Lib resets the count at the start of each frame). Quads use vanilla's
- * position-colour {@code debug_quads} type: translucent, depth-tested, no culling, no lightmap, so panels hide behind
- * walls and light nothing. Nothing a panel draws, painter content included, writes depth, so translucent blocks behind
- * a panel (glass) still show; the buffers a {@link HologramPainter} receives already do this. Client render thread
- * only; nothing allocates per frame.
+ * {@link #FADE_IN_TICKS} ticks and fades out over {@link #FADE_OUT_TICKS} when switched off. Nothing is drawn while the
+ * client's {@code holograms.shown} master switch is off ({@link #shown()}). Panels farther from the camera than the
+ * client's {@code holograms.viewDistance} are skipped, and at most {@code holograms.maxPerChunk} panels of one chunk
+ * are drawn per frame (Lib resets the count at the start of each frame). Quads use vanilla's position-colour
+ * {@code debug_quads} type: translucent, depth-tested, no culling, no lightmap, so panels hide behind walls and light
+ * nothing. Nothing a panel draws, painter content included, writes depth, so translucent blocks behind a panel (glass)
+ * still show; the buffers a {@link HologramPainter} receives already do this. Client render thread only; nothing
+ * allocates per frame.
  */
 @ApiStatus.Experimental
 public final class Holograms {
@@ -49,6 +51,7 @@ public final class Holograms {
 
     private static volatile IntSupplier viewDistance = () -> DEFAULT_VIEW_DISTANCE;
     private static volatile IntSupplier maxPerChunk = () -> DEFAULT_MAX_PER_CHUNK;
+    private static volatile BooleanSupplier shown = () -> true;
     private static final Long2IntOpenHashMap DRAWN = new Long2IntOpenHashMap();
     private static final Quaternionf ROTATION = new Quaternionf();
     private static final Vector3f CORNER = new Vector3f();
@@ -61,6 +64,20 @@ public final class Holograms {
     public static void setLimits(IntSupplier viewDistanceSource, IntSupplier maxPerChunkSource) {
         viewDistance = viewDistanceSource;
         maxPerChunk = maxPerChunkSource;
+    }
+
+    /** Sets where the master switch is read from; Lib calls it once at client init with its client config. */
+    @ApiStatus.Internal
+    public static void setShownSource(BooleanSupplier source) {
+        shown = source;
+    }
+
+    /**
+     * Whether the client shows holograms at all (its {@code holograms.shown} master switch, on by default). While off,
+     * {@link #draw}, {@link #drawItem} and {@link #drawChart} draw nothing and return false. Client thread.
+     */
+    public static boolean shown() {
+        return shown.getAsBoolean();
     }
 
     /** Starts a frame: every chunk may draw its panels again. Lib calls it once per frame. */
@@ -107,7 +124,8 @@ public final class Holograms {
 
     /**
      * Draws {@code panel}: its backdrop, then {@code painter}'s content while it is at least half visible. Skips a
-     * panel beyond the view distance, past its chunk's cap or fully faded. Returns whether anything was drawn.
+     * panel beyond the view distance, past its chunk's cap or fully faded, and every panel while holograms are hidden
+     * ({@link #shown()}). Returns whether anything was drawn.
      *
      * @param cameraX
      *            the camera's position relative to the pose's origin, as the anchor is
@@ -217,6 +235,9 @@ public final class Holograms {
      */
     private static float visible(HologramPanel panel, double cameraX, double cameraY, double cameraZ, long chunk,
             float time) {
+        if (!shown()) {
+            return 0F;
+        }
         double dx = cameraX - panel.anchorX();
         double dy = cameraY - (panel.anchorY() + panel.height() / 2);
         double dz = cameraZ - panel.anchorZ();

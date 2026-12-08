@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,10 +18,11 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * Handle of a host's {@link TransferPort} in a menu, declared with {@link MenuDefinition.Builder#port}: per declared
  * kind the packed face modes ({@link PortFaces}, two bits per face) and the modes the kind allows, plus the host's
- * facing and block state for the side config screen. {@link Layout#faces} and {@link MenuDefinition.Builder#sideConfig}
- * show it; a click on a face asks the server for one mode of that face and kind, which the server sets on the port only
- * when the port allows that mode for the kind (see {@link MenuDefinition.Builder#port}). Every part travels as a plain
- * int value, so reads never allocate. Immutable; any thread.
+ * facing, block state and position for the side config screen. {@link Layout#faces} and
+ * {@link MenuDefinition.Builder#sideConfig} show it; a click on a face asks the server for one mode of that face and
+ * kind, which the server sets on the port only when the port allows that mode for the kind (see
+ * {@link MenuDefinition.Builder#port}). Every part travels as a plain int value, so reads never allocate. Immutable;
+ * any thread.
  */
 @ApiStatus.Experimental
 public final class PortValue {
@@ -37,15 +39,17 @@ public final class PortValue {
     private final List<ResourceType<?>> kinds;
     private final IntValue facing;
     private final IntValue block;
+    private final LongValue pos;
     private final IntValue[] faces;
     private final IntValue[] allowed;
 
-    PortValue(int index, List<ResourceType<?>> kinds, IntValue facing, IntValue block, IntValue[] faces,
+    PortValue(int index, List<ResourceType<?>> kinds, IntValue facing, IntValue block, LongValue pos, IntValue[] faces,
             IntValue[] allowed) {
         this.index = index;
         this.kinds = List.copyOf(kinds);
         this.facing = facing;
         this.block = block;
+        this.pos = pos;
         this.faces = faces.clone();
         this.allowed = allowed.clone();
     }
@@ -70,6 +74,14 @@ public final class PortValue {
     public Optional<BlockState> blockState(MenuValueView values) {
         int id = values.get(block);
         return id == NO_BLOCK ? Optional.empty() : Optional.of(Block.stateById(id));
+    }
+
+    /**
+     * The host's block position in {@code values}, so the screen can show the blocks next to its faces; empty for a
+     * host that is not a block entity. A multiblock's host is the block entity the menu was opened on.
+     */
+    public Optional<BlockPos> pos(MenuValueView values) {
+        return values.get(block) == NO_BLOCK ? Optional.empty() : Optional.of(BlockPos.of(values.get(pos)));
     }
 
     /** The packed face modes of {@code kind} ({@link PortFaces}); {@link PortFaces#NONE} for a kind not shown. */

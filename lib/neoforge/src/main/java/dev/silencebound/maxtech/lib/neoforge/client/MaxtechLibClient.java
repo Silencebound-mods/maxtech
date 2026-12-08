@@ -41,6 +41,7 @@ public final class MaxtechLibClient {
         Accent.setThemeSource(ClientConfig::guiTheme);
         Motion.setLevelSource(ClientConfig::guiMotion);
         Holograms.setLimits(ClientConfig::hologramViewDistance, ClientConfig::hologramsPerChunk);
+        Holograms.setShownSource(ClientConfig::hologramsShown);
         ResourceLooks.register(ResourceTypes.FLUID, new NeoForgeFluidLook());
         if (ModList.get().isLoaded(MaxtechLibNeoForge.MEKANISM)) {
             MekanismChemicalLook.register();

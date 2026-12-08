@@ -152,12 +152,14 @@ PortValue port = m.port(host -> host.port, ResourceTypes.ITEM, ResourceTypes.FLU
 m.sideConfig(port);                        // one side tab; or Layout.faces(port) inside the layout
 ```
 
-The node (`Layout.FACES_WIDTH` wide) has a block preview on top and one block net of 18 pixel faces per type below it:
-top above front, then left, front, right and back, bottom below. Faces are named relative to the host's facing as a
+The node (`Layout.FACES_WIDTH` wide) has a block preview on top and one block net of 18 pixel faces per type below it,
+three faces wide: top above front, then left, front and right, bottom below front and back in the bottom right corner
+(owner 2026-12-08). Each face button shows the block next to the host on that side, small, and names it in the tooltip;
+a multiblock shows the neighbours of the block entity the menu was opened on. Faces are named relative to the host's facing as a
 player in front of the block sees them, with top towards north for a block facing up or down (`RelativeFace`, owner
 2026-11-28). The facing is the block's vanilla `HORIZONTAL_FACING` or `FACING` property (other properties need the
-getter overload); a host without one gets absolute names. Pushing faces are orange, pulling faces blue, off faces
-untinted; a type that allows only off is greyed. A left click asks for the next mode the type allows, a right click
+getter overload); a host without one gets absolute names. Pushing faces have an orange frame, pulling faces a blue
+one, off faces none; a type that allows only off is greyed. A left click asks for the next mode the type allows, a right click
 for the previous one. The preview turns with a left drag, shows the modes of the type last hovered, and a click on one
 of its faces works like that face's button.
 

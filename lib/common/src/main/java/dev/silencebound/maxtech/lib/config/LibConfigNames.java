@@ -38,6 +38,7 @@ public final class LibConfigNames {
             Map.entry("overlay.detailLevel", "Detail level"),
             Map.entry("overlay.sneakForDetails", "Show details while sneaking"), Map.entry("tooltips", "Tooltips"),
             Map.entry("tooltips.accentFrame", "Accent frame"), Map.entry("holograms", "Holograms"),
+            Map.entry("holograms.shown", "Show holograms"),
             Map.entry("holograms.viewDistance", "View distance (blocks)"),
             Map.entry("holograms.maxPerChunk", "Panels per chunk"));
 
