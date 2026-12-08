@@ -21,12 +21,12 @@ import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A screen's declared side tabs, built on {@link SideTabs} (owner decisions 2026-10-18 and 2026-12-08). The column
- * rules: one column on the panel's right edge, always in the order the tabs were given ({@link #tab}'s {@code order},
- * lower first, ties in declaration order), showing only the tabs present now ({@link Entry#shown} and a flyout with
- * content, {@link SideTabs.Flyout#hasContent}) with no gap for a missing one. A tab carries the accent dot while its
- * settings differ from the defaults ({@link Entry#changed}) and a badge when something needs the player
- * ({@link Entry#badge}, or the column's {@link #badge}).
+ * A screen's declared side tabs, built on {@link SideTabs}. The column rules: one column on the panel's right edge,
+ * always in the order the tabs were given ({@link #tab}'s {@code order}, lower first, ties in declaration order),
+ * showing only the tabs present now ({@link Entry#shown} and a flyout with content, {@link SideTabs.Flyout#hasContent})
+ * with no gap for a missing one. A tab carries the accent dot while its settings differ from the defaults
+ * ({@link Entry#changed}) and a badge when something needs the player ({@link Entry#badge}, or the column's
+ * {@link #badge}).
  *
  * <p>
  * A mod declares its tabs in its screen's constructor:
@@ -40,12 +40,16 @@ import org.jspecify.annotations.Nullable;
  * tabs().tab(2, icon, title, new LabelFlyout(binding));
  * }</pre>
  *
- * {@link TabbedScreen} wires the column into the screen. A subclass may add work to {@link #beforeLayout} and
+ * {@link TabbedScreen} wires the column into the screen; the calls that protocol needs (layout, frame, drawing, key and
+ * mouse input) are package-private and not for mods. A subclass may add work to {@link #beforeLayout} and
  * {@link #tick}. The set of tabs shown and each flyout's {@link SideTabs.Flyout#signature} are checked every tick; the
- * screen lays itself out again when they change, keeping the open tab. Client thread only; nothing returns null unless
- * marked {@code @Nullable}.
+ * screen lays itself out again when they change, keeping the open tab. At most {@link #MAX_TABS} tabs. Client thread
+ * only; nothing returns null unless marked {@code @Nullable}.
  */
 public class TabColumn {
+    /** The most tabs a column takes: one bit each in the mask that tells when the tabs shown changed. */
+    public static final int MAX_TABS = 64;
+
     private final List<Entry> entries = new ArrayList<>();
     private Supplier<SideTabs.@Nullable Badge> columnBadge = () -> null;
     private @Nullable Entry badgePreferred;
@@ -118,13 +122,23 @@ public class TabColumn {
         public boolean isShown() {
             return shown.getAsBoolean() && flyout.hasContent();
         }
+
+        boolean isChanged() {
+            return changed.getAsBoolean();
+        }
     }
 
     /**
      * Declares a tab at {@code order} in the column, showing {@code icon} with {@code title} as tooltip and flyout
      * title, opening {@code flyout}.
+     *
+     * @throws IllegalStateException
+     *             when the column has {@link #MAX_TABS} tabs already
      */
     public Entry tab(int order, Icon icon, Component title, SideTabs.Flyout flyout) {
+        if (entries.size() >= MAX_TABS) {
+            throw new IllegalStateException("A tab column takes at most " + MAX_TABS + " tabs");
+        }
         Entry entry = new Entry(order, icon, title, flyout);
         entries.add(entry);
         return entry;
@@ -198,7 +212,7 @@ public class TabColumn {
      * {@code screenWidth} by {@code screenHeight}; {@link TabbedScreen} calls it from {@code init}. Keeps the open tab
      * open.
      */
-    public void layout(int x, int y, int width, int height, int screenWidth, int screenHeight, SideTabs.Host host) {
+    void layout(int x, int y, int width, int height, int screenWidth, int screenHeight, SideTabs.Host host) {
         beforeLayout();
         Entry open = openTab();
         SideTabs old = tabs;
@@ -253,7 +267,7 @@ public class TabColumn {
         long mask = 0;
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).isShown()) {
-                mask |= 1L << Math.min(i, 63);
+                mask |= 1L << i;
             }
         }
         return mask;
@@ -296,7 +310,7 @@ public class TabColumn {
     }
 
     /** Called every frame before drawing: shows the upgrade slots while their flyout is open where they sit. */
-    public void frame() {
+    void frame() {
         SideTabs current = tabs;
         SideTabs.Rect box = current == null ? null : current.flyoutBox();
         Entry open = openTab();
@@ -315,7 +329,7 @@ public class TabColumn {
      * Whether the open flyout overlaps the panel: on a window too small for it beside the panel it is pushed over it,
      * and must then draw above the panel's slots and hide them from the mouse.
      */
-    public boolean coversPanel() {
+    boolean coversPanel() {
         SideTabs current = tabs;
         SideTabs.Rect box = current == null ? null : current.flyoutBox();
         return box != null && box.x() < panelX + panelWidth && box.right() > panelX && box.y() < panelY + panelHeight
@@ -323,14 +337,14 @@ public class TabColumn {
     }
 
     /** Whether ({@code x}, {@code y}) is on the open flyout. */
-    public boolean overFlyout(double x, double y) {
+    boolean overFlyout(double x, double y) {
         SideTabs current = tabs;
         SideTabs.Rect box = current == null ? null : current.flyoutBox();
         return box != null && box.contains(x, y);
     }
 
     /** Draws the open flyout's widgets again, for a flyout drawn above the panel's slots ({@link #coversPanel}). */
-    public void extractFlyoutWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    void extractFlyoutWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         SideTabs current = tabs;
         SideTabs.Rect box = current == null ? null : current.flyoutBox();
         if (box == null) {
@@ -345,7 +359,7 @@ public class TabColumn {
     }
 
     /** Draws the open flyout's box and content; call from the screen's background after the panel. */
-    public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+    void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
         SideTabs current = tabs;
         if (current != null) {
             current.extractFlyout(graphics, font, mouseX, mouseY);
@@ -356,7 +370,7 @@ public class TabColumn {
      * Escape closes an open flyout; while a text field in the flyout has the focus it takes every other key, so typing
      * never closes the screen or uses the hotbar keys. Returns whether the key was used.
      */
-    public boolean keyPressed(KeyEvent event, @Nullable GuiEventListener focused) {
+    boolean keyPressed(KeyEvent event, @Nullable GuiEventListener focused) {
         SideTabs current = tabs;
         if (current == null) {
             return false;
@@ -374,7 +388,7 @@ public class TabColumn {
      * A click: closes the flyout when it lands outside it, and swallows one inside the flyout or the tab column that
      * misses their widgets, except on an upgrade slot the flyout shows. Returns whether the screen must stop there.
      */
-    public boolean mouseClicked(MouseButtonEvent event, @Nullable Slot hovered) {
+    boolean mouseClicked(MouseButtonEvent event, @Nullable Slot hovered) {
         SideTabs current = tabs;
         if (current == null) {
             return false;
@@ -387,7 +401,7 @@ public class TabColumn {
     }
 
     /** Whether ({@code x}, {@code y}) is on the tab column or the open flyout. */
-    public boolean contains(double x, double y) {
+    boolean contains(double x, double y) {
         SideTabs current = tabs;
         if (current == null) {
             return false;

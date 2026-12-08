@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A side tab's flyout made of rows of settings and text. Rows, top to bottom in the order added:
  * <ul>
- * <li>{@link #setting}: a caption over a full-width {@link AccentButton} (Storage's device tabs).</li>
+ * <li>{@link #setting}: a caption over a full-width {@link AccentButton}.</li>
  * <li>{@link #row}: a label on the left and a compact button on the right, one line high (the machine settings layout);
  * a disabled row's label is dimmed.</li>
  * <li>{@link #header}: a section title in the accent colour.</li>

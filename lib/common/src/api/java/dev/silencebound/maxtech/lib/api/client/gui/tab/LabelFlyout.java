@@ -19,9 +19,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A label tab's flyout: a text field, the sixteen dye colours as swatches, a None button and an optional second button
- * beside it (Storage's "Copy to all"). It starts from {@link Binding#start()} each time it opens and hands every edit
- * to {@link Binding#change} at once; the mod sends it to the server, which saves the label in the block (and keeps it
- * when the block is broken, if the mod does that). Texts default to Lib's; a mod may set its own. Built and used on the
+ * beside it (such as a copy action). It starts from {@link Binding#start()} each time it opens and hands every edit to
+ * {@link Binding#change} at once; the mod sends it to the server, which saves the label in the block (and keeps it when
+ * the block is broken, if the mod does that). Texts default to Lib's; a mod may set its own. Built and used on the
  * client thread.
  */
 public final class LabelFlyout implements SideTabs.Flyout {
