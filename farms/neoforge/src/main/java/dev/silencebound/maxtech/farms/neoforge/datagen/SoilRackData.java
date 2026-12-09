@@ -31,6 +31,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -72,7 +73,7 @@ final class SoilRackData {
      * rungs on one edge. All casing is in the solid layer, as on the mineral vat.
      */
     static void blockModels(BlockStateProvider states) {
-        // The tray's item: the lower half with its feet
+        // The tray's item: a lone unit as placed, the lower half and the upper half 16 pixels higher
         BlockModelBuilder tray = part(states, "soil_tray");
         trayBase(tray);
         for (Direction side : SIDES) {
@@ -80,7 +81,12 @@ final class SoilRackData {
         }
         for (int c = 0; c < 4; c++) {
             leg(tray, c, (float) RackBoxes.TRAY.y1(), 16);
+            leg(tray, c, (float) RackBoxes.LEG.y0() + 16, (float) RackBoxes.LEG.y1() + 16);
         }
+        shelf(tray, 16);
+        growLight(tray, 16);
+        lamps(tray, 0.75F, 2.25F, 5, PlotLamp.IDLE);
+        trayDisplay(tray);
         BlockModelBuilder trayBase = part(states, "soil_tray_base");
         trayBase(trayBase);
         MultiPartBlockStateBuilder trayStates = states.getMultipartBuilder(SoilRackContent.SOIL_TRAY.get());
@@ -108,12 +114,10 @@ final class SoilRackData {
             legPart(trayStates, leg, DoubleBlockHalf.UPPER, c);
         }
         BlockModelBuilder shelf = part(states, "soil_tray_shelf");
-        RackBoxes.Box s = RackBoxes.SHELF;
-        box(shelf, (float) s.x0(), (float) s.y0(), (float) s.z0(), (float) s.x1(), (float) s.y1(), (float) s.z1(),
-                "#casing", ALL);
+        shelf(shelf, 0);
         trayStates.part().modelFile(shelf).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER).end();
         BlockModelBuilder light = part(states, "soil_tray_light");
-        growLight(light);
+        growLight(light, 0);
         trayStates.part().modelFile(light).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER).end();
         for (PlotLamp lamp : PlotLamp.values()) {
             if (lamp != PlotLamp.OFF) {
@@ -232,12 +236,38 @@ final class SoilRackData {
         }
     }
 
-    /** The grow light under the shelf ({@link RackBoxes#LIGHT}), lit from below. */
-    private static void growLight(BlockModelBuilder model) {
+    /** The top shelf ({@link RackBoxes#SHELF}), {@code dy} pixels higher. */
+    private static void shelf(BlockModelBuilder model, float dy) {
+        RackBoxes.Box s = RackBoxes.SHELF;
+        box(model, (float) s.x0(), (float) s.y0() + dy, (float) s.z0(), (float) s.x1(), (float) s.y1() + dy,
+                (float) s.z1(), "#casing", ALL);
+    }
+
+    /**
+     * The item shows the 32 pixel unit: scaled down to fit the slot, hand and ground, and lowered to centre it (the
+     * models turn about the middle of the first block).
+     */
+    private static void trayDisplay(BlockModelBuilder model) {
+        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -2.2F, 0).scale(0.3F)
+                .end();
+        model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F, 0).scale(0.18F).end();
+        model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F, 0).scale(0.3F).end();
+        model.transforms().transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0)
+                .translation(0, 1.5F, 0).scale(0.25F).end();
+        model.transforms().transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 45, 0)
+                .translation(0, 1.5F, 0).scale(0.25F).end();
+        model.transforms().transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0)
+                .translation(0, -1, 0).scale(0.3F).end();
+        model.transforms().transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0)
+                .translation(0, -1, 0).scale(0.3F).end();
+    }
+
+    /** The grow light under the shelf ({@link RackBoxes#LIGHT}), lit from below, {@code dy} pixels higher. */
+    private static void growLight(BlockModelBuilder model, float dy) {
         RackBoxes.Box b = RackBoxes.LIGHT;
         ModelBuilder<BlockModelBuilder>.ElementBuilder light = model.element()
-                .from((float) b.x0(), (float) b.y0(), (float) b.z0()).to((float) b.x1(), (float) b.y1(), (float) b.z1())
-                .shade(false).emissivity(12, 12);
+                .from((float) b.x0(), (float) b.y0() + dy, (float) b.z0())
+                .to((float) b.x1(), (float) b.y1() + dy, (float) b.z1()).shade(false).emissivity(12, 12);
         for (Direction face : ALL) {
             if (face != Direction.UP) {
                 light.face(face).texture("#light").uvs(0, 0, 12, face.getAxis().isVertical() ? 12 : 1).end();
