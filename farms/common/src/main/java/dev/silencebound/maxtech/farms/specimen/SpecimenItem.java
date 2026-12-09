@@ -43,7 +43,7 @@ public class SpecimenItem extends Item {
 
     /**
      * The sampled thing's name: the mob's name for a mob; for a mineral its bed's mineral ("Cinderite"), or the block's
-     * name for a block of no bed; otherwise its id.
+     * name for a block of no bed; for a crop or sapling the plant block's name ("Wheat Crops"); otherwise its id.
      */
     public static Component targetName(Specimen specimen) {
         if (specimen.kind() == SpecimenKind.MOB) {
@@ -53,6 +53,11 @@ public class SpecimenItem extends Item {
             }
         } else if (specimen.kind() == SpecimenKind.MINERAL) {
             return mineralName(specimen.target());
+        } else if (specimen.kind() == SpecimenKind.CROP || specimen.kind() == SpecimenKind.SAPLING) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(specimen.target()).orElse(null);
+            if (block != null && !block.defaultBlockState().isAir()) {
+                return block.getName();
+            }
         }
         return Component.literal(specimen.target().toString());
     }

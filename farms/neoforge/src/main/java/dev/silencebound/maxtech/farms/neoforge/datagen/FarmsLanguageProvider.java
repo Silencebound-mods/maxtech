@@ -205,6 +205,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.sampler_speed_upgrade_2", "Sampler Speed Upgrade II");
         add("item.maxtech_farms.sampler_speed_upgrade_3", "Sampler Speed Upgrade III");
         add("item.maxtech_farms.sampler_mineral_upgrade_1", "Sampler Mineral Upgrade");
+        add("item.maxtech_farms.sampler_botany_upgrade_1", "Sampler Botany Upgrade");
         add("item.maxtech_farms.specimen", "Specimen");
         add("item.maxtech_farms.vial", "Vial");
         add("item.maxtech_farms.vat_speed_upgrade_1", "Gel Vat Speed Upgrade I");
@@ -550,6 +551,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");
         add("message.maxtech_farms.sampler.player", "Players can't be sampled");
         add("message.maxtech_farms.sampler.no_mineral_upgrade", "The sampler needs the mineral upgrade");
+        add("message.maxtech_farms.sampler.no_botany_upgrade", "The sampler needs the botany upgrade");
         add("specimen.maxtech_farms.danger_class.i", "Class I");
         add("specimen.maxtech_farms.danger_class.ii", "Class II");
         add("specimen.maxtech_farms.danger_class.iii", "Class III");
@@ -581,6 +583,11 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.mineral_value", "living specimens");
         add("tooltip.maxtech_farms.sampler.usage_mineral",
                 "Hold use on a mob or a living mineral specimen to take a specimen");
+        add("tooltip.maxtech_farms.sampler.botany", "Plants");
+        add("tooltip.maxtech_farms.sampler.botany_value", "crops and saplings");
+        add("tooltip.maxtech_farms.sampler.usage_botany", "Hold use on a mob, a crop or a sapling to take a specimen");
+        add("tooltip.maxtech_farms.sampler.usage_all",
+                "Hold use on a mob, a crop, a sapling or a living mineral specimen to take a specimen");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
         add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");
