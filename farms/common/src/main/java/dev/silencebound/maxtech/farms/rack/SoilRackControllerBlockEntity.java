@@ -42,6 +42,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -95,6 +96,10 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     private boolean dirty = true;
     private int formedGeneration = -1;
     private boolean collecting;
+    private boolean forming;
+    /** The plots by the lamp they show, kept up to date by {@link #plotLampChanged}. */
+    private int running;
+    private int full;
     private RackScan.Shape shape = new RackScan.Shape(RackScan.Result.NO_TRAYS, new LongArrayList(), 0, 0);
     private final ObjectArrayList<SoilTrayBlockEntity> plots = new ObjectArrayList<>();
     private final Long2ObjectOpenHashMap<SoilTrayBlockEntity> byOffset = new Long2ObjectOpenHashMap<>();
@@ -173,6 +178,16 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         }
         dirty = false;
         formedGeneration = generation;
+        forming = true;
+        try {
+            return form(server);
+        } finally {
+            forming = false;
+            showLamp();
+        }
+    }
+
+    private boolean form(ServerLevel server) {
         boolean wasFormed = shape.formed();
         int before = plots.size();
         shape = RackScan.scan(SoilRacks.cells(server), worldPosition.asLong(), FarmsServerConfig.cropsMaxPlotsPerRack(),
@@ -213,11 +228,49 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         if (shape.formed()) {
             zones.prune(byOffset.keySet(), FarmsServerConfig.cropsMaxPlotsPerRack());
         }
+        running = 0;
+        full = 0;
+        for (int i = 0; i < plots.size(); i++) {
+            countLamp(plots.get(i).lamp(), 1);
+        }
         // A config change re-forms without a block event: the lab is told here, outside its own look.
         if (!collecting && (wasFormed != shape.formed() || before != plots.size())) {
             LabTubes.neighbourChanged(server, worldPosition);
         }
         return shape.formed();
+    }
+
+    /** A plot of this rack changed its lamp: the controller's lamp follows the counts, never a walk of the plots. */
+    void plotLampChanged(PlotLamp from, PlotLamp to) {
+        if (forming) {
+            return;
+        }
+        countLamp(from, -1);
+        countLamp(to, 1);
+        showLamp();
+    }
+
+    private void countLamp(PlotLamp lamp, int by) {
+        if (lamp == PlotLamp.RUN) {
+            running = Math.max(0, running + by);
+        } else if (lamp == PlotLamp.FULL) {
+            full = Math.max(0, full + by);
+        }
+    }
+
+    /** Sets the lamp in the block state when it changed: off unformed, amber with a full plot, mint running. */
+    private void showLamp() {
+        if (!(level instanceof ServerLevel server) || isRemoved() || !alive
+                || !SoilRacks.isChunkLoaded(server, worldPosition)) {
+            return;
+        }
+        PlotLamp lamp = !shape.formed()
+                ? PlotLamp.OFF
+                : full > 0 ? PlotLamp.FULL : running > 0 ? PlotLamp.RUN : PlotLamp.IDLE;
+        BlockState state = getBlockState();
+        if (state.hasProperty(SoilRackControllerBlock.LAMP) && state.getValue(SoilRackControllerBlock.LAMP) != lamp) {
+            server.setBlock(worldPosition, state.setValue(SoilRackControllerBlock.LAMP, lamp), Block.UPDATE_CLIENTS);
+        }
     }
 
     /** Whether the rack is formed, walking it again first if it is stale. */

@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -11,15 +12,22 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -32,10 +40,58 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
     /** Lang key of the action bar line for a specimen that is not a crop or sapling. */
     public static final String REFUSED_KEY = "message.maxtech_farms.soil_tray.refused";
     private static final MapCodec<SoilTrayBlock> CODEC = simpleCodec(SoilTrayBlock::new);
-    private static final VoxelShape TRAY = Block.box(0, 0, 0, 16, 6, 16);
+    private static final VoxelShape TRAY = RackBoxes.TRAY.shape();
+    /** The lamp, set from the plot's status ({@link SoilTrayBlockEntity#refreshLook}). */
+    public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
+    /** Whether a rack part (tray, post or controller) stands on that side: the rim opens there. */
+    public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
+    public static final BooleanProperty EAST = BlockStateProperties.EAST;
+    public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
+    public static final BooleanProperty WEST = BlockStateProperties.WEST;
+
+    /** Whether the frame's corner upright stands above the tray (a post above, an open side at that corner). */
+    public static final BooleanProperty NORTH_WEST = RackPostBlock.NORTH_WEST;
+    public static final BooleanProperty NORTH_EAST = RackPostBlock.NORTH_EAST;
+    public static final BooleanProperty SOUTH_EAST = RackPostBlock.SOUTH_EAST;
+    public static final BooleanProperty SOUTH_WEST = RackPostBlock.SOUTH_WEST;
+    private static final VoxelShape UPRIGHT_NW = Block.box(0, 6, 0, 2, 16, 2);
+    private static final VoxelShape UPRIGHT_NE = Block.box(14, 6, 0, 16, 16, 2);
+    private static final VoxelShape UPRIGHT_SE = Block.box(14, 6, 14, 16, 16, 16);
+    private static final VoxelShape UPRIGHT_SW = Block.box(0, 6, 14, 2, 16, 16);
 
     public SoilTrayBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF).setValue(NORTH, false)
+                .setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false).setValue(NORTH_WEST, false)
+                .setValue(NORTH_EAST, false).setValue(SOUTH_EAST, false).setValue(SOUTH_WEST, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LAMP, NORTH, EAST, SOUTH, WEST, NORTH_WEST, NORTH_EAST, SOUTH_EAST, SOUTH_WEST);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return joined(defaultBlockState(), context.getLevel(), context.getClickedPos());
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level,
+            BlockPos pos, BlockPos neighbourPos) {
+        return direction == Direction.DOWN ? state : joined(state, level, pos);
+    }
+
+    private static BlockState joined(BlockState state, BlockGetter level, BlockPos pos) {
+        int corners = RackParts.corners(level, pos, Direction.UP);
+        return state.setValue(NORTH_WEST, (corners & RackParts.NORTH_WEST) != 0)
+                .setValue(NORTH_EAST, (corners & RackParts.NORTH_EAST) != 0)
+                .setValue(SOUTH_EAST, (corners & RackParts.SOUTH_EAST) != 0)
+                .setValue(SOUTH_WEST, (corners & RackParts.SOUTH_WEST) != 0)
+                .setValue(NORTH, RackParts.rackAt(level, pos, Direction.NORTH))
+                .setValue(EAST, RackParts.rackAt(level, pos, Direction.EAST))
+                .setValue(SOUTH, RackParts.rackAt(level, pos, Direction.SOUTH))
+                .setValue(WEST, RackParts.rackAt(level, pos, Direction.WEST));
     }
 
     @Override
@@ -50,6 +106,26 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        VoxelShape shape = TRAY;
+        if (state.getValue(NORTH_WEST)) {
+            shape = Shapes.or(shape, UPRIGHT_NW);
+        }
+        if (state.getValue(NORTH_EAST)) {
+            shape = Shapes.or(shape, UPRIGHT_NE);
+        }
+        if (state.getValue(SOUTH_EAST)) {
+            shape = Shapes.or(shape, UPRIGHT_SE);
+        }
+        if (state.getValue(SOUTH_WEST)) {
+            shape = Shapes.or(shape, UPRIGHT_SW);
+        }
+        return shape;
+    }
+
+    /** Only the tray stops a player; the frame's uprights above it are to look at. */
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+            CollisionContext context) {
         return TRAY;
     }
 
