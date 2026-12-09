@@ -126,7 +126,8 @@ public final class SoilRackLookGameTests {
     /**
      * The tray carries its frame: a tray two blocks up gives the tray below its uprights (at the corners with a rim)
      * and grow light, though they are no neighbours; a tray across a one-cell aisle gets the beam from the west side
-     * only; taking the layer away takes the frame and the beam.
+     * only, also when the layer rests on the east tray alone; a two-cell aisle gets a beam from each side, and no aisle
+     * at all joins nothing; taking the layer away takes the frame and the beam.
      */
     private static void frame(GameTestHelper helper) {
         BlockPos lower = new BlockPos(2, 1, 1);
@@ -155,6 +156,34 @@ public final class SoilRackLookGameTests {
         helper.setBlock(across, Blocks.AIR);
         helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
                 "no beam once the tray across is gone");
+        // A layer on the far tray alone still gets its beam from the near tray.
+        helper.setBlock(across, SoilRackContent.SOIL_TRAY.get());
+        helper.setBlock(new BlockPos(3, 3, 1), Blocks.AIR);
+        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN, "no layer anywhere");
+        helper.setBlock(new BlockPos(5, 3, 1), SoilRackContent.SOIL_TRAY.get());
+        helper.assertFalse(state(helper, edge).getValue(SoilTrayBlock.UP), "the near tray carries no layer");
+        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
+                "the beam over the aisle for the layer on the tray across");
+        helper.assertValueEqual(state(helper, across).getValue(SoilTrayBlock.WEST), TraySide.OPEN,
+                "still one beam per aisle cell");
+        helper.setBlock(new BlockPos(5, 3, 1), Blocks.AIR);
+        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
+                "the far layer goes, the beam with it");
+        // A two-cell aisle: both trays draw a beam over their own cell.
+        BlockPos far = new BlockPos(6, 1, 1);
+        helper.setBlock(across, Blocks.AIR);
+        helper.setBlock(far, SoilRackContent.SOIL_TRAY.get());
+        helper.setBlock(new BlockPos(3, 3, 1), SoilRackContent.SOIL_TRAY.get());
+        helper.setBlock(new BlockPos(6, 3, 1), SoilRackContent.SOIL_TRAY.get());
+        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
+                "a two-cell aisle: the beam from the west tray");
+        helper.assertValueEqual(state(helper, far).getValue(SoilTrayBlock.WEST), TraySide.BEAM,
+                "a two-cell aisle: the beam from the east tray");
+        // Aisle 0 joins only trays side by side.
+        BlockPos absolute = helper.absolutePos(edge);
+        BlockState none = SoilTrayBlock.joined(state(helper, edge), helper.getLevel(), absolute, 0);
+        helper.assertValueEqual(none.getValue(SoilTrayBlock.EAST), TraySide.OPEN, "aisle 0: no beam over a gap");
+        helper.assertTrue(none.getValue(SoilTrayBlock.UP), "aisle 0: the layer above still shows");
         helper.succeed();
     }
 

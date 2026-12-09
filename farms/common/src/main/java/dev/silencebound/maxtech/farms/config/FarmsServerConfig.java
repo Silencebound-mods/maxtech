@@ -239,7 +239,8 @@ public final class FarmsServerConfig {
                 .defineInRange("maxZonesPerRack", CONFIG.intDefault("crops.maxZonesPerRack"), 1, 31);
         CROPS_MAX_AISLE_WIDTH = BUILDER
                 .comment("Widest aisle, in blocks, between two soil trays of one layer that still joins them into one"
-                        + " rack; the frame is drawn over it, so at most 2.")
+                        + " rack; the frame is drawn over it, so at most 2. A change reaches a rack's look when a block next to it"
+                        + " changes.")
                 .defineInRange("maxAisleWidth", CONFIG.intDefault("crops.maxAisleWidth"), 0, 2);
         BUILDER.pop();
         BUILDER.push("rolls");

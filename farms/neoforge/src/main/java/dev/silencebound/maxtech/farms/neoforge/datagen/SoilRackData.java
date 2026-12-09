@@ -63,7 +63,7 @@ final class SoilRackData {
      * The rack's look (mockup Z1, FM5 item 3b), all in the mineral vat's casing with mint accents. The tray is a casing
      * base with soil and a two pixel rim on every side that joins no rack part (so a bed of trays reads as one bed), a
      * lamp strip on each side in the plot's state (emissive: mint running, grey idle, amber full), and the frame it
-     * carries (the tray carries its own post, owner 2026-12-09): under a layer two blocks up, corner uprights up to
+     * carries (the tray carries its own frame, owner 2026-12-09): under a layer two blocks up, corner uprights up to
      * that layer at the corners with a rim, a grow light under the layer, and beams over an aisle beside it. The frame
      * reaches out of the tray's block (model coordinates up to 32), so it needs no block entity renderer. The
      * controller is a casing block with a lamp strip on each side and the vat controller's top. The catwalk is a

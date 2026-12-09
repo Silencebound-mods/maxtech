@@ -60,7 +60,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * The soil rack (FM5 item 3a; the tray carries its own post since item 3e): a rack forms from trays with one
+ * The soil rack (FM5 item 3a; the tray carries its own frame since item 3e): a rack forms from trays with one
  * controller, across aisles up to {@code crops.maxAisleWidth} and on layers two blocks apart, follows broken blocks,
  * splits when a tray that joined two parts breaks, and does not form over the config caps; a crop plot and a sapling
  * plot yield their harvest after one cycle at its price; a plant above the hub's medium tier idles with a status line;

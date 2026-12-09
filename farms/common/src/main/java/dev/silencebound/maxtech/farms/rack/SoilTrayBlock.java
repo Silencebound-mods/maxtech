@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import java.util.List;
+import org.jetbrains.annotations.VisibleForTesting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -34,7 +36,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The soil tray ({@link SoilTrayBlockEntity}): one plot of a soil rack. Registers no ticker. A crop or sapling specimen
  * in hand goes in as the plot's own, sneaking with an empty hand takes it out, and an empty hand opens the rack's
  * screen on this plot (A4), or shows the plot's status in the action bar while it is in no formed rack. Drops itself
- * with its specimen, creative breaking included. The tray carries its own post (owner 2026-12-09): its look draws the
+ * with its specimen, creative breaking included. The tray carries its own frame (owner 2026-12-09): its look draws the
  * frame up to a layer two blocks above it and over the aisles beside it ({@link RackParts}), all in its block model.
  */
 public final class SoilTrayBlock extends Block implements EntityBlock {
@@ -79,16 +81,25 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level,
             BlockPos pos, BlockPos neighbourPos) {
-        return joined(state, level, pos);
+        // The server's state reaches the clients; a client has no server config, so it keeps what it was sent.
+        return level.isClientSide() ? state : joined(state, level, pos);
     }
 
     /** {@code state} with its sides and layer read from the neighbours ({@link RackParts}). */
     static BlockState joined(BlockState state, LevelAccessor level, BlockPos pos) {
-        boolean above = RackParts.layerAbove(level, pos);
-        return state.setValue(UP, above).setValue(NORTH, RackParts.side(level, pos, Direction.NORTH, above))
-                .setValue(EAST, RackParts.side(level, pos, Direction.EAST, above))
-                .setValue(SOUTH, RackParts.side(level, pos, Direction.SOUTH, above))
-                .setValue(WEST, RackParts.side(level, pos, Direction.WEST, above));
+        return joined(state, level, pos, FarmsServerConfig.cropsMaxAisleWidth());
+    }
+
+    /** {@link #joined(BlockState, LevelAccessor, BlockPos)} for an aisle of at most {@code aisle} cells. */
+    @VisibleForTesting
+    public static BlockState joined(BlockState state, LevelAccessor level, BlockPos pos, int aisle) {
+        BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
+        boolean above = RackParts.layerAbove(level, pos, scratch);
+        return state.setValue(UP, above)
+                .setValue(NORTH, RackParts.side(level, pos, Direction.NORTH, above, aisle, scratch))
+                .setValue(EAST, RackParts.side(level, pos, Direction.EAST, above, aisle, scratch))
+                .setValue(SOUTH, RackParts.side(level, pos, Direction.SOUTH, above, aisle, scratch))
+                .setValue(WEST, RackParts.side(level, pos, Direction.WEST, above, aisle, scratch));
     }
 
     /** Whether the corner upright between {@code a} and {@code b} stands in {@code state}. */
