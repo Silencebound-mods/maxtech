@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.vat.VatCageBlock;
@@ -127,6 +128,7 @@ final class FarmsModelProvider {
             BedData.itemModels(this);
             BioForgeData.itemModels(this);
             MineralVatData.itemModels(this);
+            basicItem(SoilRackContent.ZONE_TOOL.get());
             basicItem(FarmsContent.CANISTER_SMALL.get());
             basicItem(FarmsContent.CANISTER_MEDIUM.get());
             basicItem(FarmsContent.CANISTER_LARGE.get());

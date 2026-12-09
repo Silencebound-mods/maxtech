@@ -960,6 +960,9 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         super.loadAdditional(tag, registries);
         ValueInput in = TagValueInput.create(PortSaving.reporter(this), registries, tag);
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
+        chosenRate = RackZones.parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        look.setDisplay(in.read(DISPLAY, MachineDisplay.CODEC).orElse(RackLook.DEFAULT_DISPLAY));
+        zones.load(tag.getCompound(ZONES), registries);
         OwnerRecord saved = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
         if (saved.isOwned() || !owner.isOwned()) {
             owner = saved;

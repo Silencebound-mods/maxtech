@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
 import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
+import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -296,6 +297,22 @@ final class SoilRackData {
         add.accept("block.maxtech_farms.soil_rack_controller", "Soil Rack Controller");
         add.accept("block.maxtech_farms.rack_catwalk", "Rack Catwalk");
         add.accept("block.maxtech_farms.rack_ladder", "Rack Ladder");
+        add.accept("item.maxtech_farms.zone_tool", "Zone Tool");
+        add.accept(ZoneToolItem.BOUND_KEY, "Bound to the rack at %s, %s, %s.");
+        add.accept(ZoneToolItem.ZONE_KEY, "Zone: %s");
+        add.accept(ZoneToolItem.ERASER_KEY, "Eraser: takes plots out of their zone");
+        add.accept(ZoneToolItem.UNBOUND_KEY, "Sneak-use on a rack controller to bind the zone tool");
+        add.accept(ZoneToolItem.NO_ZONES_KEY, "The rack has no zones yet; make one on the controller's screen");
+        add.accept(ZoneToolItem.GONE_KEY, "That zone is gone; sneak-use to choose another");
+        add.accept(ZoneToolItem.FAR_KEY, "Out of reach");
+        add.accept(ZoneToolItem.OTHER_RACK_KEY, "That plot is not in the bound rack");
+        add.accept(ZoneToolItem.LOST_KEY, "The bound rack is gone, unloaded or in another dimension");
+        add.accept("tooltip.maxtech_farms.zone_tool.unbound", "Not bound to a rack.");
+        add.accept("tooltip.maxtech_farms.zone_tool.bound", "Bound to the rack at %s, %s, %s.");
+        add.accept("tooltip.maxtech_farms.zone_tool.paint",
+                "Use on a tray to put it in the zone, or out of it; hold and sweep across more trays.");
+        add.accept("tooltip.maxtech_farms.zone_tool.cycle",
+                "Sneak-use on a rack controller to bind; sneak-use elsewhere to change zone.");
         add.accept(SoilTrayBlock.REFUSED_KEY, "The soil tray takes crop and sapling specimens only");
         add.accept(SoilRackMenu.TITLE_KEY, "Soil Rack");
         add.accept(SoilRackControllerBlockEntity.ZONE_NAME_KEY, "Zone");
@@ -428,6 +445,9 @@ final class SoilRackData {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_LADDER_ITEM.get(), 3).pattern("B B")
                 .pattern("BBB").pattern("B B").define('B', MaterialIngredient.of(bronze))
                 .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("rack_ladder"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, SoilRackContent.ZONE_TOOL.get()).pattern("  R").pattern(" B ")
+                .pattern("B  ").define('B', MaterialIngredient.of(bronze)).define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("zone_tool"));
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.CONTROLLER_ITEM.get()).pattern("BGB")
                 .pattern("GTG").pattern("BRB").define('B', MaterialIngredient.of(bronze))
                 .define('G', BioForgeContent.LAB_GLASS_ITEM.get()).define('T', SoilRackContent.SOIL_TRAY_ITEM.get())
