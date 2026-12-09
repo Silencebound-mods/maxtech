@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- The Crops research tab: soil rack plots earn points per successful cycle (`research.crops.pointsPerCycle` per medium tier) and a first-culture bonus per new crop or sapling (`research.crops.firstCultureBonus`), and their cycles and plants open the tab's rows. Its cells gate the rack's speed and batch cards, Boost and Auto, Nether and End plants and the sampler's scan speed on plants, which so far followed the Mobs tab. A `crops` showcase station with a working rack, two zones and a bound zone tool.
 - The zone tool (`maxtech_farms:zone_tool`): sneak-use on a soil rack controller binds it to that rack, sneak-use elsewhere steps through the rack's zones and the eraser, and use on a tray paints it into the zone or out of it; holding use sweeps across trays, each once. The soil rack screen has a Hologram tab (show, mode, side) for the panels.
 - The soil rack's hologram: a summary over the controller (plots, layers, running, idle and full counts, next harvest), an amber Full or grey Idle marker over each plot that needs attention, and a panel for the plot under the crosshair that replaces its marker. On by default and always lit; the settings are kept on the controller and its item.
 

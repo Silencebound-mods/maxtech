@@ -70,7 +70,12 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     public static final int DATA_MINERAL_CYCLES_HIGH = 12;
     /** Data slot: the different minerals the owner's team cultured, at most {@link Short#MAX_VALUE}. */
     public static final int DATA_MINERALS = 13;
-    private static final int DATA = 14;
+    /** Data slots: the owner's team's Crops cycles, low and high 15 bits. */
+    public static final int DATA_CROP_CYCLES_LOW = 14;
+    public static final int DATA_CROP_CYCLES_HIGH = 15;
+    /** Data slot: the different crops and saplings the owner's team cultured, at most {@link Short#MAX_VALUE}. */
+    public static final int DATA_PLANTS = 16;
+    private static final int DATA = 17;
     /** The button id that clears the selection. */
     public static final int CLEAR = -2;
     private static final int PIECE_BITS = 15;
@@ -172,6 +177,17 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** The different minerals the owner's team cultured, as last synced; a crystal seed counts as one. */
     public int minerals() {
         return data.get(DATA_MINERALS) & Short.MAX_VALUE;
+    }
+
+    /** The owner's team's successful cycles in the Crops tab, as last synced. */
+    public long cropCycles() {
+        return (data.get(DATA_CROP_CYCLES_LOW) & PIECE)
+                | (long) (data.get(DATA_CROP_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** The different crops and saplings the owner's team cultured, as last synced. */
+    public int plants() {
+        return data.get(DATA_PLANTS) & Short.MAX_VALUE;
     }
 
     /** mB of medium in the lab hub's tank, as last synced; 0 without a hub. */
@@ -383,6 +399,9 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
                 case DATA_MINERAL_CYCLES_LOW -> (int) (cycles(TabCounters.MINERALS) & PIECE);
                 case DATA_MINERAL_CYCLES_HIGH -> (int) (cycles(TabCounters.MINERALS) >>> PIECE_BITS & PIECE);
                 case DATA_MINERALS -> kinds(TabCounters.MINERALS);
+                case DATA_CROP_CYCLES_LOW -> (int) (cycles(TabCounters.CROPS) & PIECE);
+                case DATA_CROP_CYCLES_HIGH -> (int) (cycles(TabCounters.CROPS) >>> PIECE_BITS & PIECE);
+                case DATA_PLANTS -> kinds(TabCounters.CROPS);
                 case DATA_SETTING -> switch (FarmsResearch.setting()) {
                     case TREE -> 0;
                     case MILESTONES -> 1;

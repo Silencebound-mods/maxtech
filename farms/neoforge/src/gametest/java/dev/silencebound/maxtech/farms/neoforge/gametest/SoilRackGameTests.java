@@ -712,8 +712,10 @@ public final class SoilRackGameTests {
                     helper.assertValueEqual(controller.kills(), 1, "rolls of a locked card");
                     helper.assertValueEqual(controller.rateMode(), RateMode.NORMAL, "a locked rate runs Normal");
                     ResearchState team = Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, owner);
-                    helper.assertValueEqual(Research.grant(team, MaxtechFarms.id("test/crop_gates")),
-                            Research.Result.DONE, "granting the crop gates");
+                    for (String cell : List.of("crops/containment_2", "crops/speed_2", "crops/output_2")) {
+                        helper.assertValueEqual(Research.grant(team, MaxtechFarms.id(cell)), Research.Result.DONE,
+                                "granting " + cell);
+                    }
                 }).thenWaitUntil(() -> helper.assertTrue(RollGameTests.rolls(helper).rolled() >= 1, "the wart rolled"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.RUNNING, "the status");

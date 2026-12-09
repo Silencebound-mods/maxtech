@@ -12,6 +12,12 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.PlotStatus;
+import dev.silencebound.maxtech.farms.rack.RackZones;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlockEntity;
+import dev.silencebound.maxtech.farms.rack.ZoneToolBinding;
+import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
@@ -38,6 +44,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -56,6 +63,7 @@ public final class ShowcaseGameTests {
     private static final String NAME = "showcase_builds_and_clears";
     private static final String OWNED = "research_showcase_vats_owned";
     private static final String BENCH = "research_showcase_bench_owned";
+    private static final String CROPS = "showcase_crops_station";
 
     private ShowcaseGameTests() {
     }
@@ -71,6 +79,7 @@ public final class ShowcaseGameTests {
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(OWNED), () -> ShowcaseGameTests::owned);
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(BENCH),
                 () -> ShowcaseGameTests::researchStation);
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(CROPS), () -> ShowcaseGameTests::cropsStation);
     }
 
     @SubscribeEvent
@@ -78,7 +87,7 @@ public final class ShowcaseGameTests {
         // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
                 new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
-        for (String name : List.of(OWNED, BENCH)) {
+        for (String name : List.of(OWNED, BENCH, CROPS)) {
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -105,6 +114,45 @@ public final class ShowcaseGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(bench.lab().isPresent(), "the bench is on the lab");
             expect(helper, vat, VatStatus.RUNNING, "the vat runs");
+        }).thenExecute(() -> {
+            level.getServer().getPlayerList().remove(player);
+            Showcase.clear(level, build.bounds());
+        }).thenSucceed();
+    }
+
+    /**
+     * The crops station builds without warnings: its rack forms with 28 plots on two layers, belongs to the player and
+     * sits on the lab; the two zones hold the lower shelves, the chest's zone tool is bound to the rack, the wheat zone
+     * runs and the nether wart waits for the Crops tab's Containment II.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void cropsStation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.CROPS), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        SoilRackControllerBlockEntity rack = entity(helper, origin.offset(4, 0, 5),
+                SoilRackControllerBlockEntity.class);
+        helper.assertTrue(rack.ensureFormed(), "the rack forms: " + rack.statusLine().getString());
+        helper.assertValueEqual(rack.plots().size(), 28, "plots");
+        helper.assertValueEqual(rack.layers(), 2, "layers");
+        helper.assertValueEqual(rack.ownerRecord().owner(), player.getUUID(), "the player owns the rack");
+        helper.assertValueEqual(rack.zones().zones().size(), 2, "two zones");
+        for (RackZones.Zone zone : rack.zones().zones()) {
+            helper.assertValueEqual(rack.zones().plotCount(zone.id()), 7, "plots of zone " + zone.name());
+        }
+        ItemStack tool = entity(helper, origin.offset(12, 0, 11), ChestBlockEntity.class).getItem(0);
+        ZoneToolBinding binding = ZoneToolItem.binding(tool);
+        helper.assertTrue(binding != null && binding.controller().equals(rack.getBlockPos()),
+                "the zone tool is bound to the rack");
+        SoilTrayBlockEntity wheat = entity(helper, origin.offset(5, 0, 6), SoilTrayBlockEntity.class);
+        SoilTrayBlockEntity wart = entity(helper, origin.offset(5, 2, 6), SoilTrayBlockEntity.class);
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(rack.lab().isPresent(), "the rack is on the lab");
+            helper.assertValueEqual(PlotStatus.of(wheat), PlotStatus.RUNNING, "the wheat zone runs");
+            helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.NEEDS_RESEARCH, "the wart waits for research");
         }).thenExecute(() -> {
             level.getServer().getPlayerList().remove(player);
             Showcase.clear(level, build.bounds());

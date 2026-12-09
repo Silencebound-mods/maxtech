@@ -111,9 +111,10 @@ public class VatUpgradeItem extends Item implements UpgradeCard {
 
     /**
      * The card's tooltip: its effect and use, and on the client ({@code client} its registries), when the team's
-     * research snapshot lacks the card's research on gel vats (the Mobs tab) or mineral vats (the Minerals tab), a
-     * "Locked" header and a crossed "Needs research" line naming each cell still missing with its tab (owner
-     * 2026-12-07). The server decides what the card does in a vat. Client thread when {@code client} is set.
+     * research snapshot lacks the card's research on gel vats (the Mobs tab), mineral vats (the Minerals tab) or soil
+     * racks (the Crops tab), a "Locked" header and a crossed "Needs research" line naming each cell still missing with
+     * its tab (owner 2026-12-07). The server decides what the card does in a vat. Client thread when {@code client} is
+     * set.
      */
     public TooltipBuilder tooltip(@Nullable RegistryAccess client) {
         TooltipBuilder tooltip = Tooltips.builder();
@@ -123,16 +124,22 @@ public class VatUpgradeItem extends Item implements UpgradeCard {
         if (client == null) {
             return tooltip;
         }
-        Component mobs = missingCell(FarmsGates.ofCard(kind, tier), client);
-        Component minerals = missingCell(FarmsGates.ofMineralCard(kind, tier), client);
-        Component cells = mobs != null && minerals != null
-                ? Component.translatable(OR_KEY, mobs, minerals)
-                : mobs != null ? mobs : minerals;
+        Component cells = or(
+                or(missingCell(FarmsGates.ofCard(kind, tier), client),
+                        missingCell(FarmsGates.ofMineralCard(kind, tier), client)),
+                missingCell(FarmsGates.ofCropCard(kind, tier), client));
         if (cells != null) {
             tooltip.header(Component.translatable(LOCKED_KEY));
             tooltip.check(false, Component.translatable(NEEDS_RESEARCH_KEY, cells));
         }
         return tooltip;
+    }
+
+    /** "{@code first} / {@code second}", or the one that is not null. */
+    private static @Nullable Component or(@Nullable Component first, @Nullable Component second) {
+        return first != null && second != null
+                ? Component.translatable(OR_KEY, first, second)
+                : first != null ? first : second;
     }
 
     /** "Speed II (Minerals)": the entry {@code gate} still needs on the client, with its tab; null when open. */

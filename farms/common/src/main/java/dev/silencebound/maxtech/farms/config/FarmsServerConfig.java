@@ -122,6 +122,8 @@ public final class FarmsServerConfig {
     private static final LongSupplier RESEARCH_FIRST_CULTURE_BONUS;
     private static final LongSupplier RESEARCH_MINERALS_POINTS_PER_CYCLE;
     private static final LongSupplier RESEARCH_MINERALS_FIRST_CULTURE_BONUS;
+    private static final LongSupplier RESEARCH_CROPS_POINTS_PER_CYCLE;
+    private static final LongSupplier RESEARCH_CROPS_FIRST_CULTURE_BONUS;
     /** Per ore by {@link FarmsOre#index()}: veins per chunk, vein size, lowest and highest vein centre. */
     private static final IntSupplier[][] WORLDGEN = new IntSupplier[FarmsOre.values().length][4];
     private static final String[][] WORLDGEN_PATHS = new String[FarmsOre.values().length][4];
@@ -424,6 +426,18 @@ public final class FarmsServerConfig {
                         + " successful cycle of it. The default is about an hour of one basic mineral vat; 0 turns the"
                         + " bonus off.")
                 .defineInRange("firstCultureBonus", CONFIG.longDefault("research.minerals.firstCultureBonus"), 0L,
+                        1_000_000_000L);
+        BUILDER.pop();
+        BUILDER.push("crops");
+        RESEARCH_CROPS_POINTS_PER_CYCLE = BUILDER
+                .comment("Research points a soil rack plot's successful cycle gives the rack owner's team, per medium"
+                        + " tier its plant needs (basic 1, enriched 2, advanced 3). A batch upgrade does not multiply"
+                        + " them. 0 turns the income off.")
+                .defineInRange("pointsPerCycle", CONFIG.longDefault("research.crops.pointsPerCycle"), 0L, 1_000_000L);
+        RESEARCH_CROPS_FIRST_CULTURE_BONUS = BUILDER
+                .comment("Research points a team gets once per crop or sapling, for its first successful cycle of it."
+                        + " 0 turns the bonus off.")
+                .defineInRange("firstCultureBonus", CONFIG.longDefault("research.crops.firstCultureBonus"), 0L,
                         1_000_000_000L);
         BUILDER.pop();
         BUILDER.pop();
@@ -877,6 +891,22 @@ public final class FarmsServerConfig {
      */
     public static long researchMineralsFirstCultureBonus() {
         return loadedOr(RESEARCH_MINERALS_FIRST_CULTURE_BONUS, "research.minerals.firstCultureBonus");
+    }
+
+    /**
+     * Research points per successful soil rack plot cycle and medium tier ({@code research.crops.pointsPerCycle}); the
+     * preset default while none is loaded.
+     */
+    public static long researchCropsPointsPerCycle() {
+        return loadedOr(RESEARCH_CROPS_POINTS_PER_CYCLE, "research.crops.pointsPerCycle");
+    }
+
+    /**
+     * Research points for a team's first successful cycle of a crop or sapling
+     * ({@code research.crops.firstCultureBonus}); the preset default while none is loaded.
+     */
+    public static long researchCropsFirstCultureBonus() {
+        return loadedOr(RESEARCH_CROPS_FIRST_CULTURE_BONUS, "research.crops.firstCultureBonus");
     }
 
     /**

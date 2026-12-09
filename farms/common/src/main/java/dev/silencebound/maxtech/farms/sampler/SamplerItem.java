@@ -253,8 +253,8 @@ public class SamplerItem extends Item {
     /**
      * Starts sampling the living mineral specimen or plant at {@code pos} with the sampler in {@code hand}. Anything
      * else passes silently; a block the sampler refuses shows the refusal on the action bar and passes. Both sides call
-     * it, as for mobs; the scan speed upgrade applies (a mineral's gated by the Minerals tab), the range upgrade does
-     * not (block reach).
+     * it, as for mobs; the scan speed upgrade applies (a mineral's gated by the Minerals tab, a plant's by the Crops
+     * tab), the range upgrade does not (block reach).
      */
     public static InteractionResult startSampling(Player player, InteractionHand hand, BlockPos pos) {
         ItemStack sampler = player.getItemInHand(hand);
@@ -273,8 +273,11 @@ public class SamplerItem extends Item {
         int useTicks = SamplerUpgrades.useTicks(sampler);
         if (!player.level().isClientSide()) {
             int speedTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.SPEED);
-            useTicks = SamplerUpgrades.useTicks(sampler, SamplerUpgrades.researchedTier(player,
-                    SamplerUpgrades.Kind.SPEED, speedTier, state.getBlock() instanceof LivingSpecimenBlock));
+            useTicks = SamplerUpgrades.useTicks(sampler,
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier,
+                            state.getBlock() instanceof LivingSpecimenBlock
+                                    ? SamplerUpgrades.Subject.BED
+                                    : SamplerUpgrades.Subject.PLANT));
         }
         targets(player.level()).put(player.getUUID(), new Target(-1, NO_ENTITY, pos.immutable(), useTicks));
         player.startUsingItem(hand);

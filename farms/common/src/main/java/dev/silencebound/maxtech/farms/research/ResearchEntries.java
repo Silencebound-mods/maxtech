@@ -17,18 +17,21 @@ import org.jspecify.annotations.Nullable;
  * the branches {@link #COLUMNS} and whose rows are the tiers {@link FarmsResearch#FIRST_ROW} to
  * {@link FarmsResearch#LAST_ROW}. A cell is {@code maxtech_farms:<tab>/<column>_<row>} and requires the cell above it
  * and its row's milestone, {@code maxtech_farms:<tab>/milestone_<row>} in the branch {@link #MILESTONES}; a milestone
- * requires the one before it. The first row has no options, so it is complete from the start. The Mobs and Minerals
- * tabs have entries so far.
+ * requires the one before it. The first row has no options, so it is complete from the start. The Mobs, Minerals and
+ * Crops tabs have entries so far.
  * <p>
  * Which unlock sits in which cell, and every cost (bench cells: inputs, time, MU, medium and the specimen), is a first
- * proposal (FM3 page, 2026-12-05; the Minerals tab from FM4 mockup 7A and owner 2026-12-07); the numbers are data,
- * scaled by {@code research.costMultiplier}. Entry ids and unlock ids are saved and must stay stable.
+ * proposal (FM3 page, 2026-12-05; the Minerals tab from FM4 mockup 7A and owner 2026-12-07; the Crops tab mirrors
+ * Minerals, owner 2026-12-09); the numbers are data, scaled by {@code research.costMultiplier}. Entry ids and unlock
+ * ids are saved and must stay stable.
  */
 public final class ResearchEntries {
     /** The Mobs tab. */
     public static final String MOBS = "mobs";
     /** The Minerals tab (FM4 item 10). */
     public static final String MINERALS = "minerals";
+    /** The Crops tab (FM5 item 4). */
+    public static final String CROPS = "crops";
     /** The grid's columns, the same in every tab. */
     public static final List<String> COLUMNS = List.of("speed", "output", "containment", "sampling");
     /** The branch of the entries that open rows. */
@@ -99,6 +102,36 @@ public final class ResearchEntries {
         cell(entries, MINERALS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(400), "bed_scan_speed_1",
                 "bed_scan_speed_2");
         cell(entries, MINERALS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(900), "bed_scan_speed_3");
+
+        // Crops: a rack has many plots, so cycles and points come far faster than from vats; the rows ask for more
+        // cycles and the point cells cost more. Vanilla alone has over twenty crops and saplings.
+        milestone(entries, CROPS, 2, new MilestoneOption(2000, 4));
+        milestone(entries, CROPS, 3, new MilestoneOption(20_000, 10));
+
+        cell(entries, CROPS, "speed", 1, "vat_speed_upgrade_1", null);
+        cell(entries, CROPS, "speed", 2, "vat_speed_upgrade_3", new PointsOption(1500), "crop_speed_3", "crop_speed_4");
+        cell(entries, CROPS, "speed", 3, "vat_speed_upgrade_5", new PointsOption(6000), "crop_speed_5");
+
+        cell(entries, CROPS, "output", 1, "soil_rack_controller", null);
+        cell(entries, CROPS, "output", 2, "vat_batch_upgrade_1",
+                experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:crops", 32)),
+                "crop_batch_1", "crop_batch_2", "crop_rate_boost", "crop_rate_auto");
+        cell(entries, CROPS, "output", 3, "vat_batch_upgrade_3",
+                experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:seeds", 64)),
+                "crop_batch_3", "crop_batch_4");
+
+        cell(entries, CROPS, "containment", 1, "basic_medium_bucket", null);
+        cell(entries, CROPS, "containment", 2, "enriched_medium_bucket",
+                experiment(1200, 20_000, 2000, need(0, 3), input("c:ingots/iron", 16), input("c:gems/quartz", 16)),
+                "crop_enriched");
+        cell(entries, CROPS, "containment", 3, "advanced_medium_bucket",
+                experiment(2400, 100_000, 8000, need(0, 5), input("c:obsidians", 16), input("c:ender_pearls", 8)),
+                "crop_advanced");
+
+        cell(entries, CROPS, "sampling", 1, "sampler_botany_upgrade_1", null);
+        cell(entries, CROPS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(2000), "plant_scan_speed_1",
+                "plant_scan_speed_2");
+        cell(entries, CROPS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(4500), "plant_scan_speed_3");
         return entries;
     }
 

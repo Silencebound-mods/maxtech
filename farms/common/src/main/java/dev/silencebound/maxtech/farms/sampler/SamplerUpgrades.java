@@ -106,21 +106,33 @@ public final class SamplerUpgrades {
      * free (the first row of their tab).
      */
     public static int researchedTier(Player player, Kind kind, int tier) {
-        return researchedTier(player, kind, tier, false);
+        return researchedTier(player, kind, tier, Subject.MOB);
+    }
+
+    /** What a sampler samples, which decides the tab whose Sampling cells gate its scan speed. */
+    public enum Subject {
+        /** A mob: the Mobs tab's {@code scan_speed_*}. */
+        MOB,
+        /** A living mineral bed: the Minerals tab's {@code bed_scan_speed_*} (owner 2026-12-07). */
+        BED,
+        /** A planted crop or sapling: the Crops tab's {@code plant_scan_speed_*} (FM5 item 4). */
+        PLANT
     }
 
     /**
-     * {@link #researchedTier(Player, Kind, int)} for sampling a mob, or with {@code bed} a living mineral bed, whose
-     * scan speed the Minerals tab gates ({@code bed_scan_speed_*}, owner 2026-12-07).
+     * {@link #researchedTier(Player, Kind, int)} for sampling {@code subject}; the range upgrade is the Mobs tab's for
+     * every subject (blocks are sampled at block reach).
      */
-    public static int researchedTier(Player player, Kind kind, int tier, boolean bed) {
+    public static int researchedTier(Player player, Kind kind, int tier, Subject subject) {
         if (kind == Kind.MINERAL || kind == Kind.BOTANY) {
             return Math.min(tier, kind.maxTier());
         }
         for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {
-            FarmsGate gate = kind == Kind.RANGE
-                    ? FarmsGates.ofSamplerRange(candidate)
-                    : bed ? FarmsGates.ofBedScanSpeed(candidate) : FarmsGates.ofScanSpeed(candidate);
+            FarmsGate gate = kind == Kind.RANGE ? FarmsGates.ofSamplerRange(candidate) : switch (subject) {
+                case MOB -> FarmsGates.ofScanSpeed(candidate);
+                case BED -> FarmsGates.ofBedScanSpeed(candidate);
+                case PLANT -> FarmsGates.ofPlantScanSpeed(candidate);
+            };
             if (gate == null || gate.test(player)) {
                 return candidate;
             }

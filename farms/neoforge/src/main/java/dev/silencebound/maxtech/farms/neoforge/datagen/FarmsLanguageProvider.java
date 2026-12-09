@@ -505,6 +505,25 @@ final class FarmsLanguageProvider extends LanguageProvider {
         for (String[] description : minerals) {
             add("research.maxtech_farms.minerals/" + description[0] + ".desc", description[1]);
         }
+        for (int row = 1; row <= numerals.length; row++) {
+            for (String[] column : columns) {
+                add("research.maxtech_farms.crops/" + column[0] + "_" + row, column[1] + " " + numerals[row - 1]);
+            }
+            if (row > 1) {
+                add("research.maxtech_farms.crops/milestone_" + row, "Crop lab tier " + numerals[row - 1]);
+            }
+        }
+        String[][] crops = {{"speed_1", "Speed upgrades I and II on soil racks"},
+                {"speed_2", "Speed upgrades III and IV on soil racks"}, {"speed_3", "Speed upgrade V on soil racks"},
+                {"output_1", "Soil rack, Normal rate"}, {"output_2", "Batch I and II, Boost and Auto on soil racks"},
+                {"output_3", "Batch III and IV on soil racks"},
+                {"containment_1", "Overworld crops and saplings (basic medium)"},
+                {"containment_2", "Nether plants (enriched medium)"}, {"containment_3", "End plants (advanced medium)"},
+                {"sampling_1", "Sampler botany upgrade"}, {"sampling_2", "Scan speed I and II on plants"},
+                {"sampling_3", "Scan speed III on plants"}};
+        for (String[] description : crops) {
+            add("research.maxtech_farms.crops/" + description[0] + ".desc", description[1]);
+        }
         add("gui.maxtech_farms.research.tab.mobs", "Mobs");
         add("gui.maxtech_farms.research.tab.minerals", "Minerals");
         add("gui.maxtech_farms.research.tab.crops", "Crops");
@@ -533,6 +552,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.research.cycles", "Cycles: %s / %s");
         add("gui.maxtech_farms.research.mobs", "Different mobs: %s / %s");
         add("gui.maxtech_farms.research.minerals", "Different minerals: %s / %s");
+        add("gui.maxtech_farms.research.plants", "Different plants: %s / %s");
         add("gui.maxtech_farms.research.bench", "Bench");
         add("gui.maxtech_farms.research.bench.experiment", "Experiment at the bench");
         add("gui.maxtech_farms.research.bench.click", "Click to set it up");

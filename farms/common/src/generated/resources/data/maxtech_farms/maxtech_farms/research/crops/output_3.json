@@ -1,0 +1,36 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 4,
+          "item": "#c:gems/diamond"
+        },
+        {
+          "count": 64,
+          "item": "#c:seeds"
+        }
+      ],
+      "medium": 8000,
+      "mu": 100000,
+      "specimen": {
+        "stability": 4
+      },
+      "ticks": 2400
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:vat_batch_upgrade_3",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:crops/output_2",
+    "maxtech_farms:crops/milestone_3"
+  ],
+  "tab": "crops",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:crop_batch_3",
+    "maxtech_farms:crop_batch_4"
+  ]
+}

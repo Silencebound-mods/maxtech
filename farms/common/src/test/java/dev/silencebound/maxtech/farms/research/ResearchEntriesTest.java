@@ -38,8 +38,8 @@ class ResearchEntriesTest {
 
     @Test
     void gridIsCompleteAndEachCellNeedsTheCellAbove() {
-        // Per tab (Mobs, Minerals) four columns by three rows, and the milestones of rows II and III.
-        List<String> tabs = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS);
+        // Per tab (Mobs, Minerals, Crops) four columns by three rows, and the milestones of rows II and III.
+        List<String> tabs = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS, ResearchEntries.CROPS);
         assertEquals(tabs.size() * (4 * 3 + 2), ENTRIES.size());
         for (String tab : tabs) {
             for (String column : ResearchEntries.COLUMNS) {
@@ -104,7 +104,9 @@ class ResearchEntriesTest {
             }
         }
         for (String unlock : List.of("class_3", "class_4", "class_5", "batch_1", "batch_2", "batch_3", "batch_4",
-                "speed_3", "speed_4", "speed_5", "player_kill")) {
+                "speed_3", "speed_4", "speed_5", "player_kill", "crop_speed_3", "crop_speed_5", "crop_batch_1",
+                "crop_batch_4", "crop_rate_boost", "crop_rate_auto", "crop_enriched", "crop_advanced",
+                "plant_scan_speed_1", "plant_scan_speed_3")) {
             assertTrue(seen.contains(MaxtechFarms.id(unlock)), unlock + " is granted by a cell");
         }
     }

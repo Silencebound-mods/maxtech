@@ -29,8 +29,9 @@ class ResearchGridTest {
     @Test
     void cellsSitInTheirRowAndColumn() {
         List<ResearchGrid.Tab> tabs = ResearchGrid.tabs(TREE);
-        assertEquals(List.of("mobs", "minerals"), List.of(tabs.get(0).name(), tabs.get(1).name()),
-                "Mobs and Minerals have cells");
+        assertEquals(List.of("mobs", "minerals", "crops"),
+                List.of(tabs.get(0).name(), tabs.get(1).name(), tabs.get(2).name()),
+                "Mobs, Minerals and Crops have cells");
         ResearchGrid.Tab mobs = tabs.get(0);
         assertEquals("mobs", mobs.name());
         for (int row = 0; row < ResearchGrid.ROWS; row++) {
@@ -52,13 +53,13 @@ class ResearchGridTest {
         // A tab whose only entry sits in no column (like the GameTest pack's) stays hidden.
         entries.put(MaxtechFarms.id("test/odd"), entry("test", "test", 1, List.of()));
         entries.put(MaxtechFarms.id("bees/speed_1"), entry("bees", "speed", 1, List.of()));
-        entries.put(MaxtechFarms.id("crops/output_2"), entry("crops", "output", 2, List.of()));
+        entries.put(MaxtechFarms.id("animals/output_2"), entry("animals", "output", 2, List.of()));
         ResearchTree tree = ResearchTree.build(FarmsResearch.TREE, entries);
         List<String> names = new ArrayList<>();
         for (ResearchGrid.Tab tab : ResearchGrid.tabs(tree)) {
             names.add(tab.name());
         }
-        assertEquals(List.of("mobs", "minerals", "crops", "bees"), names);
+        assertEquals(List.of("mobs", "minerals", "crops", "animals", "bees"), names);
     }
 
     @Test

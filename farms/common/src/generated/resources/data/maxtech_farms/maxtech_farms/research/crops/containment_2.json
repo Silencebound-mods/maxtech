@@ -1,0 +1,35 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 16,
+          "item": "#c:ingots/iron"
+        },
+        {
+          "count": 16,
+          "item": "#c:gems/quartz"
+        }
+      ],
+      "medium": 2000,
+      "mu": 20000,
+      "specimen": {
+        "stability": 3
+      },
+      "ticks": 1200
+    }
+  ],
+  "branch": "containment",
+  "icon": "maxtech_farms:enriched_medium_bucket",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:crops/containment_1",
+    "maxtech_farms:crops/milestone_2"
+  ],
+  "tab": "crops",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:crop_enriched"
+  ]
+}
