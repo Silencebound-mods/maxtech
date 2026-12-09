@@ -66,7 +66,25 @@ class RackModelTest {
         for (String lamp : new String[]{"run", "idle", "full"}) {
             assertInside("soil_tray_lamp_" + lamp, tray, RackBoxes.LAMP_RELIEF);
         }
-        assertInside("soil_tray", new double[]{0, 0, 0, 16, 16, 16}, RackBoxes.LAMP_RELIEF);
+    }
+
+    @Test
+    void itemShowsTheWholeUnitScaledToFit() throws IOException {
+        JsonObject item = model("soil_tray");
+        assertInside("soil_tray", new double[]{0, 0, 0, 16, 32, 16}, RackBoxes.LAMP_RELIEF);
+        boolean shelf = false;
+        boolean upperLeg = false;
+        for (JsonElement element : item.getAsJsonArray("elements")) {
+            double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+            double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+            shelf |= from[1] == 16 + RackBoxes.SHELF.y0() && to[1] == 16 + RackBoxes.SHELF.y1();
+            upperLeg |= from[1] == 16 + RackBoxes.LEG.y0() && to[1] == 16 + RackBoxes.LEG.y1();
+        }
+        assertTrue(shelf, "the upper half's shelf is in the item");
+        assertTrue(upperLeg, "the upper half's legs are in the item");
+        double guiScale = item.getAsJsonObject("display").getAsJsonObject("gui").getAsJsonArray("scale").get(0)
+                .getAsDouble();
+        assertTrue(guiScale < 0.5, "the gui slot shows both blocks");
     }
 
     @Test
