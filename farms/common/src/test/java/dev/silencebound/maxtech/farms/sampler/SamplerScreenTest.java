@@ -147,6 +147,16 @@ class SamplerScreenTest {
         assertFalse(SamplerUpgrades.canApply(range, 0, 4));
         assertTrue(SamplerUpgrades.canApply(SamplerUpgrades.Kind.MINERAL, 0, 1));
         assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.MINERAL, 0, 2), "the mineral upgrade has one tier");
+        assertTrue(SamplerUpgrades.canApply(SamplerUpgrades.Kind.BOTANY, 0, 1));
+        assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.BOTANY, 0, 2), "the botany upgrade has one tier");
+    }
+
+    @Test
+    void usageHintNamesWhatTheUpgradesSample() {
+        assertEquals("tooltip.maxtech_farms.sampler.usage", SamplerUpgrades.usageKey(false, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral", SamplerUpgrades.usageKey(true, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_botany", SamplerUpgrades.usageKey(false, true));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_all", SamplerUpgrades.usageKey(true, true));
     }
 
     @Test

@@ -33,6 +33,7 @@ import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -72,6 +73,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('Z', MaterialIngredient.of(MaterialTags.item("ingots", FarmsOre.ZINC)))
                 .define('S', BedContent.CRYSTAL_SEED.get()).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get()))
                 .save(output);
+        // The botany upgrade (FM5): bone meal around a sapling, in the other upgrades' pattern; vanilla items only,
+        // so it crafts in every material mode.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(SamplerUpgrades.Kind.BOTANY, 1).get())
+                .pattern(" B ").pattern("BSB").pattern(" B ").define('B', Items.BONE_MEAL)
+                .define('S', ItemTags.SAPLINGS).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get())).save(output);
         vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
         // The player-kill card: bones and gold around an emerald, in the speed and batch cards' pattern.
