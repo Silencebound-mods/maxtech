@@ -119,7 +119,6 @@ final class FarmsDataGenerators {
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.SOIL_TRAY.get()))));
             add(SoilRackContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.CONTROLLER.get()))));
-            dropSelf(SoilRackContent.RACK_POST.get());
             dropSelf(SoilRackContent.RACK_CATWALK.get());
             dropSelf(SoilRackContent.RACK_LADDER.get());
             // A cage block drops itself, plain.
@@ -187,8 +186,8 @@ final class FarmsDataGenerators {
                     FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
                     FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(), BioForgeContent.LAB_GLASS.get(),
                     MineralVatContent.MINERAL_VAT.get(), SoilRackContent.SOIL_TRAY.get(),
-                    SoilRackContent.RACK_POST.get(), SoilRackContent.CONTROLLER.get(),
-                    SoilRackContent.RACK_CATWALK.get(), SoilRackContent.RACK_LADDER.get()));
+                    SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
+                    SoilRackContent.RACK_LADDER.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

@@ -10,7 +10,7 @@
         "model": "maxtech_farms:block/soil_tray_wall_north"
       },
       "when": {
-        "north": "false"
+        "north": "open|beam"
       }
     },
     {
@@ -18,7 +18,15 @@
         "model": "maxtech_farms:block/soil_tray_open_north"
       },
       "when": {
-        "north": "true"
+        "north": "joined"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_beam_north"
+      },
+      "when": {
+        "north": "beam"
       }
     },
     {
@@ -26,7 +34,7 @@
         "model": "maxtech_farms:block/soil_tray_wall_east"
       },
       "when": {
-        "east": "false"
+        "east": "open|beam"
       }
     },
     {
@@ -34,7 +42,15 @@
         "model": "maxtech_farms:block/soil_tray_open_east"
       },
       "when": {
-        "east": "true"
+        "east": "joined"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_beam_east"
+      },
+      "when": {
+        "east": "beam"
       }
     },
     {
@@ -42,7 +58,7 @@
         "model": "maxtech_farms:block/soil_tray_wall_south"
       },
       "when": {
-        "south": "false"
+        "south": "open|beam"
       }
     },
     {
@@ -50,7 +66,15 @@
         "model": "maxtech_farms:block/soil_tray_open_south"
       },
       "when": {
-        "south": "true"
+        "south": "joined"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_beam_south"
+      },
+      "when": {
+        "south": "beam"
       }
     },
     {
@@ -58,7 +82,7 @@
         "model": "maxtech_farms:block/soil_tray_wall_west"
       },
       "when": {
-        "west": "false"
+        "west": "open|beam"
       }
     },
     {
@@ -66,7 +90,15 @@
         "model": "maxtech_farms:block/soil_tray_open_west"
       },
       "when": {
-        "west": "true"
+        "west": "joined"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_beam_west"
+      },
+      "when": {
+        "west": "beam"
       }
     },
     {
@@ -74,7 +106,21 @@
         "model": "maxtech_farms:block/soil_tray_upright_north_west"
       },
       "when": {
-        "north_west": "true"
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "open|beam"
+              },
+              {
+                "west": "open|beam"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -82,7 +128,21 @@
         "model": "maxtech_farms:block/soil_tray_upright_north_east"
       },
       "when": {
-        "north_east": "true"
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "open|beam"
+              },
+              {
+                "east": "open|beam"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -90,7 +150,21 @@
         "model": "maxtech_farms:block/soil_tray_upright_south_east"
       },
       "when": {
-        "south_east": "true"
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "south": "open|beam"
+              },
+              {
+                "east": "open|beam"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -98,7 +172,29 @@
         "model": "maxtech_farms:block/soil_tray_upright_south_west"
       },
       "when": {
-        "south_west": "true"
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "south": "open|beam"
+              },
+              {
+                "west": "open|beam"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_light"
+      },
+      "when": {
+        "up": "true"
       }
     },
     {

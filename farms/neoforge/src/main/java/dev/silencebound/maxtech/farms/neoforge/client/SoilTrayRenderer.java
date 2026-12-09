@@ -188,7 +188,7 @@ final class SoilTrayRenderer implements BlockEntityRenderer<SoilTrayBlockEntity>
         return VIEW_DISTANCE;
     }
 
-    /** The plant may stand into the cell above the tray, where the post is. */
+    /** The plant may stand into the cell above the tray, its room. */
     @Override
     public AABB getRenderBoundingBox(SoilTrayBlockEntity tray) {
         BlockPos pos = tray.getBlockPos();

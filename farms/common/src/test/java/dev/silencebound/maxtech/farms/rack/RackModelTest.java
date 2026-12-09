@@ -70,21 +70,43 @@ class RackModelTest {
     }
 
     @Test
-    void uprightsStandInTheirCornerAndHeight() throws IOException {
+    void uprightsStandInTheirCornerUpToTheNextLayer() throws IOException {
         double[][] corners = {{0, 0}, {14, 0}, {14, 14}, {0, 14}};
         String[] names = {"north_west", "north_east", "south_east", "south_west"};
+        RackBoxes.Box up = RackBoxes.UPRIGHT;
         for (int i = 0; i < 4; i++) {
             double x = corners[i][0];
             double z = corners[i][1];
-            assertInside("soil_tray_upright_" + names[i], new double[]{x, 6, z, x + 2, 16, z + 2}, 0);
-            assertInside("rack_post_upright_" + names[i],
-                    new double[]{x, RackBoxes.UPRIGHT.y0(), z, x + 2, RackBoxes.UPRIGHT.y1(), z + 2}, 0);
+            assertInside("soil_tray_upright_" + names[i], new double[]{x, up.y0(), z, x + 2, up.y1(), z + 2}, 0);
         }
+        assertEquals(32, up.y1(), "the upright reaches the tray two blocks up");
     }
 
     @Test
-    void postShelfAndLightStayAtTheTop() throws IOException {
-        assertInside("rack_post_shelf", box(RackBoxes.SHELF), RackBoxes.LAMP_RELIEF);
+    void beamsAndLightStayOverTheAisleAndUnderTheLayer() throws IOException {
+        RackBoxes.Box b = RackBoxes.BEAM_EAST;
+        assertInside("soil_tray_beam_east", box(b), 0);
+        assertInside("soil_tray_beam_west", new double[]{-16, b.y0(), 0, 0, b.y1(), 16}, 0);
+        assertInside("soil_tray_beam_south", new double[]{0, b.y0(), 16, 16, b.y1(), 32}, 0);
+        assertInside("soil_tray_beam_north", new double[]{0, b.y0(), -16, 16, b.y1(), 0}, 0);
+        assertInside("soil_tray_light", box(RackBoxes.LIGHT), 0);
+    }
+
+    @Test
+    void framePartsOutsideTheBlockKeepTheirUvsInTheTexture() throws IOException {
+        for (String name : new String[]{"soil_tray_upright_north_west", "soil_tray_beam_east", "soil_tray_beam_west",
+                "soil_tray_beam_north", "soil_tray_beam_south"}) {
+            for (JsonElement element : model(name).getAsJsonArray("elements")) {
+                for (Map.Entry<String, JsonElement> face : element.getAsJsonObject().getAsJsonObject("faces")
+                        .entrySet()) {
+                    JsonArray uv = face.getValue().getAsJsonObject().getAsJsonArray("uv");
+                    assertNotNull(uv, name + " " + face.getKey() + " has its own uv");
+                    for (JsonElement value : uv) {
+                        assertTrue(value.getAsDouble() >= 0 && value.getAsDouble() <= 16, name + " uv " + uv);
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -100,7 +122,7 @@ class RackModelTest {
 
     @Test
     void nothingIsTranslucentAndLampsGlow() throws IOException {
-        for (String name : new String[]{"soil_tray", "soil_tray_base", "rack_post", "rack_post_shelf",
+        for (String name : new String[]{"soil_tray", "soil_tray_base", "soil_tray_beam_east", "soil_tray_light",
                 "soil_rack_controller", "rack_catwalk", "rack_ladder"}) {
             assertFalse(model(name).has("render_type"), name + " stays in the default solid layer");
         }
@@ -116,8 +138,8 @@ class RackModelTest {
 
     @Test
     void textureFilesExist() throws IOException {
-        for (String name : new String[]{"soil_tray", "rack_post", "soil_rack_controller", "rack_catwalk", "rack_ladder",
-                "soil_tray_lamp_run", "soil_tray_lamp_idle", "soil_tray_lamp_full"}) {
+        for (String name : new String[]{"soil_tray", "soil_tray_light", "soil_rack_controller", "rack_catwalk",
+                "rack_ladder", "soil_tray_lamp_run", "soil_tray_lamp_idle", "soil_tray_lamp_full"}) {
             for (Map.Entry<String, JsonElement> texture : model(name).getAsJsonObject("textures").entrySet()) {
                 String id = texture.getValue().getAsString();
                 if (id.startsWith("maxtech_farms:")) {

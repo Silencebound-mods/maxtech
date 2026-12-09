@@ -18,7 +18,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * The rack ladder (FM5 item 3b, mockup A3): a free-standing ladder frame with two rails and rungs on one edge of its
  * block, climbable through the {@code minecraft:climbable} tag. It needs no wall behind it, since a rack's trays and
- * posts are not full faces. Plain decoration: no block entity, no ticker, no part of the rack's forming rule.
+ * their frames are not full faces. Plain decoration: no block entity, no ticker, no part of the rack's forming rule.
  */
 public final class RackLadderBlock extends Block {
     /** The side the ladder is climbed from; the slab stands on the opposite edge. */

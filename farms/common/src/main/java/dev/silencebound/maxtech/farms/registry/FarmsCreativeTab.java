@@ -72,7 +72,6 @@ public final class FarmsCreativeTab {
                         }
                         output.accept(MineralVatContent.MINERAL_VAT_ITEM.get());
                         output.accept(SoilRackContent.SOIL_TRAY_ITEM.get());
-                        output.accept(SoilRackContent.RACK_POST_ITEM.get());
                         output.accept(SoilRackContent.CONTROLLER_ITEM.get());
                         output.accept(SoilRackContent.RACK_CATWALK_ITEM.get());
                         output.accept(SoilRackContent.RACK_LADDER_ITEM.get());
