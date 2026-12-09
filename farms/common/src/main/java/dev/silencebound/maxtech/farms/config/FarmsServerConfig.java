@@ -69,6 +69,7 @@ public final class FarmsServerConfig {
     private static final LongSupplier CROPS_MU_PER_CYCLE;
     private static final IntSupplier CROPS_MAX_PLOTS_PER_RACK;
     private static final IntSupplier CROPS_MAX_LAYERS_PER_RACK;
+    private static final IntSupplier CROPS_MAX_ZONES_PER_RACK;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -232,6 +233,9 @@ public final class FarmsServerConfig {
                 .comment("Most tray layers one soil rack may have, a layer every two blocks; a taller rack does not"
                         + " form.")
                 .defineInRange("maxLayersPerRack", CONFIG.intDefault("crops.maxLayersPerRack"), 1, 64);
+        CROPS_MAX_ZONES_PER_RACK = BUILDER
+                .comment("Most zones (named groups of plots with one specimen and rate) one soil rack may have.")
+                .defineInRange("maxZonesPerRack", CONFIG.intDefault("crops.maxZonesPerRack"), 1, 31);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -684,6 +688,11 @@ public final class FarmsServerConfig {
     /** Most tray layers per soil rack ({@code crops.maxLayersPerRack}); the preset default while none is loaded. */
     public static int cropsMaxLayersPerRack() {
         return loadedInt(CROPS_MAX_LAYERS_PER_RACK, "crops.maxLayersPerRack");
+    }
+
+    /** Most zones per soil rack ({@code crops.maxZonesPerRack}); the preset default while none is loaded. */
+    public static int cropsMaxZonesPerRack() {
+        return loadedInt(CROPS_MAX_ZONES_PER_RACK, "crops.maxZonesPerRack");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

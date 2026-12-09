@@ -54,6 +54,8 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings("EnumOrdinal") // the ordinals only travel to a client of the same build
 public final class SoilRackMenu extends AbstractContainerMenu {
     public static final String TITLE_KEY = "container.maxtech_farms.soil_rack";
+    /** The prefix of the screen's lang keys. */
+    public static final String SCREEN_KEY = "gui.maxtech_farms.soil_rack.screen.";
     /** The button id the client sends when its screen opens: start sending, everything once. */
     public static final int REQUEST = 0;
     /** The panel's size, for the slots' places; the screen draws to it. */

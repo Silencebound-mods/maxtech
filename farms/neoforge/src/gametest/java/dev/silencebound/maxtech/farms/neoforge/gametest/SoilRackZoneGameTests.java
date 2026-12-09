@@ -70,7 +70,10 @@ public final class SoilRackZoneGameTests {
     @SuppressWarnings("EnumOrdinal") // the ordinal only travels to a client of the same build
     private static final int BOOST = RateMode.BOOST.ordinal();
 
-    private record Test(Consumer<GameTestHelper> function, ResourceLocation structure) {
+    private record Test(Consumer<GameTestHelper> function, ResourceLocation structure, String option, String value) {
+        Test(Consumer<GameTestHelper> function, ResourceLocation structure) {
+            this(function, structure, "", "");
+        }
     }
 
     private static final Map<String, Test> TESTS = Map.ofEntries(
@@ -79,7 +82,10 @@ public final class SoilRackZoneGameTests {
             Map.entry("soil_rack_zone_save_and_drop", new Test(SoilRackZoneGameTests::saveAndDrop, SMALL)),
             Map.entry("soil_rack_menu_bulk_edit", new Test(SoilRackZoneGameTests::bulkEdit, LARGE)),
             Map.entry("soil_rack_menu_sync_180", new Test(SoilRackZoneGameTests::sync180, LARGE)),
-            Map.entry("soil_rack_menu_opens_plot", new Test(SoilRackZoneGameTests::opensPlot, SMALL)));
+            Map.entry("soil_rack_menu_opens_plot", new Test(SoilRackZoneGameTests::opensPlot, SMALL)),
+            Map.entry("soil_rack_menu_rejects_edits", new Test(SoilRackZoneGameTests::rejectsEdits, SMALL)),
+            Map.entry("soil_rack_zone_config_cap",
+                    new Test(SoilRackZoneGameTests::configCap, SMALL, "crops.maxZonesPerRack", "2")));
 
     private SoilRackZoneGameTests() {
     }
@@ -97,7 +103,7 @@ public final class SoilRackZoneGameTests {
         for (Map.Entry<String, Test> test : TESTS.entrySet()) {
             String name = test.getKey();
             Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name),
-                    new FarmsConfigEnvironment(name, "", ""));
+                    new FarmsConfigEnvironment(name, test.getValue().option(), test.getValue().value()));
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -215,6 +221,72 @@ public final class SoilRackZoneGameTests {
         SoilRackControllerBlockEntity placed = SoilRackGameTests.controller(helper, CONTROLLER);
         helper.assertTrue(placed.isFormed(), "the placed controller formed the rack");
         expectZones(helper, placed, zone, sapling, "after a drop");
+        helper.succeed();
+    }
+
+    /**
+     * Edits a client could send that no screen does change nothing: a zone id past the largest, a zone that was never
+     * made (assign, rename, rate, removal), a rate number out of range, a plot outside the rack, more indices than the
+     * rack has plots, and an edit from a player out of reach. The same plot twice counts once.
+     */
+    private static void rejectsEdits(GameTestHelper helper) {
+        SoilRackControllerBlockEntity rack = row(helper, 3);
+        ServerPlayer player = RollGameTests.player(helper);
+        SoilRackMenu menu = open(player, rack);
+        int revision = rack.shapeRevision();
+        int zone = rack.createZone("Field");
+        int[] one = {0};
+        for (int bad : new int[]{RackZones.MAX_ZONES + 1, 99, -1, zone + 1}) {
+            helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, bad, -1, "", one), player),
+                    "assign to zone " + bad);
+            helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.RENAME_ZONE, bad, -1, "X", one), player),
+                    "rename zone " + bad);
+            helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.ZONE_RATE, bad, BOOST, "", one), player),
+                    "rate of zone " + bad);
+            helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.REMOVE_ZONE, bad, -1, "", one), player),
+                    "remove zone " + bad);
+        }
+        helper.assertValueEqual(rack.zones().plotCount(zone), 0, "no plot joined");
+        helper.assertTrue(rack.zones().zone(zone) != null, "the zone is still there");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.PLOT_RATE, 0, 9, "", one), player),
+                "rate number 9");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{3}), player),
+                "plot 3 of 3");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{-1}), player),
+                "plot -1");
+        helper.assertFalse(
+                menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{0, 1, 2, 0}), player),
+                "more indices than plots");
+        helper.assertValueEqual(rack.zones().plotCount(zone), 0, "still no plot in the zone");
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{0, 0}), player),
+                "the same plot twice counts once");
+        helper.assertValueEqual(rack.zones().plotCount(zone), 1, "one plot in the zone");
+        player.setPos(Vec3.atCenterOf(rack.getBlockPos()).add(40, 0, 0));
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{1}), player),
+                "out of reach");
+        helper.assertValueEqual(rack.zones().plotCount(zone), 1, "the far edit changed nothing");
+        helper.succeed();
+    }
+
+    /**
+     * With {@code crops.maxZonesPerRack} at 2 the third zone is refused, from the controller and from the screen's
+     * edit; removing one makes room again.
+     */
+    private static void configCap(GameTestHelper helper) {
+        SoilRackControllerBlockEntity rack = row(helper, 3);
+        ServerPlayer player = RollGameTests.player(helper);
+        SoilRackMenu menu = open(player, rack);
+        int revision = rack.shapeRevision();
+        int first = rack.createZone("A");
+        helper.assertTrue(first != RackZones.NONE && rack.createZone("B") != RackZones.NONE, "two zones fit");
+        helper.assertValueEqual(rack.createZone("C"), RackZones.NONE, "a third zone is refused");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "D", new int[]{0}), player),
+                "the screen cannot make a third zone");
+        helper.assertValueEqual(rack.zones().zones().size(), 2, "still two zones");
+        helper.assertValueEqual(rack.zones().plotCount(first), 0, "no plot went anywhere");
+        rack.zones().remove(first);
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "E", new int[]{0}), player),
+                "a zone fits after one was removed");
         helper.succeed();
     }
 

@@ -345,10 +345,11 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
 
     /**
      * Makes a zone named {@code name}, or "Zone" and its number when blank, with the lowest free id; returns the id, or
-     * {@link RackZones#NONE} when the rack has all {@link RackZones#MAX_ZONES}.
+     * {@link RackZones#NONE} when the rack has {@code crops.maxZonesPerRack} already.
      */
     public int createZone(String name) {
-        return zones.create(name, Component.translatable(ZONE_NAME_KEY).getString());
+        return zones.create(name, Component.translatable(ZONE_NAME_KEY).getString(),
+                FarmsServerConfig.cropsMaxZonesPerRack());
     }
 
     /** The specimen {@code tray} grows: its own, else its zone's, else none. Read only. */

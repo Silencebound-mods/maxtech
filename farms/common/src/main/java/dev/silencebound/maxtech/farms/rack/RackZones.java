@@ -40,8 +40,8 @@ import org.jspecify.annotations.Nullable;
 public final class RackZones {
     /** No zone: the plot's own specimen and the rack's rate. */
     public static final int NONE = 0;
-    /** Most zones per rack; ids run from 1 to this. */
-    public static final int MAX_ZONES = 16;
+    /** The most zones any rack can hold, whatever the config says: ids run from 1 to this and pack into 5 bits. */
+    public static final int MAX_ZONES = 31;
     /** Longest zone name, in characters. */
     public static final int MAX_NAME = 32;
 
@@ -139,9 +139,13 @@ public final class RackZones {
 
     /**
      * Makes a zone named {@code name} (trimmed and cut to {@link #MAX_NAME}; {@code fallback} with the id when blank)
-     * with the lowest free id; returns the id, or {@link #NONE} when the rack has {@link #MAX_ZONES} already.
+     * with the lowest free id; returns the id, or {@link #NONE} when the rack has {@code limit} zones already (the
+     * config's, at most {@link #MAX_ZONES}).
      */
-    public int create(String name, String fallback) {
+    public int create(String name, String fallback, int limit) {
+        if (zones.size() >= Math.min(limit, MAX_ZONES)) {
+            return NONE;
+        }
         int id = 1;
         while (id <= MAX_ZONES && zone(id) != null) {
             id++;
