@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
@@ -192,6 +193,10 @@ final class LabNetworkLogic implements NetworkLogic {
                 if (!benches.contains(bench)) {
                     benches.add(bench);
                 }
+            } else if (neighbour instanceof SoilRackControllerBlockEntity rack && !rack.isRemoved()) {
+                // A soil rack joins through its controller only; each formed plot is a specimen of its own.
+                faces |= bit;
+                rack.collectPlots(specimens);
             } else if ((neighbour == null || neighbour instanceof VatControllerBlockEntity)
                     && VatCage.isVatBlock(level.getBlockState(BlockPos.of(next)))) {
                 // Any block of a vat joins it (cages have no block entity); a lab counts each vat once, however many

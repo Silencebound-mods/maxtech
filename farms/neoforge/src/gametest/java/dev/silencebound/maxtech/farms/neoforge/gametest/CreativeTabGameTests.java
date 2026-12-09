@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
@@ -88,6 +89,9 @@ public final class CreativeTabGameTests {
             expected.add(bed.get());
         }
         expected.add(MineralVatContent.MINERAL_VAT_ITEM.get());
+        expected.add(SoilRackContent.SOIL_TRAY_ITEM.get());
+        expected.add(SoilRackContent.RACK_POST_ITEM.get());
+        expected.add(SoilRackContent.CONTROLLER_ITEM.get());
         for (var crystal : CrystalContent.items()) {
             expected.add(crystal.get());
         }

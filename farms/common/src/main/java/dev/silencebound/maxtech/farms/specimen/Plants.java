@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.specimen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -35,6 +36,10 @@ public final class Plants {
     /** The common crops tag; no standard one exists on 1.21.1, but mods may fill it. */
     public static final TagKey<Block> COMMON_CROPS = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath("c", "crops"));
+    /** Plants of the Nether: a soil rack grows them in enriched medium or better (FM5 open choice 6a). */
+    public static final TagKey<Block> NETHER_PLANTS = TagKey.create(Registries.BLOCK, MaxtechFarms.id("nether_plants"));
+    /** Plants of the End: a soil rack grows them in advanced medium. */
+    public static final TagKey<Block> END_PLANTS = TagKey.create(Registries.BLOCK, MaxtechFarms.id("end_plants"));
     private static final String AGE = "age";
 
     private Plants() {
@@ -73,6 +78,18 @@ public final class Plants {
             return block;
         }
         return placed;
+    }
+
+    /**
+     * The medium tier a soil rack grows {@code block} in, by where it grows: advanced for {@link #END_PLANTS}, enriched
+     * for {@link #NETHER_PLANTS}, basic for every other plant (the Overworld's).
+     */
+    public static MediumTier mediumOf(Block block) {
+        BlockState state = block.defaultBlockState();
+        if (state.is(END_PLANTS)) {
+            return MediumTier.ADVANCED;
+        }
+        return state.is(NETHER_PLANTS) ? MediumTier.ENRICHED : MediumTier.BASIC;
     }
 
     /** {@code block} fully grown: its {@code age} property at the highest value; the default state without one. */

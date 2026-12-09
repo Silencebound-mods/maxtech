@@ -28,6 +28,7 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
         BedData.blockTags(this::tag);
         BioForgeData.blockTags(this::tag);
         MineralVatData.blockTags(this::tag);
+        SoilRackData.blockTags(this::tag);
         // Plants with no crop class the botany upgrade samples as crops; a kelp or bamboo part counts as its plant.
         tag(Plants.CROPS).add(Blocks.SUGAR_CANE, Blocks.CACTUS, Blocks.BAMBOO, Blocks.BAMBOO_SAPLING, Blocks.KELP,
                 Blocks.KELP_PLANT, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM);
