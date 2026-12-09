@@ -57,6 +57,22 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   NbtAccounter.unlimitedHeap()).getCompound("data")`, unwrapping `port_value` as `SavedDataType.load` does; never through
   the storage, which would cache and later save it.
 - `UUIDUtil.CODEC_SET` (a `Codec<Set<UUID>>`) exists on 1.21.1 (compiled against it).
+- Growing a tree away from the world (Farms FM5 item 2; 21.1.268 sources, `harvest_*` GameTests): `TreeGrower`'s
+  feature keys and pickers are private and `SaplingBlock.treeGrower` is protected, but `TreeGrower.growTree` posts
+  NeoForge's `BlockGrowFeatureEvent` (`EventHooks.fireBlockGrowFeature`) before it changes any block: first for the 2x2
+  tree when the grower has one (even without four saplings), then for the single tree. `setFeature((Holder) null)`
+  (cast: it is overloaded with a `ResourceKey`) skips the 2x2 placement and goes on to the single tree; for the single
+  tree a null feature or a cancel returns false with no block changed. `SaplingBlock.performBonemeal` -> `advanceTree`
+  only sets stage 1 at stage 0 and grows at stage 1; `AzaleaBlock.performBonemeal` calls `TreeGrower.AZALEA.growTree`
+  directly. `Level.getBlockState`/`getFluidState`/`setBlock`/`getBlockEntity` return void air, empty fluid, false or null
+  outside the build height without touching a chunk, so a capture at a position below `getMinBuildHeight()` loads and
+  changes nothing. `ConfiguredFeature.place(WorldGenLevel, ChunkGenerator, RandomSource, BlockPos)` takes any
+  `WorldGenLevel`; implementing the interface needs about 45 methods (no chunk, no `ServerLevel`: `getLevel()` may throw),
+  `new LevelLightEngine(getter, false, false)` with a `LightChunkGetter` returning null chunks, `BlackholeTickAccess.emptyLevelList()`
+  for ticks and `new BiomeManager(this, seed)`. The vanilla tree features, decorators, trunk, foliage and root placers
+  never call `getLevel()`, `getChunk` or `getServer()` (only `BeehiveDecorator` reads a block entity); every vanilla
+  sapling grows into such a level. `StemBlock`'s and `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it
+  as `"fruit"`. `LootTable.getRandomItems(LootParams, RandomSource)` applies global loot modifiers and returns a new list.
 
 ## The shim layer
 

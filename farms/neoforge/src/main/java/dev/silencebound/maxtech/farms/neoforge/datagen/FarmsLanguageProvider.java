@@ -26,6 +26,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         BedData.translations(this::add);
         BioForgeData.translations(this::add);
         MineralVatData.translations(this::add);
+        HarvestData.translations(this::add);
         MaterialSwitchData.translations(this::add);
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");
