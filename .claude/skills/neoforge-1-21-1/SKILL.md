@@ -188,6 +188,8 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 
 - `ReferenceEquality` flags `==` between objects of interface types (e.g. two `EnergyHandler`s), and warnings fail the build. Where identity is the point (capability instances), suppress it on the method with a one-line justification.
 - `ArrayRecordComponent` fires for a record with an array component, and fails the build like any warning; use a fastutil list or a small final class.
+- `EnumOrdinal` flags every `Enum.ordinal()` call and fails the build; where an ordinal only goes over the wire to a client of the same build, suppress it with that reason (as `MenuValues` does). Saves still use names.
+- A GameTest mock player (`GameTestHelpers.makeMockServerPlayerInLevel`) opens a vanilla `MenuType` menu through `ServerPlayer.openMenu` from `useItemOn`, so `player.containerMenu` can be checked; the mock is not ticked, so `broadcastChanges` does not run on its own (Farms `soil_rack_menu_opens_plot`).
 - `ComplexBooleanConstant` rejects expressions such as `true || x`, so a quick hack to disable a check (e.g. to see a test fail) needs a non-constant form.
 - Error Prone 2.50's `StringConcatToTextBlock` threw an internal exception ("An unhandled exception was thrown by the Error Prone static analysis plugin", `matchLiteral`) on a single string literal longer than the 120-column line inside a `LOGGER.info(...)` call in a GameTest; splitting the literal into a `"..." + "..."` concatenation compiled.
 - `StringSplitter` rejects `String.split(String)`; use Guava's `Splitter.on('_').omitEmptyStrings().split(s)` (Guava ships with Minecraft).
