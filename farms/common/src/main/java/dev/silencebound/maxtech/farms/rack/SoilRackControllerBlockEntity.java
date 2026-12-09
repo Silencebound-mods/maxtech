@@ -27,6 +27,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -75,8 +76,15 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     private static final String ITEMS = "items";
     private static final String RATE_MODE = "rate_mode";
     private static final String OWNER = "owner";
-    /** Wanted gates: the cards, the rate, enriched and advanced plants. */
-    private static final int GATES = UPGRADES + 3;
+    private static final String ZONES = "zones";
+    /** Default name of a new zone, before its number. */
+    public static final String ZONE_NAME_KEY = "gui.maxtech_farms.soil_rack.zone.default_name";
+    /** Wanted gates: the cards, the Boost and Auto rates, enriched and advanced plants. */
+    private static final int GATES = UPGRADES + 4;
+    private static final int BOOST_GATE = UPGRADES;
+    private static final int AUTO_GATE = UPGRADES + 1;
+    private static final int ENRICHED_GATE = UPGRADES + 2;
+    private static final int ADVANCED_GATE = UPGRADES + 3;
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
     private final UpgradeSlots upgrades = UPGRADE_SLOTS.over(slots, 0);
@@ -89,16 +97,41 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     private boolean collecting;
     private RackScan.Shape shape = new RackScan.Shape(RackScan.Result.NO_TRAYS, new LongArrayList(), 0, 0);
     private final ObjectArrayList<SoilTrayBlockEntity> plots = new ObjectArrayList<>();
+    private final Long2ObjectOpenHashMap<SoilTrayBlockEntity> byOffset = new Long2ObjectOpenHashMap<>();
+    private int shapeRevision;
+    private final RackZones zones = new RackZones(new RackZones.Listener() {
+        @Override
+        public void plotChanged(long offset) {
+            SoilTrayBlockEntity tray = byOffset.get(offset);
+            if (tray != null) {
+                tray.resolvePlant();
+            }
+            zonesChanged();
+        }
+
+        @Override
+        public void zoneChanged(int zone) {
+            for (int i = 0; i < plots.size(); i++) {
+                SoilTrayBlockEntity tray = plots.get(i);
+                if (zone == RackZones.NONE || zones().zoneOf(offsetOf(tray.getBlockPos())) == zone) {
+                    tray.resolvePlant();
+                }
+            }
+            zonesChanged();
+        }
+    });
 
     private boolean researchKnown;
     private int researchGeneration;
     private long researchCheckedAt = Long.MIN_VALUE;
     private final FarmsGate.@Nullable Cache[] cardGates = new FarmsGate.Cache[UPGRADES];
-    private FarmsGate.@Nullable Cache rateGate;
+    private final FarmsGate.Cache boostGate = FarmsGates.CROP_RATE_BOOST.cache();
+    private final FarmsGate.Cache autoGate = FarmsGates.CROP_RATE_AUTO.cache();
     private final FarmsGate.Cache enrichedGate = FarmsGates.CROP_ENRICHED.cache();
     private final FarmsGate.Cache advancedGate = FarmsGates.CROP_ADVANCED.cache();
     private int lockedCards;
-    private boolean rateLocked;
+    private boolean boostLocked;
+    private boolean autoLocked;
     private boolean enrichedLocked;
     private boolean advancedLocked;
     private boolean gatedTotalsKnown;
@@ -158,7 +191,9 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                 old.setRack(null);
             }
         }
+        ObjectArrayList<SoilTrayBlockEntity> old = new ObjectArrayList<>(plots);
         plots.clear();
+        byOffset.clear();
         for (int i = 0; i < found.size(); i++) {
             if (server.getBlockEntity(BlockPos.of(found.getLong(i))) instanceof SoilTrayBlockEntity tray
                     && members.contains(tray)) {
@@ -167,9 +202,16 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                     // The tray changed racks (a split, a merge): the other controller and its lab look again too.
                     previous.markRackDirty();
                 }
-                tray.setRack(this);
                 plots.add(tray);
+                byOffset.put(offsetOf(tray.getBlockPos()), tray);
+                tray.setRack(this);
             }
+        }
+        if (!old.equals(plots)) {
+            shapeRevision++;
+        }
+        if (shape.formed()) {
+            zones.prune(byOffset.keySet(), FarmsServerConfig.cropsMaxPlotsPerRack());
         }
         // A config change re-forms without a block event: the lab is told here, outside its own look.
         if (!collecting && (wasFormed != shape.formed() || before != plots.size())) {
@@ -193,6 +235,15 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     public ObjectArrayList<SoilTrayBlockEntity> plots() {
         ensureFormed();
         return plots;
+    }
+
+    /**
+     * Bumped whenever the rack's plots or their order change; an open screen sends the rack's shape again when it
+     * moved, and edits made against an older shape are refused.
+     */
+    public int shapeRevision() {
+        ensureFormed();
+        return shapeRevision;
     }
 
     /** The rack's layer count; 0 unless formed. */
@@ -249,6 +300,106 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         if (lab != null) {
             lab.vatChanged();
         }
+    }
+
+    // ---- zones
+
+    /** The rack's zones (FM5 item 3c); change plots' zones through {@link #assignZone} and {@link #unassignZone}. */
+    public RackZones zones() {
+        return zones;
+    }
+
+    /** The key {@link RackZones} files the plot at {@code plot} under: its offset from this controller. */
+    public long offsetOf(BlockPos plot) {
+        return BlockPos.asLong(plot.getX() - worldPosition.getX(), plot.getY() - worldPosition.getY(),
+                plot.getZ() - worldPosition.getZ());
+    }
+
+    /** The formed rack's plot at {@code pos}, or null for none. */
+    public @Nullable SoilTrayBlockEntity plotAt(BlockPos pos) {
+        ensureFormed();
+        return byOffset.get(offsetOf(pos));
+    }
+
+    /**
+     * Puts the plot at {@code plot} into zone {@code zone} ({@link RackZones#NONE} takes it out of any); for the screen
+     * and the zone tool. Returns whether anything changed: false when {@code plot} is not a plot of this formed rack or
+     * the zone does not exist. Server thread.
+     */
+    public boolean assignZone(BlockPos plot, int zone) {
+        if (plotAt(plot) == null) {
+            return false;
+        }
+        return zones.assign(offsetOf(plot), zone);
+    }
+
+    /** Takes the plot at {@code plot} out of its zone; false when it is in none or not a plot of this rack. */
+    public boolean unassignZone(BlockPos plot) {
+        return plotAt(plot) != null && zones.unassign(offsetOf(plot));
+    }
+
+    /** The zone of the plot at {@code plot}, or {@link RackZones#NONE}. */
+    public int zoneAt(BlockPos plot) {
+        return zones.zoneOf(offsetOf(plot));
+    }
+
+    /**
+     * Makes a zone named {@code name}, or "Zone" and its number when blank, with the lowest free id; returns the id, or
+     * {@link RackZones#NONE} when the rack has all {@link RackZones#MAX_ZONES}.
+     */
+    public int createZone(String name) {
+        return zones.create(name, Component.translatable(ZONE_NAME_KEY).getString());
+    }
+
+    /** The specimen {@code tray} grows: its own, else its zone's, else none. Read only. */
+    ItemStack plantOf(SoilTrayBlockEntity tray) {
+        if (!tray.specimen().isEmpty()) {
+            return tray.specimen();
+        }
+        RackZones.Zone zone = zones.zone(zones.zoneOf(offsetOf(tray.getBlockPos())));
+        return zone == null ? ItemStack.EMPTY : zone.specimen();
+    }
+
+    /**
+     * The rate the player set for {@code tray}: its own, else its zone's, else the rack's; before a pack's locked rate
+     * and research.
+     */
+    RateMode chosenRateOf(SoilTrayBlockEntity tray) {
+        long offset = offsetOf(tray.getBlockPos());
+        RateMode own = zones.rateOverride(offset);
+        if (own != null) {
+            return own;
+        }
+        RackZones.Zone zone = zones.zone(zones.zoneOf(offset));
+        return zone == null ? chosenRate : zone.rate();
+    }
+
+    /** The rate a plot set to {@code set} runs at: Normal while the owner's team has not researched it. */
+    public RateMode runRate(RateMode set) {
+        if (set == RateMode.NORMAL) {
+            return set;
+        }
+        ensureResearch();
+        boolean locked = set == RateMode.BOOST ? boostLocked : autoLocked;
+        return locked ? RateMode.NORMAL : set;
+    }
+
+    /**
+     * Whether a player may set a rate to {@code mode}: Normal always, the others once the owner's team researched them,
+     * and nothing while a pack locks the rate.
+     */
+    public boolean mayChooseRate(RateMode mode) {
+        if (FarmsServerConfig.ratesLockedMode() != RateLock.OFF) {
+            return false;
+        }
+        FarmsGate gate = FarmsGates.ofCropRate(mode);
+        return gate == null || !(level instanceof ServerLevel server) || gate.test(server, owner);
+    }
+
+    private void zonesChanged() {
+        researchKnown = false;
+        setChanged();
+        labChanged();
     }
 
     // ---- upgrades and rate
@@ -315,14 +466,12 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         return locked != null ? locked : chosenRate;
     }
 
-    /** The rate the plots run at: Normal while the owner's team has not researched the rate it is set to. */
+    /**
+     * The rate plots in no zone and without their own rate run at: Normal while the owner's team has not researched the
+     * rate the rack is set to.
+     */
     public RateMode rateMode() {
-        RateMode base = setRate();
-        if (base == RateMode.NORMAL) {
-            return base;
-        }
-        ensureResearch();
-        return rateLocked ? RateMode.NORMAL : base;
+        return runRate(setRate());
     }
 
     /** The rate the player chose. */
@@ -332,8 +481,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
 
     /** Sets the player's rate; ignored for a rate the owner's team has not researched. */
     public void setRateMode(RateMode mode) {
-        FarmsGate gate = FarmsGates.ofCropRate(mode);
-        if (mode != chosenRate && gate != null && level instanceof ServerLevel server && !gate.test(server, owner)) {
+        if (mode != chosenRate && !mayChooseRate(mode)) {
             return;
         }
         setChosenRate(mode);
@@ -346,6 +494,9 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         }
         chosenRate = mode;
         researchKnown = false;
+        for (int i = 0; i < plots.size(); i++) {
+            plots.get(i).resolvePlant();
+        }
         setChanged();
         labChanged();
     }
@@ -417,15 +568,17 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                 wanted[i] = null;
             }
         }
-        FarmsGate.Cache rate = rateGate;
-        boolean rateOff = rate != null && !rate.test(at, owner);
-        wanted[UPGRADES] = rateOff && rate != null ? rate.gate().deciding(at.getServer()) : null;
+        boolean boostOff = !boostGate.test(at, owner);
+        boolean autoOff = !autoGate.test(at, owner);
+        wanted[BOOST_GATE] = boostOff && usesRate(RateMode.BOOST) ? boostGate.gate().deciding(at.getServer()) : null;
+        wanted[AUTO_GATE] = autoOff && usesRate(RateMode.AUTO) ? autoGate.gate().deciding(at.getServer()) : null;
         enrichedLocked = !enrichedGate.test(at, owner);
-        wanted[UPGRADES + 1] = enrichedLocked ? enrichedGate.gate().deciding(at.getServer()) : null;
+        wanted[ENRICHED_GATE] = enrichedLocked ? enrichedGate.gate().deciding(at.getServer()) : null;
         advancedLocked = !advancedGate.test(at, owner);
-        wanted[UPGRADES + 2] = advancedLocked ? advancedGate.gate().deciding(at.getServer()) : null;
-        if (rateOff != rateLocked) {
-            rateLocked = rateOff;
+        wanted[ADVANCED_GATE] = advancedLocked ? advancedGate.gate().deciding(at.getServer()) : null;
+        if (boostOff != boostLocked || autoOff != autoLocked) {
+            boostLocked = boostOff;
+            autoLocked = autoOff;
             // The running cycles were timed at the other rate: the next pass starts fresh ones.
             for (int i = 0; i < plots.size(); i++) {
                 plots.get(i).setNextRoll(-1);
@@ -444,16 +597,18 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         }
     }
 
+    /** Whether the rack, a zone or a plot is set to {@code mode}; asked when research is looked at again. */
+    private boolean usesRate(RateMode mode) {
+        RateMode locked = FarmsServerConfig.ratesLockedMode().mode();
+        if (locked != null) {
+            return locked == mode;
+        }
+        return chosenRate == mode || zones.uses(mode);
+    }
+
     // Gates are one object per unlock id.
     @SuppressWarnings("ReferenceEquality")
     private void resolveGates() {
-        FarmsGate ofRate = FarmsGates.ofCropRate(setRate());
-        FarmsGate.Cache rate = rateGate;
-        if (ofRate == null) {
-            rateGate = null;
-        } else if (rate == null || rate.gate() != ofRate) {
-            rateGate = ofRate.cache();
-        }
         for (int i = 0; i < UPGRADES; i++) {
             FarmsGate ofCard = slots.stack(i).getItem() instanceof VatUpgradeItem card
                     ? FarmsGates.ofCropCard(card.kind(), card.tier())
@@ -567,6 +722,8 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
             }
         }
         plots.clear();
+        byOffset.clear();
+        shapeRevision++;
         shape = new RackScan.Shape(RackScan.Result.NO_TRAYS, new LongArrayList(), 0, 0);
     }
 
@@ -577,7 +734,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                 return false;
             }
         }
-        return slots.overflow().isEmpty() && chosenRate == RateMode.NORMAL;
+        return slots.overflow().isEmpty() && chosenRate == RateMode.NORMAL && zones.isEmpty();
     }
 
     /** The controller's item with its cards and rate, for drops. */
@@ -587,13 +744,17 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         return stack;
     }
 
-    /** Puts the cards and the rate on {@code stack} (its block entity data); nothing for a pristine controller. */
+    /**
+     * Puts the cards, the rate and the zones with their specimens on {@code stack} (its block entity data); nothing for
+     * a pristine controller.
+     */
     public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
         if (isPristine()) {
             return;
         }
         CompoundTag tag = new CompoundTag();
         saveContents(TagValueOutput.wrap(PortSaving.reporter(this), registries, tag));
+        saveZones(tag, registries);
         stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), tag));
     }
 
@@ -601,6 +762,14 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         slots.save(SaveViews.output(out.child(ITEMS)));
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    private void saveZones(CompoundTag tag, HolderLookup.Provider registries) {
+        if (!zones.isEmpty()) {
+            CompoundTag saved = new CompoundTag();
+            zones.save(saved, registries);
+            tag.put(ZONES, saved);
         }
     }
 
@@ -612,6 +781,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         if (owner.isOwned()) {
             out.store(OWNER, UUIDUtil.CODEC, owner.owner());
         }
+        saveZones(tag, registries);
     }
 
     @Override
@@ -619,7 +789,8 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         super.loadAdditional(tag, registries);
         ValueInput in = TagValueInput.create(PortSaving.reporter(this), registries, tag);
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
-        chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        chosenRate = RackZones.parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        zones.load(tag.getCompound(ZONES), registries);
         OwnerRecord saved = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
         if (saved.isOwned() || !owner.isOwned()) {
             owner = saved;
@@ -627,15 +798,6 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         upgrades.invalidate();
         gatedTotalsKnown = false;
         researchKnown = false;
-    }
-
-    private static RateMode parseRate(String name) {
-        for (RateMode mode : RateMode.values()) {
-            if (mode.name().equalsIgnoreCase(name)) {
-                return mode;
-            }
-        }
-        return RateMode.NORMAL;
     }
 
     /** Walks the rack again now; for GameTests that change blocks without events. */

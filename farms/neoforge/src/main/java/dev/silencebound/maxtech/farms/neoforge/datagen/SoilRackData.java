@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
 import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.function.BiConsumer;
@@ -72,6 +74,8 @@ final class SoilRackData {
         add.accept("block.maxtech_farms.rack_post", "Rack Post");
         add.accept("block.maxtech_farms.soil_rack_controller", "Soil Rack Controller");
         add.accept(SoilTrayBlock.REFUSED_KEY, "The soil tray takes crop and sapling specimens only");
+        add.accept(SoilRackMenu.TITLE_KEY, "Soil Rack");
+        add.accept(SoilRackControllerBlockEntity.ZONE_NAME_KEY, "Zone");
         for (PlotStatus status : PlotStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case EMPTY -> "No crop or sapling";

@@ -23,9 +23,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The soil tray ({@link SoilTrayBlockEntity}): one plot of a soil rack. Registers no ticker. Until the rack's screen
- * (FM5 item 3c), a crop or sapling specimen in hand goes in, sneaking with an empty hand takes it out, and an empty
- * hand shows the plot's status in the action bar. Drops itself with its specimen, creative breaking included.
+ * The soil tray ({@link SoilTrayBlockEntity}): one plot of a soil rack. Registers no ticker. A crop or sapling specimen
+ * in hand goes in as the plot's own, sneaking with an empty hand takes it out, and an empty hand opens the rack's
+ * screen on this plot (A4), or shows the plot's status in the action bar while it is in no formed rack. Drops itself
+ * with its specimen, creative breaking included.
  */
 public final class SoilTrayBlock extends Block implements EntityBlock {
     /** Lang key of the action bar line for a specimen that is not a crop or sapling. */
@@ -89,7 +90,7 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
             player.setItemInHand(InteractionHand.MAIN_HAND, tray.take());
             return InteractionResult.SUCCESS;
         }
-        player.displayClientMessage(tray.statusLine(), true);
+        SoilRacks.open(level, pos, hit.getDirection(), player);
         return InteractionResult.SUCCESS;
     }
 
