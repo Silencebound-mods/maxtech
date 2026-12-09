@@ -16,6 +16,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -30,8 +32,17 @@ import org.jspecify.annotations.Nullable;
 public final class SoilRackControllerBlock extends Block implements EntityBlock {
     private static final MapCodec<SoilRackControllerBlock> CODEC = simpleCodec(SoilRackControllerBlock::new);
 
+    /** The rack's lamp: off while not formed, else mint, amber or grey by its plots ({@link PlotLamp}). */
+    public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
+
     public SoilRackControllerBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LAMP);
     }
 
     @Override

@@ -1,0 +1,142 @@
+package dev.silencebound.maxtech.farms.rack;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The generated rack models stay inside the blocks' outlines (the boxes in {@link RackBoxes}, which the blocks' shapes
+ * are made of), keep the casing in the solid layer (the selection outline is drawn before translucent terrain, as on
+ * the mineral vat), and the lamp strips are emissive.
+ */
+class RackModelTest {
+    private static final double[] CELL = {0, 0, 0, 16, 16, 16};
+
+    private static JsonObject model(String name) throws IOException {
+        try (InputStream in = RackModelTest.class
+                .getResourceAsStream("/assets/maxtech_farms/models/block/" + name + ".json")) {
+            assertNotNull(in, "generated model " + name);
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+
+    private static double[] box(RackBoxes.Box box) {
+        return new double[]{box.x0(), box.y0(), box.z0(), box.x1(), box.y1(), box.z1()};
+    }
+
+    private static double[] vector(JsonArray array) {
+        return new double[]{array.get(0).getAsDouble(), array.get(1).getAsDouble(), array.get(2).getAsDouble()};
+    }
+
+    /** Every element of {@code name} lies inside {@code bounds}, widened by {@code relief} pixels. */
+    private static void assertInside(String name, double[] bounds, double relief) throws IOException {
+        JsonArray elements = model(name).getAsJsonArray("elements");
+        assertTrue(elements.size() > 0, name + " has elements");
+        for (JsonElement element : elements) {
+            double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+            double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+            for (int axis = 0; axis < 3; axis++) {
+                assertTrue(from[axis] >= bounds[axis] - relief && to[axis] <= bounds[axis + 3] + relief,
+                        name + " axis " + axis + ": " + from[axis] + ".." + to[axis] + " outside " + bounds[axis] + ".."
+                                + bounds[axis + 3]);
+            }
+        }
+    }
+
+    @Test
+    void trayPartsStayInsideTheTray() throws IOException {
+        double[] tray = box(RackBoxes.TRAY);
+        assertInside("soil_tray_base", tray, 0);
+        for (String side : new String[]{"north", "east", "south", "west"}) {
+            assertInside("soil_tray_wall_" + side, tray, 0);
+            assertInside("soil_tray_open_" + side, tray, 0);
+        }
+        for (String lamp : new String[]{"run", "idle", "full"}) {
+            assertInside("soil_tray_lamp_" + lamp, tray, RackBoxes.LAMP_RELIEF);
+        }
+        assertInside("soil_tray", new double[]{0, 0, 0, 16, 16, 16}, RackBoxes.LAMP_RELIEF);
+    }
+
+    @Test
+    void uprightsStandInTheirCornerAndHeight() throws IOException {
+        double[][] corners = {{0, 0}, {14, 0}, {14, 14}, {0, 14}};
+        String[] names = {"north_west", "north_east", "south_east", "south_west"};
+        for (int i = 0; i < 4; i++) {
+            double x = corners[i][0];
+            double z = corners[i][1];
+            assertInside("soil_tray_upright_" + names[i], new double[]{x, 6, z, x + 2, 16, z + 2}, 0);
+            assertInside("rack_post_upright_" + names[i],
+                    new double[]{x, RackBoxes.UPRIGHT.y0(), z, x + 2, RackBoxes.UPRIGHT.y1(), z + 2}, 0);
+        }
+    }
+
+    @Test
+    void postShelfAndLightStayAtTheTop() throws IOException {
+        assertInside("rack_post_shelf", box(RackBoxes.SHELF), RackBoxes.LAMP_RELIEF);
+    }
+
+    @Test
+    void catwalkAndLadderStayInsideTheirOutlines() throws IOException {
+        assertInside("rack_catwalk_plate", box(RackBoxes.PLATE), 0);
+        assertInside("rack_catwalk_rail_north", box(RackBoxes.RAIL), 0);
+        assertInside("rack_catwalk_rail_south", new double[]{0, 3, 14, 16, 14, 16}, 0);
+        assertInside("rack_catwalk_rail_east", new double[]{14, 3, 0, 16, 14, 16}, 0);
+        assertInside("rack_catwalk_rail_west", new double[]{0, 3, 0, 2, 14, 16}, 0);
+        assertInside("rack_ladder", box(RackBoxes.LADDER), 0);
+        assertInside("rack_ladder", CELL, 0);
+    }
+
+    @Test
+    void nothingIsTranslucentAndLampsGlow() throws IOException {
+        for (String name : new String[]{"soil_tray", "soil_tray_base", "rack_post", "rack_post_shelf",
+                "soil_rack_controller", "rack_catwalk", "rack_ladder"}) {
+            assertFalse(model(name).has("render_type"), name + " stays in the default solid layer");
+        }
+        for (String name : new String[]{"soil_tray_lamp_run", "soil_tray_lamp_idle", "soil_tray_lamp_full",
+                "soil_rack_controller_lamp_run", "soil_rack_controller_lamp_idle", "soil_rack_controller_lamp_full"}) {
+            for (JsonElement element : model(name).getAsJsonArray("elements")) {
+                JsonObject glow = element.getAsJsonObject().getAsJsonObject("neoforge_data");
+                assertNotNull(glow, name + " lamp strip is emissive");
+                assertTrue(glow.get("block_light").getAsInt() > 0, name);
+            }
+        }
+    }
+
+    @Test
+    void textureFilesExist() throws IOException {
+        for (String name : new String[]{"soil_tray", "rack_post", "soil_rack_controller", "rack_catwalk", "rack_ladder",
+                "soil_tray_lamp_run", "soil_tray_lamp_idle", "soil_tray_lamp_full"}) {
+            for (Map.Entry<String, JsonElement> texture : model(name).getAsJsonObject("textures").entrySet()) {
+                String id = texture.getValue().getAsString();
+                if (id.startsWith("maxtech_farms:")) {
+                    String path = "/assets/maxtech_farms/textures/" + id.substring("maxtech_farms:".length()) + ".png";
+                    assertNotNull(RackModelTest.class.getResource(path), name + " texture " + id);
+                }
+            }
+        }
+    }
+
+    @Test
+    void growthFollowsTheCyclePhase() {
+        // A 100 tick cycle whose rolls fall on multiples of 100: halfway through at tick 150, rolling at 200.
+        assertEquals(0.5F, PlotGrowth.progress(PlotGrowth.GROWING, 100, 0, 150.0), 1e-4);
+        assertEquals(1F, PlotGrowth.progress(PlotGrowth.GROWING, 100, 0, 100.0), 1e-4);
+        assertEquals(0.01F, PlotGrowth.progress(PlotGrowth.GROWING, 100, 0, 101.0), 1e-4);
+        assertEquals(0.99F, PlotGrowth.progress(PlotGrowth.GROWING, 100, 0, 199.0), 1e-4);
+        assertEquals(1F, PlotGrowth.progress(PlotGrowth.FULL, 0, -1, 5.0));
+        assertEquals(0F, PlotGrowth.progress(PlotGrowth.YOUNG, 100, 0, 150.0));
+        assertEquals(0F, PlotGrowth.progress(PlotGrowth.GROWING, 100, -1, 150.0));
+    }
+}

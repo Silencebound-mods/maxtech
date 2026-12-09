@@ -1,0 +1,41 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "maxtech_farms:block/rack_catwalk_plate"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/rack_catwalk_rail_north"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/rack_catwalk_rail_east"
+      },
+      "when": {
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/rack_catwalk_rail_south"
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/rack_catwalk_rail_west"
+      },
+      "when": {
+        "west": "false"
+      }
+    }
+  ]
+}

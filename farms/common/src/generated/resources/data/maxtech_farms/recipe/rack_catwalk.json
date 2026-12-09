@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    }
+  },
+  "pattern": [
+    "BBB",
+    "N N"
+  ],
+  "result": {
+    "count": 6,
+    "id": "maxtech_farms:rack_catwalk"
+  }
+}

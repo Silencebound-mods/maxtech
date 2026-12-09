@@ -16,6 +16,14 @@ public final class SoilRacks {
     private SoilRacks() {
     }
 
+    /**
+     * Whether the chunk at {@code pos} is loaded now, without loading it: a look change written while its chunk unloads
+     * would load the chunk again.
+     */
+    static boolean isChunkLoaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+    }
+
     /** A view of {@code level}'s cells for one scan; reuses one mutable position, so one scan at a time. */
     static RackScan.Cells cells(Level level) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();

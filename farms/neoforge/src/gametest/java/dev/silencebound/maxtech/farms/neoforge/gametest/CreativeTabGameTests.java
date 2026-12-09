@@ -92,6 +92,8 @@ public final class CreativeTabGameTests {
         expected.add(SoilRackContent.SOIL_TRAY_ITEM.get());
         expected.add(SoilRackContent.RACK_POST_ITEM.get());
         expected.add(SoilRackContent.CONTROLLER_ITEM.get());
+        expected.add(SoilRackContent.RACK_CATWALK_ITEM.get());
+        expected.add(SoilRackContent.RACK_LADDER_ITEM.get());
         for (var crystal : CrystalContent.items()) {
             expected.add(crystal.get());
         }

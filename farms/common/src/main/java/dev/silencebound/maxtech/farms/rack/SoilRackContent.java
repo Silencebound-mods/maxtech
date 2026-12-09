@@ -15,7 +15,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
-/** The soil rack's blocks, items and block entities (FM5 item 3a): the soil tray, the rack post and the controller. */
+/**
+ * The soil rack's blocks, items and block entities (FM5 item 3a): the soil tray, the rack post, the controller and the
+ * decorative catwalk and ladder for tall racks (item 3b).
+ */
 public final class SoilRackContent {
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechFarms.MOD_ID, Registries.ITEM);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechFarms.MOD_ID, Registries.BLOCK);
@@ -37,6 +40,16 @@ public final class SoilRackContent {
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5F).sound(SoundType.METAL)));
     public static final RegistryEntry<Item, BlockItem> CONTROLLER_ITEM = ITEMS.register("soil_rack_controller",
             (ResourceLocation id) -> new BlockItem(CONTROLLER.get(), new Item.Properties()));
+    public static final RegistryEntry<Block, RackCatwalkBlock> RACK_CATWALK = BLOCKS.register("rack_catwalk",
+            (ResourceLocation id) -> new RackCatwalkBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(1.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final RegistryEntry<Item, BlockItem> RACK_CATWALK_ITEM = ITEMS.register("rack_catwalk",
+            (ResourceLocation id) -> new BlockItem(RACK_CATWALK.get(), new Item.Properties()));
+    public static final RegistryEntry<Block, RackLadderBlock> RACK_LADDER = BLOCKS.register("rack_ladder",
+            (ResourceLocation id) -> new RackLadderBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(1.5F).sound(SoundType.LADDER).noOcclusion()));
+    public static final RegistryEntry<Item, BlockItem> RACK_LADDER_ITEM = ITEMS.register("rack_ladder",
+            (ResourceLocation id) -> new BlockItem(RACK_LADDER.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SoilTrayBlockEntity>> SOIL_TRAY_ENTITY = BLOCK_ENTITIES
             .register("soil_tray",
                     () -> new BlockEntityType<>(SoilTrayBlockEntity::new, Set.of(SOIL_TRAY.get()), null));
