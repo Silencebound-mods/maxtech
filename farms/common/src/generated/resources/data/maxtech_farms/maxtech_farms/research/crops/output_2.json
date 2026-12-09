@@ -1,0 +1,38 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 8,
+          "item": "#c:ingots/gold"
+        },
+        {
+          "count": 32,
+          "item": "#c:crops"
+        }
+      ],
+      "medium": 2000,
+      "mu": 20000,
+      "specimen": {
+        "stability": 2
+      },
+      "ticks": 1200
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:vat_batch_upgrade_1",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:crops/output_1",
+    "maxtech_farms:crops/milestone_2"
+  ],
+  "tab": "crops",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:crop_batch_1",
+    "maxtech_farms:crop_batch_2",
+    "maxtech_farms:crop_rate_boost",
+    "maxtech_farms:crop_rate_auto"
+  ]
+}

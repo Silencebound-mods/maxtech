@@ -13,6 +13,12 @@ import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.rack.RackZones;
+import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlockEntity;
+import dev.silencebound.maxtech.farms.rack.ZoneToolBinding;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
@@ -173,6 +179,7 @@ public final class Showcase {
                 case SAMPLER -> sampler(pad);
                 case RESEARCH -> research(pad);
                 case MINERALS -> minerals(pad);
+                case CROPS -> crops(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -367,6 +374,65 @@ public final class Showcase {
         }
         pad.sign(11, 9, ShowcaseLabel.MINERALS_BENCH);
     }
+
+    /**
+     * A lab on enriched medium owned by the player who built it, with a soil rack south of its spine: the controller
+     * touches a lab tube, a front and a back row of two-layer shelf units with a one-block aisle between them, a wheat
+     * zone and an oak zone on the lower shelves, own plants on three upper plots (the nether wart waits for Containment
+     * II), and the rest empty for the zone tool in the chest. An experiment bench at the spine's east end for the Crops
+     * tab.
+     */
+    private static void crops(Pad pad) {
+        pad.lab(WEST, 4, 13, MediumTier.ENRICHED, 16_000);
+        pad.sign(WEST, 3, ShowcaseLabel.CROPS_HUB);
+        SoilRackControllerBlockEntity controller = pad.entity(pad.place(4, 5, SoilRackContent.CONTROLLER.get()),
+                SoilRackControllerBlockEntity.class);
+        pad.sign(5, 5, ShowcaseLabel.CROPS_CONTROLLER);
+        for (int z : new int[]{CROPS_FRONT, CROPS_BACK}) {
+            for (int x = CROPS_FIRST; x <= CROPS_LAST; x++) {
+                pad.unit(x, 0, z);
+                pad.unit(x, 2, z);
+            }
+        }
+        pad.sign(CROPS_LAST + 1, CROPS_FRONT, ShowcaseLabel.CROPS_WHEAT);
+        pad.sign(CROPS_LAST + 1, CROPS_BACK, ShowcaseLabel.CROPS_OAK);
+        pad.sign(CROPS_FIRST - 1, CROPS_FRONT, ShowcaseLabel.CROPS_TOP_FRONT);
+        pad.sign(CROPS_FIRST - 1, CROPS_BACK, ShowcaseLabel.CROPS_TOP_BACK);
+        pad.plot(CROPS_FIRST, 2, CROPS_FRONT, SpecimenKind.CROP, Blocks.CARROTS);
+        pad.plot(CROPS_FIRST + 1, 2, CROPS_FRONT, SpecimenKind.CROP, Blocks.NETHER_WART);
+        pad.plot(CROPS_FIRST, 2, CROPS_BACK, SpecimenKind.SAPLING, Blocks.BIRCH_SAPLING);
+        ExperimentBenchBlockEntity bench = pad.entity(pad.place(13, 5, FarmsContent.EXPERIMENT_BENCH.get()),
+                ExperimentBenchBlockEntity.class);
+        pad.sign(13, 6, ShowcaseLabel.CROPS_BENCH);
+        if (pad.owner != null) {
+            if (bench != null) {
+                bench.setOwner(pad.owner.getUUID());
+            }
+            if (controller != null) {
+                controller.setOwner(GelVat.ownedBy(pad.owner.getUUID()));
+            }
+        }
+        if (controller == null || !controller.ensureFormed()) {
+            pad.warnings.add("the soil rack did not form: "
+                    + (controller == null ? "no controller" : controller.statusLine().getString()));
+            return;
+        }
+        int wheat = pad.zone(controller, "Wheat", SpecimenKind.CROP, Blocks.WHEAT, CROPS_FRONT);
+        pad.zone(controller, "Oak", SpecimenKind.SAPLING, Blocks.OAK_SAPLING, CROPS_BACK);
+        ItemStack tool = new ItemStack(SoilRackContent.ZONE_TOOL.get());
+        RackZones.Zone first = controller.zones().zone(wheat);
+        tool.set(SoilRackContent.ZONE_TOOL_BINDING.get(), new ZoneToolBinding(pad.level.dimension(),
+                controller.getBlockPos(), wheat, first == null ? "" : first.name()));
+        pad.chest(12, 11, tool);
+        pad.sign(12, 10, ShowcaseLabel.CROPS_TOOL);
+    }
+
+    /** The crops station's rack: shelf rows along x from {@link #CROPS_FIRST} to {@link #CROPS_LAST}. */
+    private static final int CROPS_FIRST = 4;
+    private static final int CROPS_LAST = 10;
+    /** The front row touches the controller; the back row stands across a one-block aisle. */
+    private static final int CROPS_FRONT = 6;
+    private static final int CROPS_BACK = 8;
 
     /** A chest with the sampler, vials and upgrades, a hub charging a sampler, and mobs to scan. */
     private static void sampler(Pad pad) {
@@ -602,6 +668,40 @@ public final class Showcase {
                 vat.setSpecimen(culture);
             }
             sign(x, z - 1, label);
+        }
+
+        /** A soil tray shelf unit with its tray at ({@code x}, {@code y}, {@code z}) and its frame above. */
+        void unit(int x, int y, int z) {
+            BlockPos at = pos(x, y, z);
+            level.setBlockAndUpdate(at, SoilRackContent.SOIL_TRAY.get().defaultBlockState());
+            SoilTrayBlock.placeFrame(level, at, level.getBlockState(at));
+        }
+
+        /** Gives the tray at ({@code x}, {@code y}, {@code z}) its own fresh specimen of {@code plant}. */
+        void plot(int x, int y, int z, SpecimenKind kind, Block plant) {
+            SoilTrayBlockEntity tray = entity(pos(x, y, z), SoilTrayBlockEntity.class);
+            if (tray != null) {
+                tray.setSpecimen(SpecimenItem.of(Specimen.fresh(kind, BuiltInRegistries.BLOCK.getKey(plant))));
+            }
+        }
+
+        /**
+         * A zone of {@code rack} named {@code name} growing {@code plant}, holding the lower trays of the shelf row at
+         * {@code z}; returns its id.
+         */
+        int zone(SoilRackControllerBlockEntity rack, String name, SpecimenKind kind, Block plant, int z) {
+            int id = rack.createZone(name);
+            if (id == RackZones.NONE) {
+                warnings.add("no zone " + name);
+                return id;
+            }
+            rack.zones().swapSpecimen(id, SpecimenItem.of(Specimen.fresh(kind, BuiltInRegistries.BLOCK.getKey(plant))));
+            for (int x = CROPS_FIRST; x <= CROPS_LAST; x++) {
+                if (!rack.assignZone(pos(x, 0, z), id)) {
+                    warnings.add("plot " + pos(x, 0, z).toShortString() + " not in zone " + name);
+                }
+            }
+            return id;
         }
 
         void chest(int x, int z, ItemStack... stacks) {

@@ -245,21 +245,26 @@ public final class MineralResearchGameTests {
         ServerPlayer player = RollGameTests.player(helper);
         try {
             UUID owner = player.getUUID();
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, true), 0,
-                    "no scan speed on beds before research");
+            helper.assertValueEqual(
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, SamplerUpgrades.Subject.BED),
+                    0, "no scan speed on beds before research");
             grant(helper, owner, "mobs/sampling_2");
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, false), 2,
-                    "the Mobs cell on mobs");
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, true), 0,
-                    "the Mobs cell does not count on beds");
+            helper.assertValueEqual(
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, SamplerUpgrades.Subject.MOB),
+                    2, "the Mobs cell on mobs");
+            helper.assertValueEqual(
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, SamplerUpgrades.Subject.BED),
+                    0, "the Mobs cell does not count on beds");
             grant(helper, owner, "minerals/sampling_2");
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, true), 2,
-                    "Sampling II on beds");
+            helper.assertValueEqual(
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, SamplerUpgrades.Subject.BED),
+                    2, "Sampling II on beds");
             grant(helper, owner, "minerals/sampling_3");
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, true), 3,
-                    "Sampling III on beds");
-            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.MINERAL, 1, true), 1,
-                    "the mineral upgrade is free");
+            helper.assertValueEqual(
+                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, 3, SamplerUpgrades.Subject.BED),
+                    3, "Sampling III on beds");
+            helper.assertValueEqual(SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.MINERAL, 1,
+                    SamplerUpgrades.Subject.BED), 1, "the mineral upgrade is free");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }

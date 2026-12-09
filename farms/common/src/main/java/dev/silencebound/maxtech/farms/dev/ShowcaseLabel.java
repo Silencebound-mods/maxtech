@@ -53,7 +53,14 @@ enum ShowcaseLabel {
             "Overworld", "Open from",
             "the start"), MINERALS_NETHER("Cinderite", "Nether", "Needs", "Contain. II"), MINERALS_END("Void salt",
                     "End", "Needs", "Contain. III"), MINERALS_SEED("Crystal seed", "Its own", "mineral;",
-                            "no gate"), MINERALS_BENCH("Experiment bench", "Research tab:", "Minerals");
+                            "no gate"), MINERALS_BENCH("Experiment bench", "Research tab:", "Minerals"),
+
+    CROPS_HUB("Lab hub", "Enriched", "medium for", "every plot"), CROPS_CONTROLLER("Rack controller", "One per rack;",
+            "use it for", "the screen"), CROPS_WHEAT("Zone Wheat", "Lower shelf,", "front row"), CROPS_OAK("Zone Oak",
+                    "Lower shelf,", "back row"), CROPS_TOP_FRONT("Top shelf", "Own plants:", "carrots, wart",
+                            "(wart: Cont. II)"), CROPS_TOP_BACK("Top shelf", "Birch sapling;", "paint the rest",
+                                    "with the tool"), CROPS_TOOL("Chest", "Zone tool,", "bound to",
+                                            "the rack"), CROPS_BENCH("Experiment bench", "Research tab:", "Crops");
 
     private final List<String> lines;
 

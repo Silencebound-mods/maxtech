@@ -43,8 +43,9 @@ import org.jspecify.annotations.Nullable;
  * it as a {@link LabSpecimen} through the controller's tube, and the lab's one batched pass rolls it on its own cycle
  * ({@code crops.cropCycleTicks} or {@code crops.treeCycleTicks}, by the controller's rate and speed cards and the
  * specimen's Growth). A paid cycle that succeeds yields the plant's harvest ({@link Harvests}, FM5 item 2) once per
- * roll of the controller's batch cards, straight into the hub's output as stacks. The plant grows in the hub's medium
- * of at least its tier ({@link Plants#mediumOf}: Overworld basic, Nether enriched, End advanced); in a lower one, or
+ * roll of the controller's batch cards, straight into the hub's output as stacks, and credits the rack owner's team on
+ * the Crops tab ({@link dev.silencebound.maxtech.farms.research.CultureCredit}). The plant grows in the hub's medium of
+ * at least its tier ({@link Plants#mediumOf}: Overworld basic, Nether enriched, End advanced); in a lower one, or
  * without the Crops tab's research for that tier, the plot idles and pays nothing ({@link PlotStatus}).
  * <p>
  * The tray keeps its specimen, its cycle and its place in the lab's order and drops with the specimen; the rack's
@@ -576,6 +577,22 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         } finally {
             rolling = null;
         }
+        // The specimen's target is the plant, so nothing is looked up or allocated here.
+        SoilRackControllerBlockEntity current = rack;
+        Specimen data = SpecimenItem.data(plant);
+        if (current != null && data != null) {
+            pass.credit().cropCycle(pass.level().getServer(), current.ownerRecord(), data.target(),
+                    researchLevel(tier));
+        }
+    }
+
+    /** The research level of a plant needing {@code medium}: basic 1, enriched 2, advanced 3. */
+    static int researchLevel(MediumTier medium) {
+        return switch (medium) {
+            case BASIC -> 1;
+            case ENRICHED -> 2;
+            case ADVANCED -> 3;
+        };
     }
 
     private void collect(ItemStack stack) {

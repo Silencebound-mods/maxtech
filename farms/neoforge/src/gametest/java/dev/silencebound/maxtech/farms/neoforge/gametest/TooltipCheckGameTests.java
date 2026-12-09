@@ -197,7 +197,8 @@ public final class TooltipCheckGameTests {
             helper.assertFalse(check.met(), "crossed");
             helper.assertTrue(key(check.text(), VatUpgradeItem.NEEDS_RESEARCH_KEY), "needs research line");
             snapshotAll(helper, List.of(unlock,
-                    java.util.Objects.requireNonNull(FarmsGates.ofMineralCard(VatUpgradeItem.Kind.BATCH, 1)).unlock()));
+                    java.util.Objects.requireNonNull(FarmsGates.ofMineralCard(VatUpgradeItem.Kind.BATCH, 1)).unlock(),
+                    java.util.Objects.requireNonNull(FarmsGates.ofCropCard(VatUpgradeItem.Kind.BATCH, 1)).unlock()));
             helper.assertValueEqual(checks(card.tooltip(access(helper)).build().rows(0)), 0, "researched: no line");
             helper.assertValueEqual(checks(card.tooltip(null).build().rows(0)), 0, "server side: no line");
         } finally {
@@ -216,18 +217,26 @@ public final class TooltipCheckGameTests {
                 .unlock();
         ResourceLocation minerals = java.util.Objects
                 .requireNonNull(FarmsGates.ofMineralCard(VatUpgradeItem.Kind.SPEED, 3)).unlock();
+        ResourceLocation crops = java.util.Objects.requireNonNull(FarmsGates.ofCropCard(VatUpgradeItem.Kind.SPEED, 3))
+                .unlock();
         try {
             snapshotAll(helper, List.of());
             helper.assertValueEqual(cellsNamed(helper, card),
                     List.of("research.maxtech_farms.mobs/speed_2", "gui.maxtech_farms.research.tab.mobs",
-                            "research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals"),
-                    "both cells with their tabs");
+                            "research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals",
+                            "research.maxtech_farms.crops/speed_2", "gui.maxtech_farms.research.tab.crops"),
+                    "every tab's cell");
             snapshotAll(helper, List.of(mobs));
             helper.assertValueEqual(cellsNamed(helper, card),
-                    List.of("research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals"),
-                    "only the Minerals cell");
+                    List.of("research.maxtech_farms.minerals/speed_2", "gui.maxtech_farms.research.tab.minerals",
+                            "research.maxtech_farms.crops/speed_2", "gui.maxtech_farms.research.tab.crops"),
+                    "the Minerals and Crops cells");
             snapshotAll(helper, List.of(mobs, minerals));
-            helper.assertValueEqual(checks(card.tooltip(access(helper)).build().rows(0)), 0, "both: no line");
+            helper.assertValueEqual(cellsNamed(helper, card),
+                    List.of("research.maxtech_farms.crops/speed_2", "gui.maxtech_farms.research.tab.crops"),
+                    "only the Crops cell");
+            snapshotAll(helper, List.of(mobs, minerals, crops));
+            helper.assertValueEqual(checks(card.tooltip(access(helper)).build().rows(0)), 0, "all: no line");
         } finally {
             UnlockSnapshots.clear();
         }

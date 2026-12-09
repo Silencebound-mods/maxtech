@@ -275,13 +275,35 @@ final class ResearchGridView {
 
     /**
      * The team's counts and the targets of the milestone opening row {@code r}, scaled; null without one or outside the
-     * Mobs and Minerals tabs, the tabs that count.
+     * Mobs, Minerals and Crops tabs, the tabs that count.
      */
     private @Nullable Counters counters(ResearchGrid.Tab tab, int r) {
         int index = tab.milestone(r);
-        boolean minerals = tab.name().equals(ResearchEntries.MINERALS);
-        if (index < 0 || index >= tree.entries().size() || !(minerals || tab.name().equals(ResearchEntries.MOBS))) {
+        if (index < 0 || index >= tree.entries().size()) {
             return null;
+        }
+        long done;
+        long kinds;
+        String key;
+        switch (tab.name()) {
+            case ResearchEntries.MOBS -> {
+                done = menu.cycles();
+                kinds = menu.mobs();
+                key = "mobs";
+            }
+            case ResearchEntries.MINERALS -> {
+                done = menu.mineralCycles();
+                kinds = menu.minerals();
+                key = "minerals";
+            }
+            case ResearchEntries.CROPS -> {
+                done = menu.cropCycles();
+                kinds = menu.plants();
+                key = "plants";
+            }
+            default -> {
+                return null;
+            }
         }
         MilestoneOption option = ResearchGrid.milestone(tree.entries().get(index));
         if (option == null) {
@@ -289,11 +311,7 @@ final class ResearchGridView {
         }
         // The server config is synced, so these are the server's targets.
         double scale = FarmsServerConfig.researchCostMultiplier();
-        return minerals
-                ? new Counters(menu.mineralCycles(), option.cyclesTarget(scale), menu.minerals(),
-                        option.mobsTarget(scale), KEY + "minerals")
-                : new Counters(menu.cycles(), option.cyclesTarget(scale), menu.mobs(), option.mobsTarget(scale),
-                        KEY + "mobs");
+        return new Counters(done, option.cyclesTarget(scale), kinds, option.mobsTarget(scale), KEY + key);
     }
 
     /** A tab's counts against a row's targets, and the line key naming the kinds. */

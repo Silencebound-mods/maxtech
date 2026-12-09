@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -40,6 +40,7 @@ public enum ShowcaseStation {
             case SAMPLER -> "Sampler";
             case RESEARCH -> "Research";
             case MINERALS -> "Minerals research";
+            case CROPS -> "Crops research";
         };
     }
 
@@ -54,6 +55,7 @@ public enum ShowcaseStation {
             case SAMPLER -> List.of("Tablet, vials and", "upgrades in the", "chest; scan mobs");
             case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
             case MINERALS -> List.of("Mineral vats earn", "Minerals points;", "bench: Minerals");
+            case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
         };
     }
 
@@ -78,6 +80,11 @@ public enum ShowcaseStation {
                     + " phosphorite, cinderite, void salt and a crystal seed, and an experiment bench. Without the"
                     + " Minerals tab's Containment II and III the cinderite and void salt vats wait for research; the"
                     + " others earn Minerals points and count towards the tab's rows.";
+            case CROPS -> "A lab on enriched medium owned by the player who built it: a soil rack of two shelf rows,"
+                    + " two layers each, with an aisle between them, a wheat zone and an oak zone on the lower"
+                    + " shelves, carrots, nether wart and a birch sapling on the upper ones, a chest with a zone tool"
+                    + " bound to the rack, and an experiment bench. The wart waits for the Crops tab's Containment II;"
+                    + " the other plots earn Crops points and count towards the tab's rows.";
         };
     }
 

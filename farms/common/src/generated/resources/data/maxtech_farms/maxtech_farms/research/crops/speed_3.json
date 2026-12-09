@@ -1,0 +1,20 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 6000
+    }
+  ],
+  "branch": "speed",
+  "icon": "maxtech_farms:vat_speed_upgrade_5",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:crops/speed_2",
+    "maxtech_farms:crops/milestone_3"
+  ],
+  "tab": "crops",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:crop_speed_5"
+  ]
+}

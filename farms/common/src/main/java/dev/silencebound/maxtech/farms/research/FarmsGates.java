@@ -22,8 +22,8 @@ import org.jspecify.annotations.Nullable;
  * nothing, a vat runs at Normal without its rate and stores no experience without {@code xp_store}, a culture output
  * that names an unlock is not rolled, and a sampler acts as if it had its highest researched range and scan speed tier.
  * Mineral vats and living mineral beds read the Minerals tab's own gates ({@code mineral_*}, {@code bed_scan_speed_*}),
- * soil racks the Crops tab's ({@code crop_*}; no entry grants them until the tab has cells, so they are open), gel vats
- * and mobs the Mobs tab's.
+ * soil racks and sampled plants the Crops tab's ({@code crop_*}, {@code plant_scan_speed_*}; FM5 item 4), gel vats and
+ * mobs the Mobs tab's.
  */
 public final class FarmsGates {
     /** Every gate by unlock id, filled as the constants below are made. */
@@ -74,6 +74,8 @@ public final class FarmsGates {
     public static final FarmsGate CROP_ENRICHED = gate("crop_enriched");
     /** End plants, which need advanced medium. */
     public static final FarmsGate CROP_ADVANCED = gate("crop_advanced");
+    /** The sampler's scan speed upgrades I to III on planted crops and saplings, by tier - 1. */
+    private static final FarmsGate[] PLANT_SCAN_SPEED = numbered("plant_scan_speed_", 1, 3);
 
     private FarmsGates() {
     }
@@ -163,6 +165,11 @@ public final class FarmsGates {
     /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3) when it samples a living mineral bed. */
     public static @Nullable FarmsGate ofBedScanSpeed(int tier) {
         return tier >= 1 && tier <= BED_SCAN_SPEED.length ? BED_SCAN_SPEED[tier - 1] : null;
+    }
+
+    /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3) when it samples a crop or sapling. */
+    public static @Nullable FarmsGate ofPlantScanSpeed(int tier) {
+        return tier >= 1 && tier <= PLANT_SCAN_SPEED.length ? PLANT_SCAN_SPEED[tier - 1] : null;
     }
 
     /** The gate of the unlock id {@code unlock}, or null when Farms has none of that id (data a pack names). */

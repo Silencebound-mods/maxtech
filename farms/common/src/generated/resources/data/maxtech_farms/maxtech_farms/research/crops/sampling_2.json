@@ -1,0 +1,21 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 2000
+    }
+  ],
+  "branch": "sampling",
+  "icon": "maxtech_farms:sampler_speed_upgrade_1",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:crops/sampling_1",
+    "maxtech_farms:crops/milestone_2"
+  ],
+  "tab": "crops",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:plant_scan_speed_1",
+    "maxtech_farms:plant_scan_speed_2"
+  ]
+}
