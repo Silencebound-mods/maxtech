@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
+import dev.silencebound.maxtech.farms.specimen.Plants;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -52,7 +54,8 @@ import org.jspecify.annotations.Nullable;
  * {@code sampler.muPerSample} MU and one vial from the player's inventory and gives a fresh specimen, leaving the mob
  * unharmed. Players, {@code c:bosses}, baby mobs and anything that is not a mob are refused, as is a sampler without
  * the charge for one sample and a player without a vial. With the mineral upgrade it samples a living mineral specimen
- * block ({@link LivingSpecimenBlock}) the same way, at block reach, leaving the block in place. The charge is MU in
+ * block ({@link LivingSpecimenBlock}) the same way, at block reach, leaving the block in place; with the botany upgrade
+ * a planted crop or sapling ({@link Plants}), at any age, leaving the plant. The charge is MU in
  * {@link FarmsContent#SAMPLER_CHARGE}; the upgrades are tiers in {@link SamplerUpgrades}.
  */
 public class SamplerItem extends Item {
@@ -77,7 +80,8 @@ public class SamplerItem extends Item {
     /** Why a sample of {@code target} is refused, and the action bar message it shows, if any. */
     public enum Refusal {
         PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), BABY("baby"), NO_CHARGE("no_charge"), NO_VIAL(
-                "no_vial"), NOT_A_SPECIMEN(null), NO_MINERAL_UPGRADE("no_mineral_upgrade");
+                "no_vial"), NOT_A_SPECIMEN(
+                        null), NO_MINERAL_UPGRADE("no_mineral_upgrade"), NO_BOTANY_UPGRADE("no_botany_upgrade");
 
         private final @Nullable String key;
 
@@ -85,7 +89,7 @@ public class SamplerItem extends Item {
             this.key = name == null ? null : "message.maxtech_farms.sampler." + name;
         }
 
-        /** The lang key of the message; null for no message (anything that is not a mob or a living specimen). */
+        /** The lang key of the message; null for no message (anything that is not a mob, a specimen or a plant). */
         public @Nullable String translationKey() {
             return key;
         }
@@ -158,16 +162,27 @@ public class SamplerItem extends Item {
 
     /**
      * Why {@code player} may not sample the block {@code state} with {@code sampler}, or null when they may: anything
-     * but a living mineral specimen is not samplable, and a sampler without the mineral upgrade refuses one.
+     * but a living mineral specimen or a plant ({@link Plants#kindOf}) is not samplable, a sampler without the mineral
+     * upgrade refuses a mineral and one without the botany upgrade a plant.
      */
     public static @Nullable Refusal refusal(Player player, ItemStack sampler, BlockState state) {
-        if (!(state.getBlock() instanceof LivingSpecimenBlock)) {
+        if (state.getBlock() instanceof LivingSpecimenBlock) {
+            if (!SamplerUpgrades.hasMineral(sampler)) {
+                return Refusal.NO_MINERAL_UPGRADE;
+            }
+        } else if (Plants.kindOf(state) != null) {
+            if (!SamplerUpgrades.hasBotany(sampler)) {
+                return Refusal.NO_BOTANY_UPGRADE;
+            }
+        } else {
             return Refusal.NOT_A_SPECIMEN;
         }
-        if (!SamplerUpgrades.hasMineral(sampler)) {
-            return Refusal.NO_MINERAL_UPGRADE;
-        }
         return costRefusal(player, sampler);
+    }
+
+    /** Whether the sampler can sample the block {@code state} with the right upgrade: a living mineral or a plant. */
+    public static boolean samplable(BlockState state) {
+        return state.getBlock() instanceof LivingSpecimenBlock || Plants.kindOf(state) != null;
     }
 
     private static @Nullable Refusal costRefusal(Player player, ItemStack sampler) {
@@ -236,16 +251,18 @@ public class SamplerItem extends Item {
     }
 
     /**
-     * Starts sampling the living mineral specimen at {@code pos} with the sampler in {@code hand}. Anything else passes
-     * silently; a specimen the sampler refuses shows the refusal on the action bar and passes. Both sides call it, as
-     * for mobs; the scan speed upgrade applies, the range upgrade does not (block reach).
+     * Starts sampling the living mineral specimen or plant at {@code pos} with the sampler in {@code hand}. Anything
+     * else passes silently; a block the sampler refuses shows the refusal on the action bar and passes. Both sides call
+     * it, as for mobs; the scan speed upgrade applies (a mineral's gated by the Minerals tab), the range upgrade does
+     * not (block reach).
      */
     public static InteractionResult startSampling(Player player, InteractionHand hand, BlockPos pos) {
         ItemStack sampler = player.getItemInHand(hand);
         if (!(sampler.getItem() instanceof SamplerItem) || player.isUsingItem()) {
             return InteractionResult.PASS;
         }
-        Refusal refusal = refusal(player, sampler, player.level().getBlockState(pos));
+        BlockState state = player.level().getBlockState(pos);
+        Refusal refusal = refusal(player, sampler, state);
         if (refusal != null) {
             String message = refusal.translationKey();
             if (message != null && !player.level().isClientSide()) {
@@ -256,8 +273,8 @@ public class SamplerItem extends Item {
         int useTicks = SamplerUpgrades.useTicks(sampler);
         if (!player.level().isClientSide()) {
             int speedTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.SPEED);
-            useTicks = SamplerUpgrades.useTicks(sampler,
-                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier, true));
+            useTicks = SamplerUpgrades.useTicks(sampler, SamplerUpgrades.researchedTier(player,
+                    SamplerUpgrades.Kind.SPEED, speedTier, state.getBlock() instanceof LivingSpecimenBlock));
         }
         targets(player.level()).put(player.getUUID(), new Target(-1, NO_ENTITY, pos.immutable(), useTicks));
         player.startUsingItem(hand);
@@ -267,7 +284,21 @@ public class SamplerItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
-        if (player == null) {
+        // Plants start in onItemUseFirst, ahead of their own use (picking sweet berries).
+        if (player == null || Plants.kindOf(context.getLevel().getBlockState(context.getClickedPos())) != null) {
+            return InteractionResult.PASS;
+        }
+        return startSampling(player, context.getHand(), context.getClickedPos());
+    }
+
+    /**
+     * Starts sampling a plant before the block is used, so a ripe sweet berry bush is sampled, not picked. A refusal
+     * passes, and the block's own use still happens.
+     */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || Plants.kindOf(context.getLevel().getBlockState(context.getClickedPos())) == null) {
             return InteractionResult.PASS;
         }
         return startSampling(player, context.getHand(), context.getClickedPos());
@@ -287,12 +318,11 @@ public class SamplerItem extends Item {
         return living;
     }
 
-    /** The living mineral specimen {@code player} is sampling, while it is still there and in reach; else null. */
+    /** The living mineral specimen or plant {@code player} is sampling, while it is still there and in reach. */
     public static @Nullable BlockPos currentBlock(Player player) {
         Target target = targets(player.level()).get(player.getUUID());
         BlockPos pos = target == null ? null : target.block();
-        if (pos == null || !(player.level().getBlockState(pos).getBlock() instanceof LivingSpecimenBlock)
-                || !player.canInteractWithBlock(pos, 0)) {
+        if (pos == null || !samplable(player.level().getBlockState(pos)) || !player.canInteractWithBlock(pos, 0)) {
             return null;
         }
         return pos;
@@ -346,8 +376,8 @@ public class SamplerItem extends Item {
 
     /**
      * Finishes a sample: spends the MU and one vial and gives {@code player} a fresh specimen of the mob or living
-     * mineral specimen in reach, into the inventory or dropped at the player when it is full. The block stays as it is.
-     * Returns whether a specimen was given; nothing changes otherwise.
+     * mineral specimen or plant in reach, into the inventory or dropped at the player when it is full. The block stays
+     * as it is. Returns whether a specimen was given; nothing changes otherwise.
      */
     public static boolean complete(Player player, ItemStack sampler) {
         LivingEntity target = currentTarget(player);
@@ -360,7 +390,7 @@ public class SamplerItem extends Item {
         if (target != null && refusal(player, sampler, target) == null) {
             result = specimenOf(target);
         } else if (block != null && refusal(player, sampler, player.level().getBlockState(block)) == null) {
-            result = specimenOf(player.level().getBlockState(block).getBlock());
+            result = specimenOf(player.level(), block, player.level().getBlockState(block));
         } else {
             return false;
         }
@@ -391,6 +421,18 @@ public class SamplerItem extends Item {
     /** The specimen a sample of the living mineral specimen {@code block} gives: a fresh mineral of the block's id. */
     public static Specimen specimenOf(Block block) {
         return Specimen.fresh(SpecimenKind.MINERAL, BuiltInRegistries.BLOCK.getKey(block));
+    }
+
+    /**
+     * The specimen a sample of the block {@code state} at {@code pos} gives: a plant's crop or sapling specimen of the
+     * plant it belongs to ({@link Plants#plantOf}), else a living mineral's.
+     */
+    public static Specimen specimenOf(LevelReader level, BlockPos pos, BlockState state) {
+        SpecimenKind kind = Plants.kindOf(state);
+        if (kind == null) {
+            return specimenOf(state.getBlock());
+        }
+        return Specimen.fresh(kind, BuiltInRegistries.BLOCK.getKey(Plants.plantOf(level, pos, state)));
     }
 
     /** The danger class level of {@code target}, 1 to 5, or {@link SamplerScan#NO_CLASS} for a boss. */
@@ -429,6 +471,7 @@ public class SamplerItem extends Item {
         int rangeTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.RANGE);
         int speedTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.SPEED);
         boolean mineral = SamplerUpgrades.hasMineral(stack);
+        boolean botany = SamplerUpgrades.hasBotany(stack);
         Component none = Component.translatable("tooltip.maxtech_farms.sampler.none");
         Tooltips.builder(HubMenu.THEME)
                 .bar(TooltipBar.ENERGY,
@@ -442,10 +485,10 @@ public class SamplerItem extends Item {
                         speedTier == 0 ? none : UpgradeItem.effect(SamplerUpgrades.Kind.SPEED, speedTier))
                 .stat(TooltipIcon.CELLS, Component.translatable("tooltip.maxtech_farms.sampler.mineral"),
                         mineral ? UpgradeItem.effect(SamplerUpgrades.Kind.MINERAL, 1) : none)
+                .stat(TooltipIcon.CLOVER, Component.translatable("tooltip.maxtech_farms.sampler.botany"),
+                        botany ? UpgradeItem.effect(SamplerUpgrades.Kind.BOTANY, 1) : none)
                 .section(TooltipSection.HINTS)
-                .line(Component.translatable(
-                        mineral ? "tooltip.maxtech_farms.sampler.usage_mineral" : "tooltip.maxtech_farms.sampler.usage")
-                        .withStyle(ChatFormatting.GRAY))
+                .line(Component.translatable(SamplerUpgrades.usageKey(mineral, botany)).withStyle(ChatFormatting.GRAY))
                 .line(Component.translatable("tooltip.maxtech_farms.sampler.vial").withStyle(ChatFormatting.GRAY))
                 .appendTo(builder);
     }

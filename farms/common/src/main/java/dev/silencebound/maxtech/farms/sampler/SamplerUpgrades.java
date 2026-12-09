@@ -13,8 +13,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The sampler's upgrades: a range tier and a scan speed tier, 0 to {@link #MAX_TIER}, and the mineral upgrade (one
- * tier, lets the sampler sample living mineral specimens), stored as data components on the sampler and set by crafting
- * it with an upgrade item. The numbers per tier come from the server config. Stateless; any thread.
+ * tier, lets the sampler sample living mineral specimens) and the botany upgrade (one tier, planted crops and
+ * saplings), stored as data components on the sampler and set by crafting it with an upgrade item. The numbers per tier
+ * come from the server config. Stateless; any thread.
  */
 public final class SamplerUpgrades {
     /** The most tiers an upgrade has (range and scan speed). */
@@ -25,7 +26,7 @@ public final class SamplerUpgrades {
 
     /** The upgrades. */
     public enum Kind {
-        RANGE("range", MAX_TIER), SPEED("speed", MAX_TIER), MINERAL("mineral", 1);
+        RANGE("range", MAX_TIER), SPEED("speed", MAX_TIER), MINERAL("mineral", 1), BOTANY("botany", 1);
 
         private final String id;
         private final int maxTier;
@@ -51,6 +52,7 @@ public final class SamplerUpgrades {
                 case RANGE -> FarmsContent.SAMPLER_RANGE_TIER.get();
                 case SPEED -> FarmsContent.SAMPLER_SPEED_TIER.get();
                 case MINERAL -> FarmsContent.SAMPLER_MINERAL_TIER.get();
+                case BOTANY -> FarmsContent.SAMPLER_BOTANY_TIER.get();
             };
         }
     }
@@ -83,11 +85,25 @@ public final class SamplerUpgrades {
         return tier(sampler, Kind.MINERAL) > 0;
     }
 
+    /** Whether {@code sampler} holds the botany upgrade, which lets it sample planted crops and saplings. */
+    public static boolean hasBotany(DataComponentHolder sampler) {
+        return tier(sampler, Kind.BOTANY) > 0;
+    }
+
+    /** The sampler's usage hint lang key with or without the mineral and the botany upgrade. */
+    public static String usageKey(boolean mineral, boolean botany) {
+        String key = "tooltip.maxtech_farms.sampler.usage";
+        if (mineral && botany) {
+            return key + "_all";
+        }
+        return mineral ? key + "_mineral" : botany ? key + "_botany" : key;
+    }
+
     /**
      * The tier of {@code kind} that applies for {@code player} when the sampler holds {@code tier}: the highest tier up
      * to it the player's team has researched, 0 for none. Asked once when a sample starts, never per tick; true for
-     * every tier on a client and with research off. These are the Mobs tab's gates; the mineral upgrade is free (the
-     * Minerals tab's first row).
+     * every tier on a client and with research off. These are the Mobs tab's gates; the mineral and botany upgrades are
+     * free (the first row of their tab).
      */
     public static int researchedTier(Player player, Kind kind, int tier) {
         return researchedTier(player, kind, tier, false);
@@ -98,7 +114,7 @@ public final class SamplerUpgrades {
      * scan speed the Minerals tab gates ({@code bed_scan_speed_*}, owner 2026-12-07).
      */
     public static int researchedTier(Player player, Kind kind, int tier, boolean bed) {
-        if (kind == Kind.MINERAL) {
+        if (kind == Kind.MINERAL || kind == Kind.BOTANY) {
             return Math.min(tier, kind.maxTier());
         }
         for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {

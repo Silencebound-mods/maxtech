@@ -75,6 +75,18 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   encodes a feature with `RegistryOps.create(JsonOps.INSTANCE, registryAccess)`. `StemBlock`'s and
   `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it as `"fruit"`. `LootTable.getRandomItems(LootParams,
   RandomSource)` applies global loot modifiers and returns a new list.
+
+## Plant blocks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar` and the client-extra resources jar; Farms' `botany_sampling_*` GameTests)
+
+- Crop classes: `CropBlock` (wheat, carrots, potatoes, beetroots, torchflower crop; `getStateForAge`, `getMaxAge` public), `StemBlock`, `AttachedStemBlock`, `NetherWartBlock`, `SweetBerryBushBlock`, `CocoaBlock`; `PitcherCropBlock` extends `DoublePlantBlock`. Cane, cactus, bamboo, kelp and mushrooms have no crop class. Saplings: `SaplingBlock` (`MangrovePropaguleBlock` extends it); azaleas are `AzaleaBlock`, in `minecraft:saplings` only.
+- Block tags: `minecraft:crops` is beetroots, carrots, potatoes, wheat, melon and pumpkin stems, torchflower and pitcher crops (no wart, berries, cocoa or attached stems); `minecraft:saplings` the six wood saplings, cherry, both azaleas and the mangrove propagule. NeoForge 21.1 has no `c:crops` block tag, only the item tag `c:crops`.
+- `Block.getCloneItemStack(LevelReader, BlockPos, BlockState)` (the pick item): `CropBlock` gives `getBaseSeedId()` (wheat seeds unless overridden), stems and attached stems their seed item, `GrowingPlantBodyBlock` (kelp plant, vines) its head block's item, `BambooSaplingBlock` bamboo; the default is the block's own item. Parts with no item of their own (`asItem()` is air: kelp plant, attached stems, bamboo sapling) map to their plant through `Block.byItem(pick)`.
+- `SweetBerryBushBlock.useWithoutItem` picks berries at age 2 and up, and vanilla calls it even with an item held (not sneaking) after `useItemOn` passes, so an item that must act on a ripe bush uses `onItemUseFirst` (see below).
+
+## The shim layer
+
+Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `farms.shim` and the `neoforge.shim` ones) that give 1.21.1 the class and method names of 26.1. Example: NeoForge's transfer api, which 1.21.1 lacks, is vendored under `lib.shim.transfer` and shipped as a nested LGPL-2.1 jar (`lib/common/NOTICE-transfer.md`). Code written for 26.1 then compiles unchanged, and the later move to 26.1 stays small.
+
 - New code may call shim names; it follows the 26.1 API shape.
 - Never put new logic in a shim. A shim only adapts a 1.21.1 API to a 26.1 name; behaviour and features go in the normal packages.
 - Error Prone, NullAway, `-Werror`, doclint and the api Javadoc check skip the shim packages. Don't copy their style.
