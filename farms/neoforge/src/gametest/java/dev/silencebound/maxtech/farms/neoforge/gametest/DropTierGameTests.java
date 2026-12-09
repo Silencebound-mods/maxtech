@@ -248,11 +248,7 @@ public final class DropTierGameTests {
         whenRolling(helper, hub, () -> {
             Map<Item, Integer> drops = passes(helper, hub, 3);
             helper.assertValueEqual(drops.getOrDefault(Items.NETHER_STAR, 0), 6, "code drops of 3 x 2 kills");
-            helper.assertTrue(
-                    helper.getLevel()
-                            .getEntitiesOfClass(ItemEntity.class,
-                                    new AABB(helper.absolutePos(RollGameTests.VAT)).inflate(16))
-                            .isEmpty(),
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds()).isEmpty(),
                     "no drop in the world");
         });
     }
@@ -278,7 +274,7 @@ public final class DropTierGameTests {
             helper.assertValueEqual(drops.getOrDefault(Items.NETHER_STAR, 0), 5, "code drops of 5 kills");
             helper.assertTrue(drops.getOrDefault(Items.BEEF, 0) >= 5, "beef from the table");
             helper.assertValueEqual(virtualKillOtherDrops, 0, "table drops in the virtual kills");
-            AABB around = new AABB(helper.absolutePos(RollGameTests.VAT)).inflate(16);
+            AABB around = helper.getBounds();
             helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).isEmpty(),
                     "no item entity left in the world");
             helper.assertTrue(helper.getLevel()
