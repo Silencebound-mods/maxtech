@@ -3,10 +3,17 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
+import dev.silencebound.maxtech.farms.rack.PlotLamp;
 import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackPanelLines;
+import dev.silencebound.maxtech.farms.rack.RackBoxes;
+import dev.silencebound.maxtech.farms.rack.RackCatwalkBlock;
+import dev.silencebound.maxtech.farms.rack.RackPostBlock;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlock;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.function.BiConsumer;
@@ -25,44 +32,259 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ModelBuilder;
+import net.neoforged.neoforge.client.model.generators.MultiPartBlockStateBuilder;
 import net.neoforged.neoforge.common.Tags;
 
 /**
- * The soil rack's data (FM5 item 3a): placeholder models in the mineral vat's casing until the rack's look (item 3b),
+ * The soil rack's data (FM5 items 3a and 3b): the rack's models in the mineral vat's casing, the catwalk and ladder,
  * names and status lines, tags (the plants' medium tiers) and placeholder recipes.
  */
 final class SoilRackData {
     private SoilRackData() {
     }
 
-    /** A tray of casing six pixels high, a shelf two pixels thick at the post's top and a casing controller. */
+    private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static final Direction[] ALL = Direction.values();
+    /** The frame's corners: north-west, north-east, south-east, south-west. */
+    private static final String[] CORNERS = {"north_west", "north_east", "south_east", "south_west"};
+    private static final BooleanProperty[] CORNER_PROPERTIES = {RackPostBlock.NORTH_WEST, RackPostBlock.NORTH_EAST,
+            RackPostBlock.SOUTH_EAST, RackPostBlock.SOUTH_WEST};
+    private static final int[] CORNER_X = {0, 14, 14, 0};
+    private static final int[] CORNER_Z = {0, 0, 14, 14};
+
+    /**
+     * The rack's look (mockup Z1, FM5 item 3b), all in the mineral vat's casing with mint accents. The tray is a casing
+     * base with soil and a two pixel rim on every side that joins no rack part (so a bed of trays reads as one bed),
+     * corner uprights above it where a post stands over it, and a lamp strip on each side in the plot's state
+     * (emissive: mint running, grey idle, amber full). The post is a shelf with a grow light under it and uprights
+     * below it. The controller is a casing block with a lamp strip on each side and the vat controller's top. The
+     * catwalk is a grating plate with a railing on its open sides, the ladder two rails and rungs on one edge. All
+     * casing is in the solid layer, as on the mineral vat.
+     */
     static void blockModels(BlockStateProvider states) {
-        BlockModelBuilder tray = states.models().getBuilder("soil_tray")
-                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
+        // The tray
+        BlockModelBuilder tray = part(states, "soil_tray");
+        trayBase(tray);
+        for (Direction side : SIDES) {
+            wall(tray, side);
+        }
+        for (int c = 0; c < 4; c++) {
+            upright(tray, c, 6, 16);
+        }
+        BlockModelBuilder trayBase = part(states, "soil_tray_base");
+        trayBase(trayBase);
+        MultiPartBlockStateBuilder trayStates = states.getMultipartBuilder(SoilRackContent.SOIL_TRAY.get());
+        trayStates.part().modelFile(trayBase).addModel().end();
+        for (Direction side : SIDES) {
+            BlockModelBuilder wall = part(states, "soil_tray_wall_" + side.getName());
+            wall(wall, side);
+            trayStates.part().modelFile(wall).addModel().condition(trayJoin(side), false).end();
+            BlockModelBuilder open = part(states, "soil_tray_open_" + side.getName());
+            open.element().from(0, 3, 0).to(16, 5, 16).face(side).texture("#dirt").end().end();
+            trayStates.part().modelFile(open).addModel().condition(trayJoin(side), true).end();
+        }
+        for (int c = 0; c < 4; c++) {
+            BlockModelBuilder up = part(states, "soil_tray_upright_" + CORNERS[c]);
+            upright(up, c, 6, 16);
+            trayStates.part().modelFile(up).addModel().condition(CORNER_PROPERTIES[c], true).end();
+        }
+        for (PlotLamp lamp : PlotLamp.values()) {
+            if (lamp != PlotLamp.OFF) {
+                BlockModelBuilder strips = part(states, "soil_tray_lamp_" + lamp.getSerializedName());
+                lamps(strips, 0.75F, 2.25F, 5, lamp);
+                trayStates.part().modelFile(strips).addModel().condition(SoilTrayBlock.LAMP, lamp).end();
+            }
+        }
+        states.simpleBlockItem(SoilRackContent.SOIL_TRAY.get(), tray);
+
+        // The post
+        BlockModelBuilder shelf = part(states, "rack_post_shelf");
+        shelf(shelf);
+        MultiPartBlockStateBuilder postStates = states.getMultipartBuilder(SoilRackContent.RACK_POST.get());
+        postStates.part().modelFile(shelf).addModel().end();
+        BlockModelBuilder post = part(states, "rack_post");
+        shelf(post);
+        for (int c = 0; c < 4; c++) {
+            BlockModelBuilder up = part(states, "rack_post_upright_" + CORNERS[c]);
+            upright(up, c, 0, 14);
+            postStates.part().modelFile(up).addModel().condition(CORNER_PROPERTIES[c], true).end();
+            upright(post, c, 0, 14);
+        }
+        states.simpleBlockItem(SoilRackContent.RACK_POST.get(), post);
+
+        // The controller
+        BlockModelBuilder controller = part(states, "soil_rack_controller");
+        controller.texture("top", states.modLoc("block/mineral_vat_top"));
+        box(controller, 0, 0, 0, 16, 16, 16, "#casing", Direction.DOWN, Direction.NORTH, Direction.EAST,
+                Direction.SOUTH, Direction.WEST);
+        controller.element().from(0, 0, 0).to(16, 16, 16).face(Direction.UP).texture("#top").end().end();
+        MultiPartBlockStateBuilder controllerStates = states.getMultipartBuilder(SoilRackContent.CONTROLLER.get());
+        controllerStates.part().modelFile(controller).addModel().end();
+        for (PlotLamp lamp : PlotLamp.values()) {
+            if (lamp != PlotLamp.OFF) {
+                BlockModelBuilder strips = part(states, "soil_rack_controller_lamp_" + lamp.getSerializedName());
+                lamps(strips, 6, 8, 4, lamp);
+                controllerStates.part().modelFile(strips).addModel().condition(SoilRackControllerBlock.LAMP, lamp)
+                        .end();
+            }
+        }
+        states.simpleBlockItem(SoilRackContent.CONTROLLER.get(), controller);
+
+        catwalk(states);
+        ladder(states);
+    }
+
+    /** A model with the rack's textures; the casing parts are solid, nothing here is translucent. */
+    private static BlockModelBuilder part(BlockStateProvider states, String name) {
+        return states.models().getBuilder(name).parent(states.models().getExistingFile(states.mcLoc("block/block")))
                 .texture("particle", states.modLoc("block/mineral_vat_casing"))
                 .texture("casing", states.modLoc("block/mineral_vat_casing"))
-                .texture("soil", states.mcLoc("block/farmland_moist"));
-        box(tray, 0, 0, 0, 16, 5, 16, "#casing");
-        tray.element().from(1, 5, 1).to(15, 6, 15).face(Direction.UP).texture("#soil").end().end();
-        states.simpleBlockWithItem(SoilRackContent.SOIL_TRAY.get(), tray);
-        BlockModelBuilder post = states.models().getBuilder("rack_post")
-                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
-                .texture("particle", states.modLoc("block/mineral_vat_casing"))
-                .texture("casing", states.modLoc("block/mineral_vat_casing"));
-        box(post, 0, 14, 0, 16, 16, 16, "#casing");
-        states.simpleBlockWithItem(SoilRackContent.RACK_POST.get(), post);
-        states.simpleBlockWithItem(SoilRackContent.CONTROLLER.get(),
-                states.models().cubeBottomTop("soil_rack_controller", states.modLoc("block/mineral_vat_casing"),
-                        states.modLoc("block/mineral_vat_casing"), states.modLoc("block/mineral_vat_top")));
+                .texture("frame", states.modLoc("block/rack_frame"))
+                .texture("soil", states.mcLoc("block/farmland_moist")).texture("dirt", states.mcLoc("block/dirt"))
+                .texture("light", states.modLoc("block/rack_light"))
+                .texture("grate", states.modLoc("block/rack_catwalk"))
+                .texture("lamp_run", states.modLoc("block/rack_lamp_run"))
+                .texture("lamp_idle", states.modLoc("block/rack_lamp_idle"))
+                .texture("lamp_full", states.modLoc("block/rack_lamp_full"));
+    }
+
+    private static BooleanProperty trayJoin(Direction side) {
+        return switch (side) {
+            case NORTH -> SoilTrayBlock.NORTH;
+            case EAST -> SoilTrayBlock.EAST;
+            case SOUTH -> SoilTrayBlock.SOUTH;
+            default -> SoilTrayBlock.WEST;
+        };
+    }
+
+    /** The tray's casing base and the soil's top, a plane at the rim's foot. */
+    private static void trayBase(BlockModelBuilder model) {
+        box(model, 0, 0, 0, 16, 3, 16, "#casing", ALL);
+        model.element().from(0, 5, 0).to(16, 5, 16).face(Direction.UP).texture("#soil").end().end();
+    }
+
+    /** The rim on {@code side}: two pixels thick, from the base to the top of the tray. */
+    private static void wall(BlockModelBuilder model, Direction side) {
+        switch (side) {
+            case NORTH -> box(model, 0, 3, 0, 16, 6, 2, "#casing", ALL);
+            case SOUTH -> box(model, 0, 3, 14, 16, 6, 16, "#casing", ALL);
+            case EAST -> box(model, 14, 3, 2, 16, 6, 14, "#casing", ALL);
+            default -> box(model, 0, 3, 2, 2, 6, 14, "#casing", ALL);
+        }
+    }
+
+    /** The corner upright {@code corner} (an index of {@link #CORNERS}), 2x2 pixels, from {@code y0} to {@code y1}. */
+    private static void upright(BlockModelBuilder model, int corner, float y0, float y1) {
+        int x = CORNER_X[corner];
+        int z = CORNER_Z[corner];
+        box(model, x, y0, z, x + 2, y1, z + 2, "#frame", Direction.NORTH, Direction.EAST, Direction.SOUTH,
+                Direction.WEST, y0 == 0 ? Direction.DOWN : Direction.UP);
+    }
+
+    /** The post's shelf, with a grow light hanging a quarter pixel below it. */
+    private static void shelf(BlockModelBuilder model) {
+        box(model, 0, 14, 0, 16, 16, 16, "#casing", ALL);
+        ModelBuilder<BlockModelBuilder>.ElementBuilder light = model.element().from(2, 13.75F, 2).to(14, 14, 14)
+                .shade(false).emissivity(12, 12);
+        for (Direction face : ALL) {
+            if (face != Direction.UP) {
+                light.face(face).texture("#light").end();
+            }
+        }
+        light.end();
+    }
+
+    /** Four lamp strips on the sides between {@code y0} and {@code y1} pixels, {@code inset} from each edge. */
+    private static void lamps(BlockModelBuilder model, float y0, float y1, float inset, PlotLamp lamp) {
+        float relief = (float) RackBoxes.LAMP_RELIEF;
+        float a = inset;
+        float b = 16 - inset;
+        int glow = lamp == PlotLamp.IDLE ? 6 : 15;
+        for (Direction side : SIDES) {
+            ModelBuilder<BlockModelBuilder>.ElementBuilder element = switch (side) {
+                case NORTH -> model.element().from(a, y0, -relief).to(b, y1, 0);
+                case SOUTH -> model.element().from(a, y0, 16).to(b, y1, 16 + relief);
+                case EAST -> model.element().from(16, y0, a).to(16 + relief, y1, b);
+                default -> model.element().from(-relief, y0, a).to(0, y1, b);
+            };
+            element.shade(false).emissivity(glow, glow);
+            for (Direction face : ALL) {
+                if (face != side.getOpposite()) {
+                    element.face(face).texture("#lamp_" + lamp.getSerializedName()).end();
+                }
+            }
+            element.end();
+        }
+    }
+
+    private static void catwalk(BlockStateProvider states) {
+        BlockModelBuilder plate = part(states, "rack_catwalk_plate");
+        plate(plate);
+        MultiPartBlockStateBuilder catwalk = states.getMultipartBuilder(SoilRackContent.RACK_CATWALK.get());
+        catwalk.part().modelFile(plate).addModel().end();
+        BlockModelBuilder item = part(states, "rack_catwalk");
+        plate(item);
+        for (Direction side : SIDES) {
+            BlockModelBuilder rail = part(states, "rack_catwalk_rail_" + side.getName());
+            rail(rail, side);
+            catwalk.part().modelFile(rail).addModel().condition(catwalkJoin(side), false).end();
+            rail(item, side);
+        }
+        states.simpleBlockItem(SoilRackContent.RACK_CATWALK.get(), item);
+    }
+
+    private static void plate(BlockModelBuilder model) {
+        box(model, 0, 0, 0, 16, 3, 16, "#frame", Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                Direction.DOWN);
+        box(model, 0, 3, 0, 16, 3, 16, "#grate", Direction.UP);
+    }
+
+    private static BooleanProperty catwalkJoin(Direction side) {
+        return switch (side) {
+            case NORTH -> RackCatwalkBlock.NORTH;
+            case EAST -> RackCatwalkBlock.EAST;
+            case SOUTH -> RackCatwalkBlock.SOUTH;
+            default -> RackCatwalkBlock.WEST;
+        };
+    }
+
+    /** A railing on {@code side}: a post at each end, a bar at the top and one halfway. */
+    private static void rail(BlockModelBuilder model, Direction side) {
+        float[][] boxes = switch (side) {
+            case NORTH -> new float[][]{{0, 3, 0, 2, 14, 2}, {14, 3, 0, 16, 14, 2}, {2, 12, 0, 14, 14, 2},
+                    {2, 7, 0, 14, 8.5F, 2}};
+            case SOUTH -> new float[][]{{0, 3, 14, 2, 14, 16}, {14, 3, 14, 16, 14, 16}, {2, 12, 14, 14, 14, 16},
+                    {2, 7, 14, 14, 8.5F, 16}};
+            case EAST -> new float[][]{{14, 3, 0, 16, 14, 2}, {14, 3, 14, 16, 14, 16}, {14, 12, 2, 16, 14, 14},
+                    {14, 7, 2, 16, 8.5F, 14}};
+            default -> new float[][]{{0, 3, 0, 2, 14, 2}, {0, 3, 14, 2, 14, 16}, {0, 12, 2, 2, 14, 14},
+                    {0, 7, 2, 2, 8.5F, 14}};
+        };
+        for (float[] b : boxes) {
+            box(model, b[0], b[1], b[2], b[3], b[4], b[5], "#frame", ALL);
+        }
+    }
+
+    /** Facing north: climbed from the north side, two rails and four rungs on the south edge. */
+    private static void ladder(BlockStateProvider states) {
+        BlockModelBuilder model = part(states, "rack_ladder");
+        box(model, 1, 0, 13, 3, 16, 16, "#frame", ALL);
+        box(model, 13, 0, 13, 15, 16, 16, "#frame", ALL);
+        for (int y : new int[]{2, 6, 10, 14}) {
+            box(model, 3, y, 14, 13, y + 2, 15, "#casing", ALL);
+        }
+        states.horizontalBlock(SoilRackContent.RACK_LADDER.get(), model, 180);
+        states.simpleBlockItem(SoilRackContent.RACK_LADDER.get(), model);
     }
 
     private static void box(BlockModelBuilder model, float x0, float y0, float z0, float x1, float y1, float z1,
-            String texture) {
+            String texture, Direction... faces) {
         ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0, z0).to(x1, y1, z1);
-        for (Direction face : Direction.values()) {
+        for (Direction face : faces) {
             element.face(face).texture(texture).end();
         }
         element.end();
@@ -72,7 +294,73 @@ final class SoilRackData {
         add.accept("block.maxtech_farms.soil_tray", "Soil Tray");
         add.accept("block.maxtech_farms.rack_post", "Rack Post");
         add.accept("block.maxtech_farms.soil_rack_controller", "Soil Rack Controller");
+        add.accept("block.maxtech_farms.rack_catwalk", "Rack Catwalk");
+        add.accept("block.maxtech_farms.rack_ladder", "Rack Ladder");
         add.accept(SoilTrayBlock.REFUSED_KEY, "The soil tray takes crop and sapling specimens only");
+        add.accept(SoilRackMenu.TITLE_KEY, "Soil Rack");
+        add.accept(SoilRackControllerBlockEntity.ZONE_NAME_KEY, "Zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.overview", "Overview");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.zones", "Zones");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.plot", "Plot");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.machine", "Soil rack");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.header", "Rack");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.rate", "Rate");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.rate.hint",
+                "The rate of plots in no zone and with no rate of their own.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "rate_locked", "This pack fixes the rate at %s.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.plots", "Plots: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.layers", "Layers");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.problems", "Needs a look: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.fine", "Every plant is growing.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "go", "Go");
+        add.accept(SoilRackMenu.SCREEN_KEY + "layer", "Layer %s of %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "layer.short", "L%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.header", "Zones %s/%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.none", "No zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.new", "New");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.new.hint", "Makes a zone and puts the selected plots in it.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.delete", "Delete");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.name", "Zone name");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.name.hint", "Zone name");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.rate", "Rate: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.specimen.hint",
+                "Click with a crop or sapling specimen to set what this zone grows; click empty-handed to take it out.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.paint", "Paint");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.paint.hint",
+                "Drag over plots to put them in the chosen zone; right-drag takes them out of any.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.select", "Select");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.select.hint",
+                "Drag a box over plots to select them; hold Shift to add.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "select.layer", "Layer");
+        add.accept(SoilRackMenu.SCREEN_KEY + "select.layer.hint", "Selects every plot of this layer.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.selected", "%s selected");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.zone", "To zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.zone.hint",
+                "Puts the selected plots in the chosen zone, or in none.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.rate.hint",
+                "The rate Set gives the selected plots; click to change, right-click to go back.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.set", "Set");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.set.hint",
+                "Gives the selected plots this rate of their own, an exception to their zone.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.clear", "Clear");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.clear.hint",
+                "Takes back the selected plots' own rates and specimens.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.deselect", "Deselect all");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.where", "L%s x%s z%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.none", "Pick a plot on the map or in the overview.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.no_plant", "Nothing growing");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.zone", "Zone: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.exception", "Has its own specimen or rate");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.own_specimen", "Own specimen");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.exception.hint", "Click with a specimen: it wins over the zone's.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.specimen.hint",
+                "Click with a crop or sapling specimen to give this plot its own; click empty-handed to take it out.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate", "Own rate: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate.off", "Zone's");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate.hint", "A rate for this plot alone, an exception to its zone.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.clear", "Clear exceptions");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.clear.hint", "Takes back this plot's own rate and specimen.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.map", "Show on map");
         for (PlotStatus status : PlotStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case EMPTY -> "No crop or sapling";
@@ -110,7 +398,9 @@ final class SoilRackData {
 
     static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
         tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(SoilRackContent.SOIL_TRAY.get(), SoilRackContent.RACK_POST.get(),
-                SoilRackContent.CONTROLLER.get());
+                SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
+                SoilRackContent.RACK_LADDER.get());
+        tag.apply(BlockTags.CLIMBABLE).add(SoilRackContent.RACK_LADDER.get());
         // Nether wart is the one vanilla Nether crop the botany upgrade samples; chorus is not a crop unless a pack
         // adds
         // it to maxtech_farms:crops, and then it needs advanced medium.
@@ -132,6 +422,12 @@ final class SoilRackData {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_POST_ITEM.get(), 4).pattern("BBB")
                 .pattern("B B").define('B', MaterialIngredient.of(bronze)).unlockedBy("has_lab_glass", glass)
                 .save(output, MaxtechFarms.id("rack_post"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_CATWALK_ITEM.get(), 6).pattern("BBB")
+                .pattern("N N").define('B', MaterialIngredient.of(bronze)).define('N', Tags.Items.NUGGETS_IRON)
+                .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("rack_catwalk"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_LADDER_ITEM.get(), 3).pattern("B B")
+                .pattern("BBB").pattern("B B").define('B', MaterialIngredient.of(bronze))
+                .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("rack_ladder"));
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.CONTROLLER_ITEM.get()).pattern("BGB")
                 .pattern("GTG").pattern("BRB").define('B', MaterialIngredient.of(bronze))
                 .define('G', BioForgeContent.LAB_GLASS_ITEM.get()).define('T', SoilRackContent.SOIL_TRAY_ITEM.get())

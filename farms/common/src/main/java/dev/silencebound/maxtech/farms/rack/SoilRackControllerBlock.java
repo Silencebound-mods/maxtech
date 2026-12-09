@@ -18,6 +18,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -25,15 +27,24 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The soil rack controller ({@link SoilRackControllerBlockEntity}): one per rack, the rack's one lab tube connection.
- * Registers no ticker. Until the rack's screen (FM5 item 3c), an upgrade card in hand goes into a free upgrade slot,
- * sneaking with an empty hand takes the last card out, and an empty hand shows the rack's status in the action bar.
- * Drops itself with its cards and rate, creative breaking included.
+ * Registers no ticker. An upgrade card in hand goes into a free upgrade slot, sneaking with an empty hand takes the
+ * last card out, and an empty hand opens the rack's screen (A4): on the plot behind the controller, else on the
+ * overview. Drops itself with its cards, rate and zones, creative breaking included.
  */
 public final class SoilRackControllerBlock extends Block implements EntityBlock {
     private static final MapCodec<SoilRackControllerBlock> CODEC = simpleCodec(SoilRackControllerBlock::new);
 
+    /** The rack's lamp: off while not formed, else mint, amber or grey by its plots ({@link PlotLamp}). */
+    public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
+
     public SoilRackControllerBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LAMP);
     }
 
     @Override
@@ -78,7 +89,7 @@ public final class SoilRackControllerBlock extends Block implements EntityBlock 
                 return InteractionResult.SUCCESS;
             }
         }
-        player.displayClientMessage(controller.statusLine(), true);
+        SoilRacks.open(level, pos, hit.getDirection(), player);
         return InteractionResult.SUCCESS;
     }
 

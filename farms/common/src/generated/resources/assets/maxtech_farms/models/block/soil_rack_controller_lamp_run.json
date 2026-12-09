@@ -1,0 +1,153 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "texture": "#lamp_run"
+        },
+        "east": {
+          "texture": "#lamp_run"
+        },
+        "north": {
+          "texture": "#lamp_run"
+        },
+        "up": {
+          "texture": "#lamp_run"
+        },
+        "west": {
+          "texture": "#lamp_run"
+        }
+      },
+      "from": [
+        4,
+        6,
+        -0.25
+      ],
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false,
+      "to": [
+        12,
+        8,
+        0
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#lamp_run"
+        },
+        "east": {
+          "texture": "#lamp_run"
+        },
+        "north": {
+          "texture": "#lamp_run"
+        },
+        "south": {
+          "texture": "#lamp_run"
+        },
+        "up": {
+          "texture": "#lamp_run"
+        }
+      },
+      "from": [
+        16,
+        6,
+        4
+      ],
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false,
+      "to": [
+        16.25,
+        8,
+        12
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#lamp_run"
+        },
+        "east": {
+          "texture": "#lamp_run"
+        },
+        "south": {
+          "texture": "#lamp_run"
+        },
+        "up": {
+          "texture": "#lamp_run"
+        },
+        "west": {
+          "texture": "#lamp_run"
+        }
+      },
+      "from": [
+        4,
+        6,
+        16
+      ],
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false,
+      "to": [
+        12,
+        8,
+        16.25
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#lamp_run"
+        },
+        "north": {
+          "texture": "#lamp_run"
+        },
+        "south": {
+          "texture": "#lamp_run"
+        },
+        "up": {
+          "texture": "#lamp_run"
+        },
+        "west": {
+          "texture": "#lamp_run"
+        }
+      },
+      "from": [
+        -0.25,
+        6,
+        4
+      ],
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false,
+      "to": [
+        0,
+        8,
+        12
+      ]
+    }
+  ],
+  "textures": {
+    "casing": "maxtech_farms:block/mineral_vat_casing",
+    "dirt": "minecraft:block/dirt",
+    "frame": "maxtech_farms:block/rack_frame",
+    "grate": "maxtech_farms:block/rack_catwalk",
+    "lamp_full": "maxtech_farms:block/rack_lamp_full",
+    "lamp_idle": "maxtech_farms:block/rack_lamp_idle",
+    "lamp_run": "maxtech_farms:block/rack_lamp_run",
+    "light": "maxtech_farms:block/rack_light",
+    "particle": "maxtech_farms:block/mineral_vat_casing",
+    "soil": "minecraft:block/farmland_moist"
+  }
+}

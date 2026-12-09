@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeRecipes;
@@ -66,6 +67,7 @@ public final class MaxtechFarms {
         MineralVatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
         VatReadings.init();
         MobDrops.init();
+        SoilRackMenu.init();
         MultiblockPreviews.register(VatCage.TYPE, VatCage.PREVIEW);
     }
 }
