@@ -131,6 +131,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         if (level instanceof ServerLevel server && hasPlant()) {
             harvest(server);
         }
+        refreshLook();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
             current.vatChanged();
@@ -305,9 +306,13 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         return boosting;
     }
 
-    /** Nothing to show yet: the rack's look and its plot lamps come with FM5 item 3b. */
+    /** Has the rack's hologram look again; the lamps on the tray itself come with FM5 item 3b. */
     @Override
     public void refreshLook() {
+        SoilRackControllerBlockEntity current = rack;
+        if (current != null) {
+            current.hologramChanged();
+        }
     }
 
     @Override

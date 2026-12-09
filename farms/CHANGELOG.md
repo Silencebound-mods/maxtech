@@ -5,6 +5,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Added
+- The soil rack's hologram: a summary over the controller (plots, layers, running, idle and full counts, next harvest), an amber Full or grey Idle marker over each plot that needs attention, and a panel for the plot under the crosshair that replaces its marker. On by default and always lit; the settings are kept on the controller and its item.
+
 ### Fixed
 - The mineral vat's hologram tab (Show, Mode, Side) now takes effect at once on a client; updates were read as saved data, so the hologram, panel values and front only showed after the chunk reloaded.
 

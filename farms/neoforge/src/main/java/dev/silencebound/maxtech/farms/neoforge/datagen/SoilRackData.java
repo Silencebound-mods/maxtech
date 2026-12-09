@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.neoforge.material.MaterialIngredient;
 import dev.silencebound.maxtech.farms.rack.PlotStatus;
+import dev.silencebound.maxtech.farms.rack.RackPanelLines;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
@@ -87,6 +88,13 @@ final class SoilRackData {
                 case RUNNING -> "Growing";
             });
         }
+        add.accept(RackPanelLines.TITLE_KEY, "Soil rack");
+        add.accept(RackPanelLines.PLOTS_KEY, "%s plots, %s layers");
+        add.accept(RackPanelLines.COUNTS_KEY, "%s run, %s idle, %s full");
+        add.accept(RackPanelLines.NEXT_KEY, "Next harvest %ss");
+        add.accept(RackPanelLines.EMPTY_PLOT_KEY, "Soil tray");
+        add.accept(RackPanelLines.FULL_KEY, "Full");
+        add.accept(RackPanelLines.IDLE_KEY, "Idle");
         for (RackScan.Result result : RackScan.Result.values()) {
             add.accept(result.translationKey(), switch (result) {
                 case FORMED -> "Soil rack: %s plots on %s layers";

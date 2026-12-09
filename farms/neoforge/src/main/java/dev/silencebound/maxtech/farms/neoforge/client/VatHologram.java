@@ -88,7 +88,12 @@ final class VatHologram {
 
     /** Lays out {@code lines}, a gel vat's or a mineral vat's. */
     Layout layout(List<VatPanelLines.Line> lines) {
-        int inner = WIDTH_PIXELS - 2 * PAD;
+        return layout(lines, WIDTH_PIXELS);
+    }
+
+    /** Lays out {@code lines} in a panel {@code widthPixels} font pixels wide ({@link #PIXEL} blocks each). */
+    Layout layout(List<VatPanelLines.Line> lines, int widthPixels) {
+        int inner = widthPixels - 2 * PAD;
         int rowCount = 0;
         int barCount = 0;
         int labelWidth = 0;
@@ -139,7 +144,7 @@ final class VatHologram {
                     out.rowColour[row++] = LABEL;
                     out.barX[bar] = barX;
                     out.barY[bar] = y + 2;
-                    out.barWidth[bar] = WIDTH_PIXELS - PAD - barX;
+                    out.barWidth[bar] = widthPixels - PAD - barX;
                     out.barFill[bar++] = line.bar();
                     y += ROW;
                 }
