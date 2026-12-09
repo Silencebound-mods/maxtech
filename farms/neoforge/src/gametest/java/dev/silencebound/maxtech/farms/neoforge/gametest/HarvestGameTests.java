@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.farms.harvest.HarvestTable;
 import dev.silencebound.maxtech.farms.harvest.HarvestTables;
 import dev.silencebound.maxtech.farms.harvest.Harvests;
 import dev.silencebound.maxtech.farms.harvest.TreeCache;
-import dev.silencebound.maxtech.farms.harvest.TreeCapture;
+import dev.silencebound.maxtech.farms.harvest.TreeGrowth;
 import dev.silencebound.maxtech.farms.harvest.TreeShape;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -19,13 +19,24 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -60,7 +71,12 @@ public final class HarvestGameTests {
             Map.entry("harvest_unsupported", HarvestGameTests::unsupported),
             Map.entry("harvest_datapack_override", HarvestGameTests::datapackOverride),
             Map.entry("harvest_tree_cache_reload", HarvestGameTests::treeCacheReload),
-            Map.entry("harvest_tree_leaves_level_alone", HarvestGameTests::leavesLevelAlone));
+            Map.entry("harvest_tree_leaves_level_alone", HarvestGameTests::leavesLevelAlone),
+            Map.entry("harvest_tree_variants", HarvestGameTests::treeVariants),
+            Map.entry("harvest_tree_regrows_changed_feature", HarvestGameTests::regrowsChangedFeature),
+            Map.entry("harvest_scratch_guards", HarvestGameTests::scratchGuards),
+            Map.entry("harvest_only_tree_growers", HarvestGameTests::onlyTreeGrowers),
+            Map.entry("harvest_stacks_fit", HarvestGameTests::stacksFit));
 
     private HarvestGameTests() {
     }
@@ -132,10 +148,9 @@ public final class HarvestGameTests {
         tree(helper, Blocks.CHERRY_SAPLING, Items.CHERRY_LOG, Blocks.CHERRY_LOG);
         tree(helper, Blocks.AZALEA, Items.OAK_LOG, Blocks.OAK_LOG);
         tree(helper, Blocks.FLOWERING_AZALEA, Items.OAK_LOG, Blocks.OAK_LOG);
-        TreeShape darkOak = TreeCache.of(helper.getLevel().getServer())
-                .get(BuiltInRegistries.BLOCK.getKey(Blocks.DARK_OAK_SAPLING));
-        helper.assertTrue(darkOak != null && darkOak.count(Blocks.DARK_OAK_LOG) >= 4 * 6,
-                "a dark oak grows a 2x2 trunk");
+        for (TreeShape darkOak : trees(helper, Blocks.DARK_OAK_SAPLING)) {
+            helper.assertTrue(darkOak.count(Blocks.DARK_OAK_LOG) >= 4 * 6, "a dark oak grows a 2x2 trunk");
+        }
         // over sixteen oaks the leaves give a sapling now and then
         int saplings = 0;
         for (List<ItemStack> sample : harvest(helper, Blocks.OAK_SAPLING).treeSamples()) {
@@ -148,18 +163,31 @@ public final class HarvestGameTests {
     private static void tree(GameTestHelper helper, Block sapling, Item log, Block logBlock) {
         Harvest harvest = harvest(helper, sapling);
         helper.assertValueEqual(harvest.source(), Harvest.Source.TREE, "source of " + sapling);
-        TreeShape shape = TreeCache.of(helper.getLevel().getServer()).get(BuiltInRegistries.BLOCK.getKey(sapling));
-        helper.assertTrue(shape != null, "the tree of " + sapling + " is kept");
-        int logs = shape == null ? 0 : shape.count(logBlock);
-        helper.assertTrue(logs >= 3, sapling + " grows at least three logs, got " + logs);
+        List<TreeShape> trees = trees(helper, sapling);
+        helper.assertValueEqual(trees.size(), TreeGrowth.TREES, "trees kept of " + sapling);
         List<List<ItemStack>> samples = harvest.treeSamples();
         helper.assertValueEqual(samples.size(), Harvests.TREE_SAMPLES, "pre-rolled trees of " + sapling);
-        for (List<ItemStack> sample : samples) {
-            helper.assertValueEqual(count(sample, log), logs, "every tree of " + sapling + " gives all its logs");
+        List<Integer> logCounts = new ArrayList<>();
+        for (int i = 0; i < trees.size(); i++) {
+            int logs = trees.get(i).count(logBlock);
+            helper.assertTrue(logs >= 3, sapling + " grows at least three logs, got " + logs);
+            helper.assertValueEqual(count(samples.get(i), log), logs,
+                    "every tree of " + sapling + " gives all its logs");
+            logCounts.add(logs);
         }
         List<ItemStack> cycle = new ArrayList<>();
         harvest.roll(helper.getLevel(), helper.absolutePos(PLOT), RandomSource.create(2), cycle::add);
-        helper.assertValueEqual(count(cycle, log), logs, "a cycle of " + sapling + " is one whole tree");
+        helper.assertTrue(logCounts.contains(count(cycle, log)), "a cycle of " + sapling + " is one whole tree");
+    }
+
+    /** The trees the server's cache keeps for {@code sapling}; fails when there are none. */
+    private static List<TreeShape> trees(GameTestHelper helper, Block sapling) {
+        List<TreeShape> trees = TreeCache.of(helper.getLevel().getServer())
+                .get(BuiltInRegistries.BLOCK.getKey(sapling));
+        if (trees == null) {
+            throw new GameTestAssertException("no trees kept for " + sapling);
+        }
+        return trees;
     }
 
     /** Each shipped no-age plant has its table; sugar cane gives two canes a cycle. */
@@ -233,10 +261,9 @@ public final class HarvestGameTests {
         Harvests.clear();
         int before = Harvests.growths();
         harvest(helper, Blocks.ACACIA_SAPLING);
-        helper.assertValueEqual(Harvests.growths(), before + 1, "the first culture grows the tree");
+        helper.assertValueEqual(Harvests.growths(), before + TreeGrowth.TREES, "the first culture grows the trees");
         helper.assertTrue(fresh.isDirty(), "a growth marks the cache for saving");
-        TreeShape grown = fresh.get(acacia);
-        helper.assertTrue(grown != null, "the tree is kept");
+        helper.assertTrue(fresh.get(acacia) != null, "the trees are kept");
 
         DynamicOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = TreeCache.CODEC.encodeStart(ops, fresh).getOrThrow();
@@ -245,21 +272,23 @@ public final class HarvestGameTests {
         SavedDataType.set(level.getServer().overworld().getDataStorage(), TreeCache.TYPE, loaded);
         Harvests.clear();
         Harvest again = harvest(helper, Blocks.ACACIA_SAPLING);
-        helper.assertValueEqual(Harvests.growths(), before + 1, "not grown again after the load");
+        helper.assertValueEqual(Harvests.growths(), before + TreeGrowth.TREES, "not grown again after the load");
         helper.assertValueEqual(again.source(), Harvest.Source.TREE, "the loaded tree");
         helper.assertTrue(TreeCache.of(level.getServer()) == loaded, "the loaded cache is the server's");
         helper.succeed();
     }
 
     /**
-     * Growing every vanilla tree loads no chunk and places no block in the real level: the loaded chunk count and the
-     * test's area stay as they were, and no capture is left open.
+     * Growing every vanilla tree loads no chunk and places no block in the real level: the loaded chunk count, the
+     * test's area and the real world where the scratch box lies (the column at 0, 0, which the scratch coordinates
+     * would write to) stay as they were.
      */
     private static void leavesLevelAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SavedDataType.set(level.getServer().overworld().getDataStorage(), TreeCache.TYPE, new TreeCache());
         Harvests.clear();
         List<BlockState> area = area(helper);
+        List<BlockState> scratchColumn = scratchColumn(level);
         int chunks = level.getChunkSource().getLoadedChunksCount();
         int before = Harvests.growths();
         for (Block sapling : new Block[]{Blocks.OAK_SAPLING, Blocks.SPRUCE_SAPLING, Blocks.BIRCH_SAPLING,
@@ -267,10 +296,188 @@ public final class HarvestGameTests {
                 Blocks.CHERRY_SAPLING, Blocks.AZALEA, Blocks.FLOWERING_AZALEA}) {
             helper.assertTrue(harvest(helper, sapling).supported(), sapling + " grows");
         }
-        helper.assertValueEqual(Harvests.growths(), before + 10, "every tree grown");
+        helper.assertTrue(Harvests.growths() >= before + 10 * TreeGrowth.TREES, "every tree grown (and retries)");
         helper.assertValueEqual(level.getChunkSource().getLoadedChunksCount(), chunks, "no chunk loaded");
         helper.assertValueEqual(area(helper), area, "no block placed in the test's area");
-        helper.assertFalse(TreeCapture.active(), "no capture left open");
+        helper.assertValueEqual(scratchColumn(level), scratchColumn, "the real world at the scratch box unchanged");
+        helper.succeed();
+    }
+
+    /**
+     * The real world's blocks in the column at 0, 0 from y 60 to 140, where the scratch box's coordinates lie; empty
+     * when that chunk is not loaded (then it must stay unloaded: the list stays empty).
+     */
+    private static List<BlockState> scratchColumn(ServerLevel level) {
+        List<BlockState> out = new ArrayList<>();
+        if (level.getChunkSource().getChunkNow(0, 0) == null) {
+            return out;
+        }
+        for (int y = 60; y < 140; y++) {
+            for (int x = -2; x <= 2; x++) {
+                out.add(level.getBlockState(new BlockPos(x, y, 0)));
+            }
+        }
+        return out;
+    }
+
+    /** Oak's sixteen trees are not all alike (the fancy oak among them), and cycles spread over them. */
+    private static void treeVariants(GameTestHelper helper) {
+        Harvest oak = harvest(helper, Blocks.OAK_SAPLING);
+        Set<Integer> grown = new HashSet<>();
+        for (TreeShape tree : trees(helper, Blocks.OAK_SAPLING)) {
+            grown.add(tree.count(Blocks.OAK_LOG));
+        }
+        helper.assertTrue(grown.size() > 1, "oaks of different sizes, got " + grown);
+        Set<ResourceLocation> features = new HashSet<>();
+        for (TreeShape tree : trees(helper, Blocks.OAK_SAPLING)) {
+            features.add(tree.feature());
+        }
+        helper.assertTrue(features.contains(ResourceLocation.withDefaultNamespace("oak")), "plain oaks among them");
+        Set<Integer> cycles = new HashSet<>();
+        RandomSource random = RandomSource.create(6);
+        for (int i = 0; i < 200; i++) {
+            List<ItemStack> cycle = new ArrayList<>();
+            oak.roll(helper.getLevel(), helper.absolutePos(PLOT), random, cycle::add);
+            cycles.add(count(cycle, Items.OAK_LOG));
+        }
+        helper.assertTrue(cycles.size() > 1, "cycles yield different trees, got " + cycles);
+        helper.succeed();
+    }
+
+    /** A kept tree whose feature changed (another fingerprint, as after a pack update) is grown again. */
+    private static void regrowsChangedFeature(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ResourceLocation birch = BuiltInRegistries.BLOCK.getKey(Blocks.BIRCH_SAPLING);
+        harvest(helper, Blocks.BIRCH_SAPLING);
+        TreeCache cache = TreeCache.of(level.getServer());
+        List<TreeShape> kept = trees(helper, Blocks.BIRCH_SAPLING);
+        int before = Harvests.growths();
+        Harvests.clear();
+        harvest(helper, Blocks.BIRCH_SAPLING);
+        helper.assertValueEqual(Harvests.growths(), before, "unchanged trees are not grown again");
+        List<TreeShape> stale = new ArrayList<>();
+        for (TreeShape tree : kept) {
+            stale.add(new TreeShape(tree.feature(), tree.fingerprint() + 1, tree.blocks()));
+        }
+        cache.put(birch, stale);
+        Harvests.clear();
+        harvest(helper, Blocks.BIRCH_SAPLING);
+        helper.assertValueEqual(Harvests.growths(), before + TreeGrowth.TREES, "changed trees grow again");
+        helper.assertValueEqual(trees(helper, Blocks.BIRCH_SAPLING), kept, "the same trees as before");
+        helper.succeed();
+    }
+
+    /**
+     * The scratch level contains what a feature does: one that asks for the server level, the chunk source or a chunk
+     * fails, as do one that writes outside the box, one that writes too many blocks, one that recurses past the stack
+     * and one that loops; none of them reaches the real world, and a feature that behaves grows.
+     */
+    private static void scratchGuards(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockState> scratchColumn = scratchColumn(level);
+        int chunks = level.getChunkSource().getLoadedChunksCount();
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        guard(helper, "server level", TreeGrowth.Result.THREW,
+                scratch -> scratch.getLevel().setBlock(new BlockPos(0, 64, 0), log, 3));
+        guard(helper, "chunk source", TreeGrowth.Result.THREW, scratch -> scratch.getChunkSource() != null);
+        guard(helper, "chunk", TreeGrowth.Result.THREW, scratch -> scratch.getChunk(new BlockPos(0, 64, 0))
+                .setBlockState(new BlockPos(0, 64, 0), log, false) != null);
+        guard(helper, "spill", TreeGrowth.Result.SPILLED, scratch -> {
+            scratch.setBlock(new BlockPos(0, 64, 0), log, 3);
+            scratch.setBlock(new BlockPos(1000, 64, 0), log, 3);
+            return true;
+        });
+        guard(helper, "overflow", TreeGrowth.Result.OVERFLOWED, scratch -> {
+            for (int y = 64; y < 80; y++) {
+                for (int x = -48; x <= 48; x++) {
+                    for (int z = -48; z <= 48; z++) {
+                        scratch.setBlock(new BlockPos(x, y, z), log, 3);
+                    }
+                }
+            }
+            return true;
+        });
+        guard(helper, "recursion", TreeGrowth.Result.THREW, HarvestGameTests::recurse);
+        guard(helper, "loop", TreeGrowth.Result.TOO_MANY_STEPS, scratch -> {
+            BlockPos pos = new BlockPos(0, 64, 0);
+            while (scratch.getBlockState(pos).isAir()) {
+                // a feature that waits for a block that never comes
+            }
+            return true;
+        });
+        guard(helper, "a log", TreeGrowth.Result.GROWN, scratch -> scratch.setBlock(new BlockPos(0, 64, 0), log, 3));
+        helper.assertValueEqual(level.getChunkSource().getLoadedChunksCount(), chunks, "no chunk loaded");
+        helper.assertValueEqual(scratchColumn(level), scratchColumn, "the real world at the scratch box unchanged");
+        helper.succeed();
+    }
+
+    /** Recurses until the stack ends, unless the block at the origin is a log (it never is). */
+    private static boolean recurse(WorldGenLevel scratch) {
+        if (scratch.getBlockState(BlockPos.ZERO.above(64)).is(Blocks.OAK_LOG)) {
+            return true;
+        }
+        return recurse(scratch);
+    }
+
+    private static void guard(GameTestHelper helper, String name, TreeGrowth.Result expected,
+            Predicate<WorldGenLevel> body) {
+        ConfiguredFeature<?, ?> feature = new ConfiguredFeature<>(
+                new Feature<NoneFeatureConfiguration>(NoneFeatureConfiguration.CODEC) {
+                    @Override
+                    public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
+                        return body.test(context.level());
+                    }
+                }, NoneFeatureConfiguration.INSTANCE);
+        TreeGrowth.Growth growth = TreeGrowth.grow(helper.getLevel(), Blocks.OAK_SAPLING,
+                MaxtechFarms.id(name.replace(' ', '_')), 0, feature, RandomSource.create(7));
+        helper.assertValueEqual(growth.result(), expected, "a feature doing " + name);
+        helper.assertValueEqual(growth.shape() != null, expected == TreeGrowth.Result.GROWN, "a tree for " + name);
+    }
+
+    /**
+     * Only a sapling block's or the azalea's tree grower is grown: another bonemealable block in
+     * {@code #minecraft:saplings} (glow lichen, by the test pack) is not supported, and nothing of it runs.
+     */
+    private static void onlyTreeGrowers(GameTestHelper helper) {
+        helper.assertTrue(Blocks.GLOW_LICHEN.defaultBlockState().is(BlockTags.SAPLINGS), "glow lichen is tagged");
+        helper.assertTrue(TreeGrowth.grower(Blocks.GLOW_LICHEN) == null, "no tree grower for glow lichen");
+        helper.assertTrue(TreeGrowth.grower(Blocks.OAK_SAPLING) == TreeGrower.OAK, "the oak sapling's grower");
+        helper.assertTrue(TreeGrowth.grower(Blocks.FLOWERING_AZALEA) == TreeGrower.AZALEA, "the azalea's grower");
+        int before = Harvests.growths();
+        Harvest lichen = harvest(helper, Blocks.GLOW_LICHEN);
+        helper.assertValueEqual(lichen.reason().orElse(null), Harvest.Reason.NO_TREE, "glow lichen grows no tree");
+        helper.assertValueEqual(Harvests.growths(), before, "nothing grown");
+        helper.succeed();
+    }
+
+    /** A cycle's stacks never pass their item's max stack size: a table's 100 sticks come as 64 and 36. */
+    private static void stacksFit(GameTestHelper helper) {
+        Map<ResourceLocation, HarvestTable> original = HarvestTables.all();
+        Map<ResourceLocation, HarvestTable> with = new HashMap<>(original);
+        ResourceLocation carrots = BuiltInRegistries.BLOCK.getKey(Blocks.CARROTS);
+        with.put(carrots, new HarvestTable(carrots,
+                List.of(new HarvestDrop(BuiltInRegistries.ITEM.getKey(Items.STICK), 100, 100, SuccessCurve.CERTAIN))));
+        HarvestTables.set(with);
+        List<ItemStack> sticks = new ArrayList<>();
+        try {
+            harvest(helper, Blocks.CARROTS).roll(helper.getLevel(), helper.absolutePos(PLOT), RandomSource.create(8),
+                    sticks::add);
+        } finally {
+            HarvestTables.set(original);
+        }
+        helper.assertValueEqual(sticks.size(), 2, "two stacks");
+        helper.assertValueEqual(count(sticks, Items.STICK), 100, "all the sticks");
+        for (Block sapling : new Block[]{Blocks.DARK_OAK_SAPLING, Blocks.MANGROVE_PROPAGULE, Blocks.JUNGLE_SAPLING}) {
+            Harvest tree = harvest(helper, sapling);
+            RandomSource random = RandomSource.create(9);
+            for (int i = 0; i < 32; i++) {
+                List<ItemStack> cycle = new ArrayList<>();
+                tree.roll(helper.getLevel(), helper.absolutePos(PLOT), random, cycle::add);
+                for (ItemStack stack : cycle) {
+                    helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(), "a fitting stack " + stack);
+                }
+            }
+        }
         helper.succeed();
     }
 

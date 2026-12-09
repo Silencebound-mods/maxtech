@@ -57,27 +57,24 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   NbtAccounter.unlimitedHeap()).getCompound("data")`, unwrapping `port_value` as `SavedDataType.load` does; never through
   the storage, which would cache and later save it.
 - `UUIDUtil.CODEC_SET` (a `Codec<Set<UUID>>`) exists on 1.21.1 (compiled against it).
-- Growing a tree away from the world (Farms FM5 item 2; 21.1.268 sources, `harvest_*` GameTests): `TreeGrower`'s
-  feature keys and pickers are private and `SaplingBlock.treeGrower` is protected, but `TreeGrower.growTree` posts
-  NeoForge's `BlockGrowFeatureEvent` (`EventHooks.fireBlockGrowFeature`) before it changes any block: first for the 2x2
-  tree when the grower has one (even without four saplings), then for the single tree. `setFeature((Holder) null)`
-  (cast: it is overloaded with a `ResourceKey`) skips the 2x2 placement and goes on to the single tree; for the single
-  tree a null feature or a cancel returns false with no block changed. `SaplingBlock.performBonemeal` -> `advanceTree`
-  only sets stage 1 at stage 0 and grows at stage 1; `AzaleaBlock.performBonemeal` calls `TreeGrower.AZALEA.growTree`
-  directly. `Level.getBlockState`/`getFluidState`/`setBlock`/`getBlockEntity` return void air, empty fluid, false or null
-  outside the build height without touching a chunk, so a capture at a position below `getMinBuildHeight()` loads and
-  changes nothing. `ConfiguredFeature.place(WorldGenLevel, ChunkGenerator, RandomSource, BlockPos)` takes any
-  `WorldGenLevel`; implementing the interface needs about 45 methods (no chunk, no `ServerLevel`: `getLevel()` may throw),
-  `new LevelLightEngine(getter, false, false)` with a `LightChunkGetter` returning null chunks, `BlackholeTickAccess.emptyLevelList()`
-  for ticks and `new BiomeManager(this, seed)`. The vanilla tree features, decorators, trunk, foliage and root placers
-  never call `getLevel()`, `getChunk` or `getServer()` (only `BeehiveDecorator` reads a block entity); every vanilla
-  sapling grows into such a level. `StemBlock`'s and `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it
-  as `"fruit"`. `LootTable.getRandomItems(LootParams, RandomSource)` applies global loot modifiers and returns a new list.
-
-## The shim layer
-
-Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `farms.shim` and the `neoforge.shim` ones) that give 1.21.1 the class and method names of 26.1. Example: NeoForge's transfer api, which 1.21.1 lacks, is vendored under `lib.shim.transfer` and shipped as a nested LGPL-2.1 jar (`lib/common/NOTICE-transfer.md`). Code written for 26.1 then compiles unchanged, and the later move to 26.1 stays small.
-
+- Growing a tree away from the world (Farms FM5 item 2; 21.1.268 sources, `harvest_*` GameTests): `TreeGrower` is
+  `final`; its feature keys (`tree`, `secondaryTree`, `megaTree`, `secondaryMegaTree`, `Optional<ResourceKey>`) and
+  `secondaryChance` are private, and `SaplingBlock.treeGrower` is protected. `SaplingBlock.CODEC` encodes the grower as
+  its name (`"tree": "oak"`), which `TreeGrower.CODEC.parse` turns back into the instance; `AzaleaBlock` always uses
+  `TreeGrower.AZALEA`. Reflection on the private fields by Mojang's names works at runtime (`setAccessible`, seen in
+  the GameTest server). Vanilla picks `secondaryTree` when `random.nextFloat() < secondaryChance` (oak 0.1, mangrove
+  0.85); `RandomSource.create(seed)` gives nearly the same first float for neighbouring seeds, so mix the seeds
+  (`HashCommon.mix`). `tall_mangrove` sometimes places nothing (returns false). `growTree` posts NeoForge's
+  `BlockGrowFeatureEvent` before it changes a block (2x2 tree first, then the single one). `Level.getBlockState`/`setBlock`
+  return void air or false outside the build height without touching a chunk. `ConfiguredFeature.place(WorldGenLevel,
+  ChunkGenerator, RandomSource, BlockPos)` takes any `WorldGenLevel`; implementing the interface needs about 45 methods
+  (no chunk, no `ServerLevel`: `getLevel()` may throw), `new LevelLightEngine(getter, false, false)` with a
+  `LightChunkGetter` returning null chunks, `BlackholeTickAccess.emptyLevelList()` and `new BiomeManager(this, seed)`.
+  The vanilla tree features, decorators and placers never call `getLevel()`, `getChunk` or `getServer()`. A
+  `StackOverflowError` thrown inside a feature and not caught crashes the server tick loop. `ConfiguredFeature.DIRECT_CODEC`
+  encodes a feature with `RegistryOps.create(JsonOps.INSTANCE, registryAccess)`. `StemBlock`'s and
+  `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it as `"fruit"`. `LootTable.getRandomItems(LootParams,
+  RandomSource)` applies global loot modifiers and returns a new list.
 - New code may call shim names; it follows the 26.1 API shape.
 - Never put new logic in a shim. A shim only adapts a 1.21.1 API to a 26.1 name; behaviour and features go in the normal packages.
 - Error Prone, NullAway, `-Werror`, doclint and the api Javadoc check skip the shim packages. Don't copy their style.

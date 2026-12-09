@@ -55,7 +55,8 @@ import org.jspecify.annotations.Nullable;
  * feature that reaches far cannot grow past it. It holds no level, chunk, chunk source or saved data of the server:
  * {@link #getLevel}, {@link #getChunkSource} and a {@link #getChunk} that must return a chunk throw, so a feature that
  * needs the real world fails the growth instead of touching it. Registries and the dimension type are the server's,
- * read only. No ticks, entities, block entities, light, sounds or particles. Server thread only, one growth at a time.
+ * read only. More than {@link #MAX_STEPS} block reads and writes throw {@link Exhausted}, so a looping feature ends. No
+ * ticks, entities, block entities, light, sounds or particles. Server thread only, one growth at a time.
  */
 final class ScratchLevel implements WorldGenLevel {
     /** The y the tree grows from; the ground is below it. */
@@ -68,6 +69,11 @@ final class ScratchLevel implements WorldGenLevel {
     private static final int HEIGHT = 384;
     /** Most blocks the level keeps; a feature that writes more fails the growth ({@link #overflowed}). */
     static final int MAX_BLOCKS = 65_536;
+    /**
+     * Most block reads and writes one growth may make; past it the level throws {@link Exhausted}, so a feature that
+     * loops cannot hold the server thread. A vanilla tree makes a few thousand.
+     */
+    static final int MAX_STEPS = 4_000_000;
 
     private final RegistryAccess registries;
     private final DimensionType dimension;
@@ -81,6 +87,7 @@ final class ScratchLevel implements WorldGenLevel {
     private final LevelLightEngine light;
     private final LevelData data = new Data();
     private int spilled;
+    private int steps;
     private boolean overflowed;
 
     ScratchLevel(RegistryAccess registries, DimensionType dimension, Holder<Biome> biome, long seed,
@@ -131,6 +138,21 @@ final class ScratchLevel implements WorldGenLevel {
         return overflowed;
     }
 
+    private void step() {
+        if (++steps > MAX_STEPS) {
+            throw new Exhausted();
+        }
+    }
+
+    /** A growth read or wrote more than {@link #MAX_STEPS} times. */
+    static final class Exhausted extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        Exhausted() {
+            super("a scratch level allows " + MAX_STEPS + " block reads and writes", null, false, false);
+        }
+    }
+
     /** Sets {@code state} at {@code pos} without any update, as the ground or a sapling before a growth. */
     void put(BlockPos pos, BlockState state) {
         setBlock(pos, state, Block.UPDATE_NONE, 0);
@@ -138,6 +160,7 @@ final class ScratchLevel implements WorldGenLevel {
 
     @Override
     public BlockState getBlockState(BlockPos pos) {
+        step();
         if (!inside(pos)) {
             return Blocks.VOID_AIR.defaultBlockState();
         }
@@ -165,6 +188,7 @@ final class ScratchLevel implements WorldGenLevel {
 
     @Override
     public boolean setBlock(BlockPos pos, BlockState state, int flags, int recursionLeft) {
+        step();
         if (!inside(pos)) {
             spilled++;
             return false;

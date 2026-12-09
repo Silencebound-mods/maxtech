@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.harvest;
 
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -23,10 +24,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * What one cycle of a crop or sapling plot yields ({@link Harvests#get}): a datapack table's drops, the crop block's
  * own loot at full growth, one whole grown tree, or nothing with the reason a screen shows ({@link #line}). Made once
- * per plant and data load and shared by every plot of that plant; {@link #roll} is the lab pass's part and allocates
- * only the stacks it hands out (and, for a crop, what the loot table itself allocates). Server thread only.
+ * per plant and data load and shared by every plot of that plant. {@link #roll} is the lab pass's part: a table or a
+ * tree allocates only the stacks it hands out; a crop keeps its loot parameters per plot position, and vanilla's loot
+ * table still allocates its context and result list on every roll. Server thread only.
  */
 public final class Harvest {
+    /** Most plot positions a crop keeps loot parameters for. */
+    private static final int MAX_PARAMS = 4096;
     /** Where a harvest's drops come from. */
     public enum Source {
         /** A datapack harvest table ({@link HarvestTable}). */
@@ -64,6 +68,9 @@ public final class Harvest {
     private final @Nullable LootTable lootTable;
     /** A tree's pre-rolled yields; one is picked per cycle. */
     private final ItemStack[][] samples;
+    /** A crop's loot parameters by plot position, for {@link #paramsLevel}; cleared when it grows past a cap. */
+    private final Long2ObjectOpenHashMap<LootParams> params = new Long2ObjectOpenHashMap<>();
+    private @Nullable ServerLevel paramsLevel;
 
     private Harvest(ResourceLocation plant, Source source, @Nullable Reason reason, @Nullable HarvestTable table,
             @Nullable BlockState lootState, @Nullable LootTable lootTable, ItemStack[][] samples) {
@@ -141,9 +148,10 @@ public final class Harvest {
     }
 
     /**
-     * Rolls one cycle's yield into {@code out}, each stack a fresh one the caller owns: a table's drops by their chance
-     * and count, a crop's loot table at full growth as if broken by hand at {@code at}, or one of a tree's pre-rolled
-     * whole trees. An unsupported harvest yields nothing.
+     * Rolls one cycle's yield into {@code out}, each stack a fresh one the caller owns and never above its item's max
+     * stack size (a tree's logs come as several stacks): a table's drops by their chance and count, a crop's loot table
+     * at full growth as if broken by hand at {@code at}, or one of a tree's pre-rolled whole trees. An unsupported
+     * harvest yields nothing.
      */
     public void roll(ServerLevel level, BlockPos at, RandomSource random, Consumer<ItemStack> out) {
         switch (source) {
@@ -153,7 +161,7 @@ public final class Harvest {
                 if (samples.length > 0) {
                     ItemStack[] sample = samples[samples.length == 1 ? 0 : random.nextInt(samples.length)];
                     for (ItemStack stack : sample) {
-                        out.accept(stack.copy());
+                        split(stack, stack.getCount(), out);
                     }
                 }
             }
@@ -179,17 +187,39 @@ public final class Harvest {
             }
             int spread = drop.max() - drop.min() + 1;
             int count = spread > 1 ? drop.min() + random.nextInt(spread) : drop.min();
-            out.accept(new ItemStack(item, count));
+            split(new ItemStack(item), count, out);
         }
     }
 
+    /** Hands out {@code count} of {@code stack}'s item in stacks no larger than its max stack size. */
+    private static void split(ItemStack stack, int count, Consumer<ItemStack> out) {
+        int max = Math.max(1, stack.getMaxStackSize());
+        int left = count;
+        while (left > 0) {
+            int part = Math.min(max, left);
+            out.accept(stack.copyWithCount(part));
+            left -= part;
+        }
+    }
+
+    // The level is compared by identity: the parameters hold it.
+    @SuppressWarnings("ReferenceEquality")
     private void rollCrop(ServerLevel level, BlockPos at, RandomSource random, Consumer<ItemStack> out) {
         BlockState state = lootState;
         LootTable loot = lootTable;
         if (state == null || loot == null) {
             return;
         }
-        for (ItemStack stack : loot.getRandomItems(params(level, at, state), random)) {
+        if (paramsLevel != level || params.size() >= MAX_PARAMS) {
+            params.clear();
+            paramsLevel = level;
+        }
+        LootParams cached = params.get(at.asLong());
+        if (cached == null) {
+            cached = params(level, at, state);
+            params.put(at.asLong(), cached);
+        }
+        for (ItemStack stack : loot.getRandomItems(cached, random)) {
             if (!stack.isEmpty()) {
                 out.accept(stack);
             }

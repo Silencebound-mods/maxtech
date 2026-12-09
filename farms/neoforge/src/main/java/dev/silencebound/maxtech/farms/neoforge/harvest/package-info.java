@@ -1,4 +1,4 @@
-/** Loader glue for the harvest tables: the datapack loader and the tree capture's grow-feature listener. */
+/** Loader glue for the harvest tables: the datapack loader. */
 @NullMarked
 package dev.silencebound.maxtech.farms.neoforge.harvest;
 
