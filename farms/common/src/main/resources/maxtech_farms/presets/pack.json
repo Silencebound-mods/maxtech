@@ -87,6 +87,7 @@
   "traits.growthPercentAt10": 55,
   "traits.strengthPercentAt10": 64,
   "limits.maxVatsPerLab": 0,
+  "limits.maxPlotsPerLab": 0,
   "limits.minCycleSeconds": 0,
   "limits.yieldMultiplier": 1.0,
   "limits.xpDrops": false,

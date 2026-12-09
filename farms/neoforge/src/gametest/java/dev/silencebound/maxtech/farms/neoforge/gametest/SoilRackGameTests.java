@@ -2,7 +2,17 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.material.MineralBed;
+import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
+import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.lib.api.research.Research;
+import dev.silencebound.maxtech.lib.api.research.ResearchState;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import net.minecraft.world.level.chunk.LevelChunk;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
@@ -23,7 +33,9 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -82,7 +94,22 @@ public final class SoilRackGameTests {
             Map.entry("soil_rack_save_mid_cycle",
                     new Test(SoilRackGameTests::saveMidCycle, SMALL, SUCCEED, SUCCEED_VALUES)),
             Map.entry("soil_rack_drop_keeps_contents",
-                    new Test(SoilRackGameTests::dropKeepsContents, SMALL, SUCCEED, SUCCEED_VALUES)));
+                    new Test(SoilRackGameTests::dropKeepsContents, SMALL, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("soil_rack_raised_cap_forms",
+                    new Test(SoilRackGameTests::raisedCapForms, SMALL, SUCCEED + ";crops.maxPlotsPerRack",
+                            SUCCEED_VALUES + ";1")),
+            Map.entry("soil_rack_moved_tray_leaves_lab",
+                    new Test(SoilRackGameTests::movedTrayLeavesLab, SMALL, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("soil_rack_research_gates",
+                    new Test(SoilRackGameTests::researchGates, SMALL, SUCCEED + ";research.mode",
+                            SUCCEED_VALUES + ";tree")),
+            Map.entry("soil_rack_full_output_pauses",
+                    new Test(SoilRackGameTests::fullOutputPauses, SMALL, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("soil_rack_batch_card", new Test(SoilRackGameTests::batchCard, SMALL, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("soil_rack_controller_reload",
+                    new Test(SoilRackGameTests::controllerReload, SMALL, SUCCEED, SUCCEED_VALUES)),
+            Map.entry("soil_rack_plots_limit", new Test(SoilRackGameTests::plotsLimit, SMALL,
+                    "limits.maxPlotsPerLab;limits.maxVatsPerLab", "1;1")));
 
     private SoilRackGameTests() {
     }
@@ -316,6 +343,217 @@ public final class SoilRackGameTests {
         helper.assertTrue(placedController.isFormed() && placed.rack() == placedController,
                 "the placed tray is in the rack");
         helper.succeed();
+    }
+
+    /**
+     * A rack over a plot cap of one stays unformed and out of the lab; raising the cap in the config forms it and the
+     * lab takes and rolls its plots, with no block event.
+     */
+    private static void raisedCapForms(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        withPlant(placeTray(helper, TRAY.east()), Blocks.WHEAT, SpecimenKind.CROP);
+        SoilRackControllerBlockEntity controller = controller(helper, CONTROLLER);
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            helper.assertValueEqual(controller.result(), RackScan.Result.TOO_MANY_PLOTS, "two plots over a cap of one");
+            helper.assertValueEqual(lab(helper).specimenCount(), 0, "no plots in the lab");
+            Map<String, Object> raised = new HashMap<>(FarmsConfigEnvironment.BASE);
+            raised.put("success.curve", "1=100");
+            raised.put("success.maxPercent", 100);
+            raised.put("crops.maxPlotsPerRack", 256);
+            FarmsServerConfig.setTestOverrides(raised);
+        }).thenWaitUntil(() -> helper.assertValueEqual(lab(helper).specimenCount(), 2, "the lab took the plots"))
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 2L, "both rolled"))
+                .thenSucceed();
+    }
+
+    /**
+     * A tray that another rack takes leaves its old rack's lab: blocks written without block events cut the tray off
+     * from the lab's rack and join it to a second controller; when that rack forms, the first lab looks again and drops
+     * the plot, so no two labs roll it.
+     */
+    private static void movedTrayLeavesLab(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        BlockPos link = new BlockPos(4, 1, 1);
+        BlockPos far = new BlockPos(5, 1, 1);
+        BlockPos gap = new BlockPos(5, 1, 2);
+        BlockPos second = new BlockPos(5, 1, 3);
+        helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+        helper.setBlock(link, SoilRackContent.RACK_POST.get());
+        SoilTrayBlockEntity plot = withPlant(placeTray(helper, far), Blocks.WHEAT, SpecimenKind.CROP);
+        helper.setBlock(second, SoilRackContent.CONTROLLER.get());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(lab(helper).specimenCount(), 1, "the plot joined the lab"))
+                .thenExecute(() -> {
+                    writeWithoutEvents(helper, link, Blocks.AIR);
+                    writeWithoutEvents(helper, gap, SoilRackContent.RACK_POST.get());
+                    SoilRackControllerBlockEntity other = controller(helper, second);
+                    other.rescanNow();
+                    helper.assertTrue(plot.rack() == other, "the second rack took the tray");
+                }).thenWaitUntil(() -> helper.assertValueEqual(lab(helper).specimenCount(), 0, "the lab let it go"))
+                .thenSucceed();
+    }
+
+    /** Sets a block in its chunk section directly, as a structure or another mod might: no block events. */
+    private static void writeWithoutEvents(GameTestHelper helper, BlockPos pos, Block block) {
+        BlockPos at = helper.absolutePos(pos);
+        LevelChunk chunk = helper.getLevel().getChunkAt(at);
+        chunk.getSection(chunk.getSectionIndex(at.getY())).setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15,
+                block.defaultBlockState());
+    }
+
+    /**
+     * With research on and the owner's team lacking the Crops gates: a Nether plant idles with a research line in
+     * enriched medium, a speed III and a batch I card count nothing and Boost runs Normal; once the team has them the
+     * plot rolls, the cards count and the rack boosts.
+     */
+    private static void researchGates(GameTestHelper helper) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.ENRICHED, 4000, 50_000);
+        SoilTrayBlockEntity wart = rackWith(helper, Blocks.NETHER_WART, SpecimenKind.CROP);
+        SoilRackControllerBlockEntity controller = controller(helper, CONTROLLER);
+        UUID owner = UUID.randomUUID();
+        controller.setOwner(GelVat.ownedBy(owner));
+        controller.insertCard(UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 3));
+        controller.insertCard(UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
+        controller.setRateMode(RateMode.BOOST);
+        helper.assertValueEqual(controller.chosenRate(), RateMode.NORMAL, "an unresearched rate is refused");
+        controller.setChosenRate(RateMode.BOOST);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(lab(helper).specimenCount() == 1, "joined"))
+                .thenIdle(2 * cropCycle() + 5).thenExecute(() -> {
+                    helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.NEEDS_RESEARCH, "the status");
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "cycles paid");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 4000L, "nutrient");
+                    helper.assertValueEqual(controller.speedPercent(), 100, "speed of a locked card");
+                    helper.assertValueEqual(controller.kills(), 1, "rolls of a locked card");
+                    helper.assertValueEqual(controller.rateMode(), RateMode.NORMAL, "a locked rate runs Normal");
+                    ResearchState team = Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, owner);
+                    helper.assertValueEqual(Research.grant(team, MaxtechFarms.id("test/crop_gates")),
+                            Research.Result.DONE, "granting the crop gates");
+                }).thenWaitUntil(() -> helper.assertTrue(RollGameTests.rolls(helper).rolled() >= 1, "the wart rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.RUNNING, "the status");
+                    helper.assertTrue(controller.speedPercent() > 100, "the speed card counts");
+                    helper.assertValueEqual(controller.kills(), 2, "the batch card counts");
+                    helper.assertValueEqual(controller.rateMode(), RateMode.BOOST, "the rack boosts");
+                }).thenSucceed();
+    }
+
+    /**
+     * A full hub output pauses the rack: no cycle is paid over two cycles and the plot says so; taking stone out wakes
+     * the lab and the plot rolls at once.
+     */
+    private static void fullOutputPauses(GameTestHelper helper) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.SAMPLER; slot++) {
+            hub.storage().slots().set(slot, new ItemStack(Items.STONE, 64));
+        }
+        SoilTrayBlockEntity plot = rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(RollGameTests.rolls(helper).isPaused(), "the lab paused"))
+                .thenIdle(2 * cropCycle() + 5).thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "cycles while paused");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "nutrient while paused");
+                    helper.assertValueEqual(hub.energy().stored(), 5000L, "MU while paused");
+                    helper.assertValueEqual(PlotStatus.of(plot), PlotStatus.PAUSED, "the status");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.OUTPUT_FIRST + 2; slot++) {
+                            hub.storage().itemHandler().extract(slot, ItemResource.of(Items.STONE), 64, transaction);
+                        }
+                        transaction.commit();
+                    }
+                }).thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "rolled once room opened");
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.WHEAT), 1, "wheat in the freed slot");
+                }).thenSucceed();
+    }
+
+    /** A batch I card rolls the harvest twice per cycle, for twice the nutrient and MU; only what moved counts. */
+    private static void batchCard(GameTestHelper helper) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        SoilRackControllerBlockEntity controller = controller(helper, CONTROLLER);
+        controller.insertCard(UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1));
+        helper.assertValueEqual(controller.kills(), 2, "rolls per cycle");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.WHEAT), 2, "two rolls' wheat in the hub");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            1000 - 2 * FarmsServerConfig.cropsNutrientPerCycle(), "twice the nutrient");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - 2 * FarmsServerConfig.cropsMuPerCycle(),
+                            "twice the MU");
+                }).thenSucceed();
+    }
+
+    /**
+     * A controller unloaded with its chunk lets its trays go; loaded again from its save it keeps its cards, rate and
+     * owner, forms the rack again and the lab rolls the plot.
+     */
+    private static void controllerReload(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 1000, 5000);
+        SoilTrayBlockEntity plot = rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        SoilRackControllerBlockEntity controller = controller(helper, CONTROLLER);
+        ItemStack card = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1);
+        controller.insertCard(card);
+        controller.setChosenRate(RateMode.BOOST);
+        UUID owner = UUID.randomUUID();
+        controller.setOwner(GelVat.ownedBy(owner));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(lab(helper).specimenCount(), 1, "the plot joined"))
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    CompoundTag saved = controller.saveWithFullMetadata(level.registryAccess());
+                    controller.onChunkUnloaded();
+                    helper.assertTrue(plot.rack() == null, "an unloaded controller lets its trays go");
+                    helper.assertFalse(plot.isAlive(), "the plot does not roll without its controller");
+                    BlockEntity loaded = BlockEntity.loadStatic(controller.getBlockPos(), controller.getBlockState(),
+                            saved, level.registryAccess());
+                    if (!(loaded instanceof SoilRackControllerBlockEntity again)) {
+                        throw new GameTestAssertException("the controller did not load");
+                    }
+                    level.setBlockEntity(again);
+                    again.onLoad();
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(again.slots().stack(0), card), "the card");
+                    helper.assertValueEqual(again.chosenRate(), RateMode.BOOST, "the rate");
+                    helper.assertValueEqual(again.ownerRecord().owner(), owner, "the owner");
+                }).thenWaitUntil(() -> {
+                    helper.assertTrue(plot.rack() == controller(helper, CONTROLLER), "the rack formed again");
+                    helper.assertTrue(RollGameTests.rolls(helper).rolled() >= 1, "the plot rolled");
+                }).thenSucceed();
+    }
+
+    /**
+     * With at most one plot and one vat per lab: the older plot rolls, the newer one shows the lab full, and a mineral
+     * vat placed after both still rolls, since vats and plots have their own limits.
+     */
+    private static void plotsLimit(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 4000, 50_000);
+        SoilTrayBlockEntity older = rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        SoilTrayBlockEntity newer = withPlant(placeTray(helper, TRAY.east()), Blocks.WHEAT, SpecimenKind.CROP);
+        MineralVatBlockEntity vat = MineralVatGameTests.mineralVat(helper, RollGameTests.VAT_2, MineralBed.PHOSPHORITE);
+        older.setPlacedAt(0);
+        newer.setPlacedAt(1);
+        vat.setPlacedAt(2);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(lab(helper).specimenCount(), 3, "both plots and the vat"))
+                .thenExecute(() -> {
+                    LabNetwork lab = lab(helper);
+                    helper.assertFalse(lab.isOverVatLimit(older), "the older plot is within the plot limit");
+                    helper.assertTrue(lab.isOverVatLimit(newer), "the newer plot is over it");
+                    helper.assertFalse(lab.isOverVatLimit(vat), "the vat has its own limit");
+                    helper.assertValueEqual(PlotStatus.of(newer), PlotStatus.LAB_FULL, "the newer plot's status");
+                    long before = RollGameTests.rolls(helper).rolled();
+                    long now = helper.getLevel().getGameTime();
+                    RollGameTests.rolls(helper).setNextRolls(now);
+                    RollGameTests.rolls(helper).runNow(now);
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled() - before, 2L,
+                            "one plot and the vat rolled");
+                }).thenSucceed();
+    }
+
+    private static SoilTrayBlockEntity placeTray(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos, SoilRackContent.SOIL_TRAY.get());
+        return tray(helper, pos);
     }
 
     private static ItemStack breakAndPickUp(GameTestHelper helper, BlockPos pos) {

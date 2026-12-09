@@ -107,6 +107,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
     private static final IntSupplier LIMITS_MAX_VATS;
+    private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier VAT_MAX_SIZE;
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
@@ -349,6 +350,10 @@ public final class FarmsServerConfig {
         LIMITS_MAX_VATS = BUILDER
                 .comment("Server limit, off at 0: most gel vats one lab rolls; further vats show that the lab is full.")
                 .defineInRange("maxVatsPerLab", CONFIG.intDefault("limits.maxVatsPerLab"), 0, 100_000);
+        LIMITS_MAX_PLOTS = BUILDER.comment(
+                "Server limit, off at 0: most soil rack plots one lab rolls, all racks together; further plots show that"
+                        + " the lab is full. Gel and mineral vats count against maxVatsPerLab instead.")
+                .defineInRange("maxPlotsPerLab", CONFIG.intDefault("limits.maxPlotsPerLab"), 0, 100_000);
         LIMITS_MIN_CYCLE_SECONDS = BUILDER
                 .comment("Server limit, off at 0: shortest gel vat cycle in seconds, whatever the upgrades and Boost.")
                 .defineInRange("minCycleSeconds", CONFIG.intDefault("limits.minCycleSeconds"), 0, 3600);
@@ -543,6 +548,11 @@ public final class FarmsServerConfig {
     /** The default of {@code vat.maxSize}, whatever this game's config says. */
     public static int vatMaxSizeDefault() {
         return CONFIG.intDefault("vat.maxSize");
+    }
+
+    /** Most soil rack plots one lab rolls ({@code limits.maxPlotsPerLab}); 0 is no limit. */
+    public static int limitsMaxPlotsPerLab() {
+        return loadedInt(LIMITS_MAX_PLOTS, "limits.maxPlotsPerLab");
     }
 
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */

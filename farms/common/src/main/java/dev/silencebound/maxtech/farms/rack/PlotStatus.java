@@ -18,7 +18,7 @@ public enum PlotStatus implements MenuStatus {
     UNSUPPORTED(Tone.ERROR),
     /** The rack is not joined to a lab with a hub. */
     NO_LAB(Tone.WARN),
-    /** The lab already has the server's most specimen blocks ({@code limits.maxVatsPerLab}); each plot counts. */
+    /** The lab already has the server's most soil rack plots ({@code limits.maxPlotsPerLab}). */
     LAB_FULL(Tone.ERROR),
     /** The team of the rack's owner has not researched growing plants of this medium tier. */
     NEEDS_RESEARCH(Tone.ERROR),

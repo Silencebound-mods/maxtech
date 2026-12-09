@@ -207,6 +207,11 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
     // ---- lab
 
     @Override
+    public boolean isPlot() {
+        return true;
+    }
+
+    @Override
     public boolean isAlive() {
         return alive && !isRemoved() && rack != null;
     }

@@ -46,10 +46,11 @@ import org.jetbrains.annotations.VisibleForTesting;
  * the lab's next pass ({@link LabHubBlockEntity#nextRoll()}). Server thread only.
  * <p>
  * Server limits (Farms PRD 9; all off by default, read once per pass): a lab rolls only its first
- * {@code limits.maxVatsPerLab} specimen blocks, all kinds together; no cycle is shorter than
- * {@code limits.minCycleSeconds}; a success's kills are scaled by {@code limits.yieldMultiplier}
- * ({@link CycleNumbers#yieldBasisPoints}), the cost unchanged; {@code limits.xpDrops} stores each kill's vanilla
- * experience in the hub, and {@code limits.playerKillDrops} off turns the player-kill upgrades off.
+ * {@code limits.maxVatsPerLab} vats, all kinds together, and its first {@code limits.maxPlotsPerLab} soil rack plots;
+ * no cycle is shorter than {@code limits.minCycleSeconds}; a success's kills are scaled by
+ * {@code limits.yieldMultiplier} ({@link CycleNumbers#yieldBasisPoints}), the cost unchanged; {@code limits.xpDrops}
+ * stores each kill's vanilla experience in the hub, and {@code limits.playerKillDrops} off turns the player-kill
+ * upgrades off.
  */
 public final class LabRolls extends ScheduledTask {
     private final LabNetwork lab;
@@ -70,6 +71,8 @@ public final class LabRolls extends ScheduledTask {
     private int normalBelow;
     /** The server limit on specimens per lab, read once per pass. */
     private int maxVats;
+    /** The server limit on soil rack plots per lab, read once per pass. */
+    private int maxPlots;
     private long xpAwarded;
     private long slicesSpent;
     private boolean paused;
@@ -267,6 +270,7 @@ public final class LabRolls extends ScheduledTask {
     /** Reads the server limits for this pass. */
     private void readLimits() {
         maxVats = FarmsServerConfig.limitsMaxVatsPerLab();
+        maxPlots = FarmsServerConfig.limitsMaxPlotsPerLab();
         pass.floorTicks = FarmsServerConfig.limitsMinCycleTicks();
         pass.baseYield = CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier());
         pass.xpDrops = FarmsServerConfig.limitsXpDrops();
@@ -274,14 +278,19 @@ public final class LabRolls extends ScheduledTask {
     }
 
     /**
-     * Fills {@link #rolling} with the lab's specimen blocks, the first {@code limits.maxVatsPerLab} of them whatever
-     * their kind, that are ready to roll; whether there is any.
+     * Fills {@link #rolling} with the lab's specimen blocks that are ready to roll, the first
+     * {@code limits.maxVatsPerLab} vats whatever their kind and the first {@code limits.maxPlotsPerLab} soil rack
+     * plots; whether there is any.
      */
     private boolean collectSpecimens() {
         ObjectArrayList<LabSpecimen> specimens = lab.specimens();
-        int count = maxVats > 0 ? Math.min(maxVats, specimens.size()) : specimens.size();
-        for (int i = 0; i < count; i++) {
+        int vats = 0;
+        int plots = 0;
+        for (int i = 0; i < specimens.size(); i++) {
             LabSpecimen specimen = specimens.get(i);
+            if (specimen.isPlot() ? maxPlots > 0 && plots++ >= maxPlots : maxVats > 0 && vats++ >= maxVats) {
+                continue;
+            }
             if (specimen.isAlive() && specimen.readyToRoll(pass)) {
                 rolling.add(specimen);
             }

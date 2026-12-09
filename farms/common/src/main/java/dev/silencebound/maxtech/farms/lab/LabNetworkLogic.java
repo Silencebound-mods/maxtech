@@ -43,6 +43,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
+    private final ObjectArrayList<SoilRackControllerBlockEntity> racks = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -131,6 +132,7 @@ final class LabNetworkLogic implements NetworkLogic {
         mixers.clear();
         specimens.clear();
         benches.clear();
+        racks.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
             if (!Conduits.isChunkPresent(level, BlockPos.getX(pos), BlockPos.getZ(pos))) {
@@ -141,12 +143,13 @@ final class LabNetworkLogic implements NetworkLogic {
                 scanTube(tube, pos);
             }
         }
-        lab.update(hubs, ports, mixers, specimens, benches);
+        lab.update(hubs, ports, mixers, specimens, benches, racks);
         hubs.clear();
         ports.clear();
         mixers.clear();
         specimens.clear();
         benches.clear();
+        racks.clear();
         lab.refreshContents(graph());
     }
 
@@ -196,6 +199,9 @@ final class LabNetworkLogic implements NetworkLogic {
             } else if (neighbour instanceof SoilRackControllerBlockEntity rack && !rack.isRemoved()) {
                 // A soil rack joins through its controller only; each formed plot is a specimen of its own.
                 faces |= bit;
+                if (!racks.contains(rack)) {
+                    racks.add(rack);
+                }
                 rack.collectPlots(specimens);
             } else if ((neighbour == null || neighbour instanceof VatControllerBlockEntity)
                     && VatCage.isVatBlock(level.getBlockState(BlockPos.of(next)))) {

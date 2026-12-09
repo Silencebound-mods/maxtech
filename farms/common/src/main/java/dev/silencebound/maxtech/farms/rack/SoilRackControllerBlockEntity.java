@@ -164,8 +164,8 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                     && members.contains(tray)) {
                 SoilRackControllerBlockEntity previous = tray.rack();
                 if (previous != null && previous != this) {
-                    // The tray changed racks (a split, a merge): the other controller looks again too.
-                    previous.dirty = true;
+                    // The tray changed racks (a split, a merge): the other controller and its lab look again too.
+                    previous.markRackDirty();
                 }
                 tray.setRack(this);
                 plots.add(tray);

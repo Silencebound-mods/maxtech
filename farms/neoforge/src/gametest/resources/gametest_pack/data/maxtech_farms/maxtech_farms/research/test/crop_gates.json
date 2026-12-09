@@ -1,0 +1,28 @@
+{
+  "tab": "test",
+  "branch": "test",
+  "tier": 1,
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "item": "minecraft:iron_ingot",
+          "count": 2
+        }
+      ],
+      "ticks": 100,
+      "mu": 1000,
+      "medium": 500,
+      "specimen": {
+        "class": 1
+      }
+    }
+  ],
+  "unlocks": [
+    "maxtech_farms:crop_enriched",
+    "maxtech_farms:crop_speed_3",
+    "maxtech_farms:crop_batch_1",
+    "maxtech_farms:crop_rate_boost"
+  ]
+}

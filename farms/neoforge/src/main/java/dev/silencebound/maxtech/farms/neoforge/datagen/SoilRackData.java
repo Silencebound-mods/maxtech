@@ -78,7 +78,7 @@ final class SoilRackData {
                 case NO_RACK -> "Not part of a formed soil rack";
                 case UNSUPPORTED -> "Nothing known to harvest from this plant";
                 case NO_LAB -> "Not connected to a lab hub";
-                case LAB_FULL -> "Lab full: over the server's vat limit";
+                case LAB_FULL -> "Lab full: over the server's plot limit";
                 case NEEDS_RESEARCH -> "Needs research for this plant's medium";
                 case NO_MEDIUM -> "No medium in the hub";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
