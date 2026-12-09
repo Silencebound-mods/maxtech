@@ -54,6 +54,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.Level;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.GameType;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -99,6 +103,11 @@ public final class SoilRackGameTests {
             Map.entry("soil_rack_unit_frame_break_drops_one",
                     new Test(SoilRackGameTests::frameBreakDropsOne, SMALL, "", "")),
             Map.entry("soil_rack_unit_creative_break", new Test(SoilRackGameTests::creativeBreak, SMALL, "", "")),
+            Map.entry("soil_rack_unit_piston_blocked", new Test(SoilRackGameTests::pistonBlocked, SMALL, "", "")),
+            Map.entry("soil_rack_unit_lone_half_removed", new Test(SoilRackGameTests::loneHalfRemoved, SMALL, "", "")),
+            Map.entry("soil_rack_unit_explosion_drops_one",
+                    new Test(SoilRackGameTests::explosionDropsOne, SMALL, "", "")),
+            Map.entry("soil_rack_unit_removed_drops_one", new Test(SoilRackGameTests::removedDropsOne, SMALL, "", "")),
             Map.entry("soil_rack_lone_tray", new Test(SoilRackGameTests::loneTray, LARGE, "", "")),
             Map.entry("soil_rack_over_cap",
                     new Test(SoilRackGameTests::overCap, LARGE, "crops.maxPlotsPerRack;crops.maxLayersPerRack", "2;1")),
@@ -360,6 +369,102 @@ public final class SoilRackGameTests {
         helper.succeed();
     }
 
+    /**
+     * A piston facing either half of a unit does not move it: both halves stay, nothing drops (a pushed frame would
+     * leave its tray's drops behind as an orphan).
+     */
+    private static void pistonBlocked(GameTestHelper helper) {
+        BlockPos lower = new BlockPos(3, 1, 1);
+        BlockPos upper = new BlockPos(3, 1, 3);
+        RackUnits.place(helper, lower);
+        RackUnits.place(helper, upper);
+        withPlant(tray(helper, upper), Blocks.WHEAT, SpecimenKind.CROP);
+        BlockState piston = Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
+        helper.setBlock(new BlockPos(2, 1, 1), piston);
+        helper.setBlock(new BlockPos(2, 2, 3), piston);
+        helper.setBlock(new BlockPos(2, 0, 1), Blocks.REDSTONE_BLOCK);
+        helper.setBlock(new BlockPos(2, 3, 3), Blocks.REDSTONE_BLOCK);
+        // A control: the same piston pushes a plain block, so the setup drives it.
+        helper.setBlock(new BlockPos(2, 3, 0), piston);
+        helper.setBlock(new BlockPos(3, 3, 0), Blocks.STONE);
+        helper.setBlock(new BlockPos(2, 4, 0), Blocks.REDSTONE_BLOCK);
+        helper.startSequence().thenIdle(12).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.STONE, new BlockPos(4, 3, 0));
+            for (BlockPos unit : new BlockPos[]{lower, upper}) {
+                helper.assertTrue(
+                        SoilTrayBlock.isLower(helper.getBlockState(unit))
+                                && helper.getBlockState(unit).is(SoilRackContent.SOIL_TRAY.get()),
+                        "the tray stays at " + unit);
+                helper.assertTrue(
+                        !SoilTrayBlock.isLower(helper.getBlockState(unit.above()))
+                                && helper.getBlockState(unit.above()).is(SoilRackContent.SOIL_TRAY.get()),
+                        "the frame stays above " + unit);
+                helper.assertBlockPresent(Blocks.AIR, unit.east());
+                helper.assertBlockPresent(Blocks.AIR, unit.above().east());
+            }
+            helper.assertValueEqual(helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(lower)).inflate(6)).size(), 0,
+                    "dropped item entities");
+        }).thenSucceed();
+    }
+
+    /**
+     * A half set by a command or a structure, with no partner, goes after a tick without a drop, whichever half it is.
+     */
+    private static void loneHalfRemoved(GameTestHelper helper) {
+        BlockState tray = SoilRackContent.SOIL_TRAY.get().defaultBlockState();
+        helper.setBlock(new BlockPos(2, 1, 1), tray);
+        helper.setBlock(new BlockPos(4, 2, 1), tray.setValue(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER));
+        helper.startSequence().thenIdle(3).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(2, 1, 1));
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 1));
+            helper.assertValueEqual(
+                    helper.getLevel()
+                            .getEntitiesOfClass(ItemEntity.class,
+                                    new AABB(helper.absolutePos(new BlockPos(3, 1, 1))).inflate(6))
+                            .size(),
+                    0, "dropped item entities");
+        }).thenSucceed();
+    }
+
+    /** An explosion takes both halves and drops exactly one tray, carrying the specimen. */
+    private static void explosionDropsOne(GameTestHelper helper) {
+        SoilTrayBlockEntity plot = withPlant(placeTray(helper, TRAY), Blocks.WHEAT, SpecimenKind.CROP);
+        ItemStack specimen = plot.specimen().copy();
+        Vec3 at = Vec3.atCenterOf(helper.absolutePos(TRAY));
+        helper.getLevel().explode(null, at.x, at.y, at.z, 4.0F, Level.ExplosionInteraction.TNT);
+        helper.assertBlockPresent(Blocks.AIR, TRAY);
+        helper.assertBlockPresent(Blocks.AIR, TRAY.above());
+        // The blast may also break the test floor, whose drops are not ours.
+        List<ItemEntity> trays = helper.getLevel()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(TRAY)).inflate(3)).stream()
+                .filter(item -> item.getItem().is(SoilRackContent.SOIL_TRAY_ITEM.get())).toList();
+        helper.assertValueEqual(trays.size(), 1, "dropped trays");
+        ItemStack dropped = trays.get(0).getItem().copy();
+        helper.assertValueEqual(dropped.getCount(), 1, "one tray");
+        helper.setBlock(TRAY.below(), Blocks.STONE);
+        RollGameTests.use(helper, placer(helper), dropped, TRAY.below());
+        helper.assertTrue(ItemStack.isSameItemSameComponents(tray(helper, TRAY).specimen(), specimen),
+                "the specimen came along");
+        helper.succeed();
+    }
+
+    /** Anything but a player removing the frame (here the level's destroyBlock) drops exactly one tray. */
+    private static void removedDropsOne(GameTestHelper helper) {
+        SoilTrayBlockEntity plot = rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        ItemStack specimen = plot.specimen().copy();
+        helper.getLevel().destroyBlock(helper.absolutePos(TRAY.above()), true);
+        helper.assertBlockPresent(Blocks.AIR, TRAY);
+        helper.assertBlockPresent(Blocks.AIR, TRAY.above());
+        ItemStack dropped = onlyDrop(helper, TRAY);
+        helper.assertTrue(dropped.is(SoilRackContent.SOIL_TRAY_ITEM.get()) && dropped.getCount() == 1, "one tray");
+        helper.setBlock(TRAY.below(), Blocks.STONE);
+        RollGameTests.use(helper, placer(helper), dropped, TRAY.below());
+        helper.assertTrue(ItemStack.isSameItemSameComponents(tray(helper, TRAY).specimen(), specimen),
+                "the specimen came along");
+        helper.succeed();
+    }
+
     /** One tray beside a controller is the smallest rack. */
     private static void loneTray(GameTestHelper helper) {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
@@ -495,6 +600,7 @@ public final class SoilRackGameTests {
         helper.setBlock(TRAY.below(), Blocks.STONE);
         helper.setBlock(CONTROLLER.below(), Blocks.STONE);
         ItemStack droppedTray = breakAndPickUp(helper, TRAY);
+        helper.assertBlockPresent(Blocks.AIR, TRAY.above());
         ItemStack droppedController = breakAndPickUp(helper, CONTROLLER);
         helper.assertTrue(droppedTray.is(SoilRackContent.SOIL_TRAY_ITEM.get()), "the tray dropped itself");
         helper.assertTrue(droppedController.is(SoilRackContent.CONTROLLER_ITEM.get()), "the controller dropped itself");
@@ -560,6 +666,8 @@ public final class SoilRackGameTests {
                     helper.getLevel().getChunkAt(helper.absolutePos(link)).getBlockEntities()
                             .remove(helper.absolutePos(link));
                     writeWithoutEvents(helper, gap, SoilRackContent.SOIL_TRAY.get());
+                    writeWithoutEvents(helper, gap.above(), SoilRackContent.SOIL_TRAY.get().defaultBlockState()
+                            .setValue(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER));
                     SoilRackControllerBlockEntity other = controller(helper, second);
                     other.rescanNow();
                     helper.assertTrue(plot.rack() == other, "the second rack took the tray");
@@ -569,10 +677,14 @@ public final class SoilRackGameTests {
 
     /** Sets a block in its chunk section directly, as a structure or another mod might: no block events. */
     private static void writeWithoutEvents(GameTestHelper helper, BlockPos pos, Block block) {
+        writeWithoutEvents(helper, pos, block.defaultBlockState());
+    }
+
+    private static void writeWithoutEvents(GameTestHelper helper, BlockPos pos, BlockState state) {
         BlockPos at = helper.absolutePos(pos);
         LevelChunk chunk = helper.getLevel().getChunkAt(at);
         chunk.getSection(chunk.getSectionIndex(at.getY())).setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15,
-                block.defaultBlockState());
+                state);
     }
 
     /**
@@ -738,6 +850,11 @@ public final class SoilRackGameTests {
 
     private static ItemStack breakAndPickUp(GameTestHelper helper, BlockPos pos) {
         helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+        return onlyDrop(helper, pos);
+    }
+
+    /** The single item entity near {@code pos}, which is removed. */
+    private static ItemStack onlyDrop(GameTestHelper helper, BlockPos pos) {
         AABB around = new AABB(helper.absolutePos(pos)).inflate(1.5);
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around);
         helper.assertValueEqual(drops.size(), 1, "dropped item entities at " + pos);

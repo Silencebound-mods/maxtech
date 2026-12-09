@@ -9,6 +9,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -260,7 +262,26 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
         super.onPlace(state, level, pos, old, movedByPiston);
         if (!old.is(this)) {
             SoilRacks.blockChanged(level, pos);
+            // The lower half is placed before its frame, so the partner is checked a tick later; this catches a half
+            // set by a command or a structure, which no neighbour update validates.
+            if (!level.isClientSide()) {
+                level.scheduleTick(pos, this, 1);
+            }
         }
+    }
+
+    /** Removes a half whose partner is missing, without drops, as {@link #updateShape} does. */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!hasPartner(state, level, pos)) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        }
+    }
+
+    private boolean hasPartner(BlockState state, BlockGetter level, BlockPos pos) {
+        boolean lower = isLower(state);
+        BlockState other = level.getBlockState(lower ? pos.above() : pos.below());
+        return other.is(this) && isLower(other) != lower;
     }
 
     @Override

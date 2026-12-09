@@ -28,9 +28,9 @@ public final class RackScan {
     public enum Cell {
         /** No rack block: air (an aisle) or anything else. */
         NONE,
-        /** A unit's lower half, the plot. */
+        /** A unit's lower half, the plot; counts only with its frame above it. */
         TRAY,
-        /** A unit's upper half: part of the rack, not a plot. */
+        /** A unit's upper half: part of the rack, not a plot; counts only with its tray below it. */
         FRAME, CONTROLLER,
         /** In a chunk that is not loaded. */
         UNLOADED
@@ -92,7 +92,7 @@ public final class RackScan {
         int controllers = 0;
         while (!queue.isEmpty()) {
             long pos = queue.dequeueLong();
-            Cell cell = cells.at(pos);
+            Cell cell = read(cells, pos);
             if (cell == Cell.TRAY) {
                 plots.add(pos);
             } else if (cell == Cell.CONTROLLER) {
@@ -154,7 +154,7 @@ public final class RackScan {
             int dz = side.getStepZ();
             for (int step = 1; step <= aisle + 1; step++) {
                 long at = BlockPos.offset(pos, dx * step, 0, dz * step);
-                Cell found = cells.at(at);
+                Cell found = read(cells, at);
                 if (found == Cell.UNLOADED) {
                     loaded = false;
                     break;
@@ -169,7 +169,7 @@ public final class RackScan {
     }
 
     private static boolean add(Cells cells, long at, LongArrayList out) {
-        Cell found = cells.at(at);
+        Cell found = read(cells, at);
         if (isRack(found)) {
             out.add(at);
         }
@@ -199,7 +199,7 @@ public final class RackScan {
             int walked = 0;
             while (!queue.isEmpty() && walked++ < limit) {
                 long pos = queue.dequeueLong();
-                if (cells.at(pos) == Cell.CONTROLLER) {
+                if (read(cells, pos) == Cell.CONTROLLER) {
                     found.add(pos);
                 }
                 links(cells, pos, aisle, linked);
@@ -213,6 +213,23 @@ public final class RackScan {
             queue.clear();
         }
         return found;
+    }
+
+    /**
+     * The cell at {@code pos} as the rack sees it: a tray without its frame above, or a frame without its tray below,
+     * is an incomplete unit and counts as {@link Cell#NONE}; an unloaded partner makes the cell unloaded.
+     */
+    private static Cell read(Cells cells, long pos) {
+        Cell cell = cells.at(pos);
+        if (cell != Cell.TRAY && cell != Cell.FRAME) {
+            return cell;
+        }
+        boolean tray = cell == Cell.TRAY;
+        Cell partner = cells.at(BlockPos.offset(pos, 0, tray ? 1 : -1, 0));
+        if (partner == Cell.UNLOADED) {
+            return Cell.UNLOADED;
+        }
+        return partner == (tray ? Cell.FRAME : Cell.TRAY) ? cell : Cell.NONE;
     }
 
     private static boolean isRack(Cell cell) {

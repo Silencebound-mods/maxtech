@@ -42,6 +42,30 @@ final class RackScanTest {
     }
 
     @Test
+    void aLoneTrayIsNoPlot() {
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        put(0, 0, 0, RackScan.Cell.TRAY);
+        assertEquals(RackScan.Result.NO_TRAYS, scan(256, 8).result());
+        unit(1, 0, 0);
+        RackScan.Shape shape = scan(256, 8);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(1, shape.plots().size(), "only the complete unit");
+        assertEquals(3, shape.blocks(), "the lone tray is not a rack block");
+    }
+
+    @Test
+    void aLoneFrameIsNoRackPart() {
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        unit(0, 0, 0);
+        // A frame on its own, stacked on the unit's frame with no tray below it.
+        put(0, 2, 0, RackScan.Cell.FRAME);
+        RackScan.Shape shape = scan(256, 8);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(3, shape.blocks(), "the lone frame is not a rack block");
+        assertEquals(1, shape.layers());
+    }
+
+    @Test
     void oneTrayAndAControllerForm() {
         put(-1, 0, 0, RackScan.Cell.CONTROLLER);
         unit(0, 0, 0);
@@ -134,8 +158,8 @@ final class RackScanTest {
     @Test
     void aControllerBetweenLayersIsMisaligned() {
         put(-1, 0, 0, RackScan.Cell.CONTROLLER);
-        put(-1, 1, 0, RackScan.Cell.TRAY);
-        put(-1, -1, 0, RackScan.Cell.TRAY);
+        unit(0, -1, 0);
+        unit(0, 1, 0);
         assertEquals(RackScan.Result.MISALIGNED, scan(256, 8).result());
     }
 
