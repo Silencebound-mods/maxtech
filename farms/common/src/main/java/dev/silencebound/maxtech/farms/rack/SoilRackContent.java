@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.Set;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -25,6 +26,15 @@ public final class SoilRackContent {
     private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechFarms.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
 
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechFarms.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
+
+    /** A zone tool's rack and zone. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<ZoneToolBinding>> ZONE_TOOL_BINDING = COMPONENTS
+            .register("zone_tool", () -> DataComponentType.<ZoneToolBinding>builder().persistent(ZoneToolBinding.CODEC)
+                    .networkSynchronized(ZoneToolBinding.STREAM_CODEC).build());
+    public static final RegistryEntry<Item, ZoneToolItem> ZONE_TOOL = ITEMS.register("zone_tool",
+            (ResourceLocation id) -> new ZoneToolItem(new Item.Properties().stacksTo(1)));
     public static final RegistryEntry<Block, SoilTrayBlock> SOIL_TRAY = BLOCKS.register("soil_tray",
             (ResourceLocation id) -> new SoilTrayBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(1.5F).sound(SoundType.METAL).noOcclusion()));

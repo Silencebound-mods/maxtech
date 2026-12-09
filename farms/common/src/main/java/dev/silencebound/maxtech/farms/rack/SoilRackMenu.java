@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.farms.rack;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.vat.RateLock;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
@@ -75,7 +78,9 @@ public final class SoilRackMenu extends AbstractContainerMenu {
     public static final int DATA_LOCKED_CARDS = 3;
     /** Data slot: the pack's locked rate's ordinal plus one, 0 while the rate is not locked. */
     public static final int DATA_RATE_LOCK = 4;
-    private static final int DATA = 5;
+    /** Data slot: the hologram settings, packed by {@link #packDisplay}. */
+    public static final int DATA_DISPLAY = 5;
+    private static final int DATA = 6;
     private static final double REACH = 8.0;
     private static final int PLAYER_SLOTS = 36;
 
@@ -95,6 +100,7 @@ public final class SoilRackMenu extends AbstractContainerMenu {
     private boolean requested;
     private int sentShape = Integer.MIN_VALUE;
     private int sentZones = Integer.MIN_VALUE;
+    private int sentPlotRevision = Integer.MIN_VALUE;
     private int[] sentStates = new int[0];
     private int[] sentPlants = new int[0];
     private long nextCheck;
@@ -221,6 +227,25 @@ public final class SoilRackMenu extends AbstractContainerMenu {
         return at >= 0 && at < rates.length ? rates[at] : null;
     }
 
+    /** The rack's hologram settings (the Hologram tab). */
+    public MachineDisplay display() {
+        return unpackDisplay(data.get(DATA_DISPLAY));
+    }
+
+    /** {@code display} as one int: bit 0 shown, bit 1 always lit, bits 2 and 3 the side's ordinal. */
+    @SuppressWarnings("EnumOrdinal") // menu numbers only travel to a client of the same build
+    public static int packDisplay(MachineDisplay display) {
+        return (display.hologram() ? 1 : 0) | (display.mode() == HologramMode.ALWAYS ? 2 : 0)
+                | display.side().ordinal() << 2;
+    }
+
+    /** What {@link #packDisplay} packed; the side clamped to a real one. */
+    public static MachineDisplay unpackDisplay(int packed) {
+        PanelSide[] sides = PanelSide.values();
+        return new MachineDisplay((packed & 1) != 0, (packed & 2) != 0 ? HologramMode.ALWAYS : HologramMode.LOOKED_AT,
+                sides[Math.min(Math.max(packed >> 2, 0), sides.length - 1)], true);
+    }
+
     /** One bit per upgrade slot whose card still needs research. */
     public int lockedCards() {
         return data.get(DATA_LOCKED_CARDS);
@@ -242,12 +267,18 @@ public final class SoilRackMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         super.broadcastChanges();
         ServerPlayer viewer = player;
-        if (requested && viewer != null) {
-            RackSync sync = collectSync(viewer.serverLevel().getGameTime());
+        if (viewer != null) {
+            RackSync sync = pendingSync(viewer.serverLevel().getGameTime());
             if (sync != null) {
                 Payloads.sendToPlayer(viewer, sync);
             }
         }
+    }
+
+    /** What {@link #broadcastChanges} sends now: nothing until the client asked ({@link #REQUEST}). */
+    @VisibleForTesting
+    public @Nullable RackSync pendingSync(long now) {
+        return requested ? collectSync(now) : null;
     }
 
     /**
@@ -266,6 +297,8 @@ public final class SoilRackMenu extends AbstractContainerMenu {
         boolean zonesMoved = rack.zones().revision() != sentZones;
         List<RackSync.ZoneLine> zones = zonesMoved ? zoneLines(rack) : null;
         sentZones = rack.zones().revision();
+        boolean plotsMoved = rack.zones().plotRevision() != sentPlotRevision;
+        sentPlotRevision = rack.zones().plotRevision();
         if (revision != sentShape || sentStates.length != plots.size()) {
             sentShape = revision;
             int size = plots.size();
@@ -288,7 +321,7 @@ public final class SoilRackMenu extends AbstractContainerMenu {
             return new RackSync(containerId, new RackSync.Shape(revision, shownFocus, offsets), zoneLines(rack),
                     new int[0], sentStates.clone(), sentPlants.clone());
         }
-        if (!zonesMoved && now < nextCheck) {
+        if (!zonesMoved && !plotsMoved && now < nextCheck) {
             return null;
         }
         nextCheck = now + CHECK_TICKS;
@@ -413,6 +446,13 @@ public final class SoilRackMenu extends AbstractContainerMenu {
                     }
                 }
             }
+            case DISPLAY -> {
+                MachineDisplay display = unpackDisplay(edit.value());
+                if (edit.value() >= 0 && edit.value() < 1 << 4 && !display.equals(rack.display())) {
+                    rack.setDisplay(display);
+                    changed = true;
+                }
+            }
             case RACK_RATE -> {
                 if (rate != null && rate != rack.chosenRate()
                         && (rate == RateMode.NORMAL || rack.mayChooseRate(rate))) {
@@ -522,6 +562,7 @@ public final class SoilRackMenu extends AbstractContainerMenu {
                 case DATA_RATES ->
                     (rack.mayChooseRate(RateMode.BOOST) ? 1 : 0) | (rack.mayChooseRate(RateMode.AUTO) ? 2 : 0);
                 case DATA_LOCKED_CARDS -> rack.lockedCards();
+                case DATA_DISPLAY -> packDisplay(rack.display());
                 case DATA_RATE_LOCK -> {
                     RateMode locked = FarmsServerConfig.ratesLockedMode() == RateLock.OFF
                             ? null

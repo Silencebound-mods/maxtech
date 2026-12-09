@@ -5,7 +5,13 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Added
+- The zone tool (`maxtech_farms:zone_tool`): sneak-use on a soil rack controller binds it to that rack, sneak-use elsewhere steps through the rack's zones and the eraser, and use on a tray paints it into the zone or out of it; holding use sweeps across trays, each once. The soil rack screen has a Hologram tab (show, mode, side) for the panels.
+- The soil rack's hologram: a summary over the controller (plots, layers, running, idle and full counts, next harvest), an amber Full or grey Idle marker over each plot that needs attention, and a panel for the plot under the crosshair that replaces its marker. On by default and always lit; the settings are kept on the controller and its item.
+
 ### Fixed
+- A soil rack screen left open while its controller is broken could still take the cards out of the broken controller's slots, which had also dropped with it.
+- Putting plots into a zone no longer resends the whole zone list, with its specimen stacks, to an open soil rack screen; only the changed plots go out.
 - The mineral vat's hologram tab (Show, Mode, Side) now takes effect at once on a client; updates were read as saved data, so the hologram, panel values and front only showed after the chunk reloaded.
 
 ### Changed

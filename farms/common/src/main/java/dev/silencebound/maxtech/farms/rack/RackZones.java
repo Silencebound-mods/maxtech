@@ -30,8 +30,9 @@ import org.jspecify.annotations.Nullable;
  * Plots are keyed by their offset from the controller ({@code BlockPos.asLong} of the difference), so the zones stay
  * right when the controller is broken and placed back, and a plot keeps its zone while its tray is broken and placed
  * again. Zone ids are small numbers from 1 to {@link #MAX_ZONES}, kept for a zone's life and saved as they are; 0 is
- * {@link #NONE}. Every change bumps {@link #revision()} and tells the {@link Listener} which plots it touched, so the
- * controller updates only those trays and an open screen resends only what changed.
+ * {@link #NONE}. Every change bumps {@link #plotRevision()}, and one of the zone list {@link #revision()}, and tells
+ * the {@link Listener} which plots it touched, so the controller updates only those trays and an open screen resends
+ * only what changed.
  * <p>
  * The methods change nothing and return false (or the stack handed in) for an unknown zone or a value that is already
  * set; they never check research or the plot's membership, which the controller does
@@ -105,15 +106,29 @@ public final class RackZones {
     private final Long2IntOpenHashMap assigned = new Long2IntOpenHashMap();
     private final Long2ObjectOpenHashMap<RateMode> rates = new Long2ObjectOpenHashMap<>();
     private int revision;
+    private int plotRevision;
 
     public RackZones(Listener listener) {
         this.listener = listener;
         assigned.defaultReturnValue(NONE);
     }
 
-    /** Bumped by every change; an open screen resends the zones when it moved. */
+    /**
+     * Bumped when the zone list changes (create, remove, rename, rate, specimen); an open screen resends the zones,
+     * with their specimens, when it moved. Plot assignments and own rates do not move it.
+     */
     public int revision() {
         return revision;
+    }
+
+    /** Bumped by every change, plots' included; an open screen looks at every plot's state when it moved. */
+    public int plotRevision() {
+        return plotRevision;
+    }
+
+    private void listChanged() {
+        revision++;
+        plotRevision++;
     }
 
     /** The zones in the order they were made; read only. */
@@ -155,7 +170,7 @@ public final class RackZones {
         }
         String clean = clean(name);
         zones.add(new Zone(id, clean.isEmpty() ? fallback + " " + id : clean));
-        revision++;
+        listChanged();
         return id;
     }
 
@@ -170,7 +185,7 @@ public final class RackZones {
         }
         zones.remove(zone);
         assigned.values().removeIf(value -> value == id);
-        revision++;
+        listChanged();
         // The plots that left are no longer found by the zone's id: every plot looks again.
         listener.zoneChanged(NONE);
         return zone.specimen;
@@ -184,7 +199,7 @@ public final class RackZones {
             return false;
         }
         zone.name = clean;
-        revision++;
+        listChanged();
         return true;
     }
 
@@ -195,7 +210,7 @@ public final class RackZones {
             return false;
         }
         zone.rate = rate;
-        revision++;
+        listChanged();
         listener.zoneChanged(id);
         return true;
     }
@@ -212,7 +227,7 @@ public final class RackZones {
         }
         ItemStack old = zone.specimen;
         zone.specimen = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
-        revision++;
+        listChanged();
         listener.zoneChanged(id);
         return old;
     }
@@ -242,7 +257,7 @@ public final class RackZones {
             return false;
         }
         assigned.put(offset, id);
-        revision++;
+        plotRevision++;
         listener.plotChanged(offset);
         return true;
     }
@@ -253,7 +268,7 @@ public final class RackZones {
             return false;
         }
         assigned.remove(offset);
-        revision++;
+        plotRevision++;
         listener.plotChanged(offset);
         return true;
     }
@@ -274,7 +289,7 @@ public final class RackZones {
         } else {
             rates.put(offset, rate);
         }
-        revision++;
+        plotRevision++;
         listener.plotChanged(offset);
         return true;
     }
@@ -300,7 +315,7 @@ public final class RackZones {
         boolean changed = assigned.keySet().removeIf(offset -> !keep.contains(offset));
         changed |= rates.keySet().removeIf(offset -> !keep.contains(offset));
         if (changed) {
-            revision++;
+            plotRevision++;
         }
     }
 
@@ -380,7 +395,7 @@ public final class RackZones {
         for (int i = 0; i < Math.min(rated.length, rateNames.size()); i++) {
             rates.put(rated[i], parseRate(rateNames.getString(i)));
         }
-        revision++;
+        listChanged();
         listener.zoneChanged(NONE);
     }
 

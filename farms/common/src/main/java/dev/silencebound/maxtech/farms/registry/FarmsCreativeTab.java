@@ -76,6 +76,7 @@ public final class FarmsCreativeTab {
                         output.accept(SoilRackContent.CONTROLLER_ITEM.get());
                         output.accept(SoilRackContent.RACK_CATWALK_ITEM.get());
                         output.accept(SoilRackContent.RACK_LADDER_ITEM.get());
+                        output.accept(SoilRackContent.ZONE_TOOL.get());
                         for (RegistryEntry<Item, Item> crystal : CrystalContent.items()) {
                             output.accept(crystal.get());
                         }

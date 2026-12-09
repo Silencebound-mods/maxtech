@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -96,9 +98,21 @@ public final class SoilRackControllerBlock extends Block implements EntityBlock 
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide() && placer instanceof Player player
-                && level.getBlockEntity(pos) instanceof SoilRackControllerBlockEntity controller) {
-            controller.placedBy(GelVat.ownedBy(player.getUUID()));
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SoilRackControllerBlockEntity controller) {
+            if (placer != null) {
+                controller.placedFacing(placer.getDirection().getOpposite());
+            }
+            if (placer instanceof Player player) {
+                controller.placedBy(GelVat.ownedBy(player.getUUID()));
+            }
+        }
+    }
+
+    /** The scheduled refresh of the hologram's panel ({@link SoilRackControllerBlockEntity#hologramChanged}). */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof SoilRackControllerBlockEntity controller) {
+            controller.refreshHologram();
         }
     }
 

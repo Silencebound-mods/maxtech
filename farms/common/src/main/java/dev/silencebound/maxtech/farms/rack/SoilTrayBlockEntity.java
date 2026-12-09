@@ -93,6 +93,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
     private @Nullable ResourceLocation shownPlant;
     private boolean shownSapling;
     private int shownMode = PlotGrowth.YOUNG;
+    private @Nullable PlotStatus shownStatus;
     private int shownCycle;
     private long shownPhase = -1;
     private @Nullable Object renderData;
@@ -418,6 +419,12 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         boolean sapling = data != null && data.kind() == SpecimenKind.SAPLING;
         boolean sent = !Objects.equals(plant, shownPlant) || sapling != shownSapling || mode != shownMode
                 || cycle != shownCycle || phase != shownPhase;
+        SoilRackControllerBlockEntity owner = rack;
+        if (owner != null && (sent || status != shownStatus)) {
+            // The panel shows the status, the plant, the cycle and the phase: a roll that changes none leaves it be.
+            owner.hologramChanged();
+        }
+        shownStatus = status;
         shownPlant = plant;
         shownSapling = sapling;
         shownMode = mode;

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "pattern": [
+    "  R",
+    " B ",
+    "B  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:zone_tool"
+  }
+}

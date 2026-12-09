@@ -54,6 +54,8 @@ public record RackEdit(int containerId, int shapeRevision, Op op, int zone, int 
         PLOT_SPECIMEN,
         /** Clears {@code plots}' exceptions: their own rates, and their own specimens go to the player. */
         CLEAR,
+        /** Sets the hologram settings to {@code value}, packed by {@link SoilRackMenu#packDisplay}. */
+        DISPLAY,
         /** Sets the rack's rate, for plots in no zone, to {@code value}. */
         RACK_RATE
     }

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
@@ -35,12 +36,18 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -76,6 +83,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
             .limit(0, UPGRADES, 1);
     private static final String ITEMS = "items";
     private static final String RATE_MODE = "rate_mode";
+    private static final String DISPLAY = "display";
     private static final String OWNER = "owner";
     private static final String ZONES = "zones";
     /** Default name of a new zone, before its number. */
@@ -88,6 +96,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     private static final int ADVANCED_GATE = UPGRADES + 3;
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
+    private final RackLook look = new RackLook();
     private final UpgradeSlots upgrades = UPGRADE_SLOTS.over(slots, 0);
     private RateMode chosenRate = RateMode.NORMAL;
     private OwnerRecord owner = OwnerRecord.UNOWNED;
@@ -159,6 +168,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
      */
     public void markRackDirty() {
         dirty = true;
+        hologramChanged();
         if (level instanceof ServerLevel server && alive && !isRemoved()) {
             LabTubes.neighbourChanged(server, worldPosition);
         }
@@ -349,6 +359,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
 
     /** Something every plot depends on changed: the lab's rolls look again. */
     private void labChanged() {
+        hologramChanged();
         LabNetwork lab = lab().orElse(null);
         if (lab != null) {
             lab.vatChanged();
@@ -741,6 +752,108 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         labChanged();
     }
 
+    // ---- hologram
+
+    /** The hologram's settings: panels on or off, when they light, which side the summary stands on. */
+    public MachineDisplay display() {
+        return look.display();
+    }
+
+    /** Sets the hologram's settings and sends them to clients. Server thread. */
+    public void setDisplay(MachineDisplay value) {
+        if (look.setDisplay(value)) {
+            setChanged();
+            sendUpdate();
+        }
+    }
+
+    /** The side the summary panel's side counts from: the one that faced the player who placed the controller. */
+    public Direction front() {
+        return look.front();
+    }
+
+    /** Takes {@code facing} (horizontal) as the front, when placed. Server thread. */
+    void placedFacing(Direction facing) {
+        if (look.setFront(facing)) {
+            sendUpdate();
+        }
+    }
+
+    /**
+     * What the rack shows may have changed (a plot's state, the plots themselves, the cards): one refresh runs on the
+     * next tick, however many calls come before it. Nothing is made or sent until then, and nothing runs while the rack
+     * stands still.
+     */
+    public void hologramChanged() {
+        if (look.pending() || !alive || isRemoved() || !(level instanceof ServerLevel server)) {
+            return;
+        }
+        look.setPending(true);
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
+    /** Makes the panel again and sends it to clients if it differs from the last one sent; the scheduled tick's. */
+    public void refreshHologram() {
+        look.setPending(false);
+        if (!alive || isRemoved() || !(level instanceof ServerLevel)) {
+            return;
+        }
+        look.panelBuilt();
+        RackPanel panel = RackPanel.of(this);
+        if (!panel.equals(look.serverPanel())) {
+            look.markSent(panel, true);
+            sendUpdate();
+        }
+    }
+
+    private void sendUpdate() {
+        Level at = level;
+        if (at instanceof ServerLevel && !isRemoved()) {
+            at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The hologram's state: settings, front, the last panel sent or received, the renderer's data. */
+    public RackLook look() {
+        return look;
+    }
+
+    /** What a client draws: the panel as last received. */
+    public RackPanel shownPanel() {
+        return look.shown();
+    }
+
+    /** The settings, the front and the panel only; the rack's cards and cycles stay on the server. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        RackPanel panel = look.serverPanel();
+        if (level instanceof ServerLevel && alive) {
+            // A new tracker gets the panel as it is now; later changes are measured from it.
+            panel = RackPanel.of(this);
+            look.markSent(panel, false);
+        }
+        look.write(tag, panel);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        look.read(tag);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** NeoForge's default would run loadAdditional on the update tag; the client's view is read by handleUpdateTag. */
+    @Override
+    public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet,
+            HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
+    }
+
     // ---- life cycle
 
     @Override
@@ -767,6 +880,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
     private void leave() {
         alive = false;
         dirty = true;
+        look.setPending(false);
         stopWaiting();
         researchKnown = false;
         for (int i = 0; i < plots.size(); i++) {
@@ -788,7 +902,8 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
                 return false;
             }
         }
-        return slots.overflow().isEmpty() && chosenRate == RateMode.NORMAL && zones.isEmpty();
+        return slots.overflow().isEmpty() && chosenRate == RateMode.NORMAL && zones.isEmpty()
+                && look.display().equals(RackLook.DEFAULT_DISPLAY);
     }
 
     /** The controller's item with its cards and rate, for drops. */
@@ -817,6 +932,9 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         if (chosenRate != RateMode.NORMAL) {
             out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
         }
+        if (!look.display().equals(RackLook.DEFAULT_DISPLAY)) {
+            out.store(DISPLAY, MachineDisplay.CODEC, look.display());
+        }
     }
 
     private void saveZones(CompoundTag tag, HolderLookup.Provider registries) {
@@ -844,6 +962,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         ValueInput in = TagValueInput.create(PortSaving.reporter(this), registries, tag);
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
         chosenRate = RackZones.parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        look.setDisplay(in.read(DISPLAY, MachineDisplay.CODEC).orElse(RackLook.DEFAULT_DISPLAY));
         zones.load(tag.getCompound(ZONES), registries);
         OwnerRecord saved = in.read(OWNER, UUIDUtil.CODEC).map(GelVat::ownedBy).orElse(OwnerRecord.UNOWNED);
         if (saved.isOwned() || !owner.isOwned()) {

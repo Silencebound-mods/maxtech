@@ -19,6 +19,14 @@ final class SlotsContainer implements Container {
         this.slots = controller.slots();
     }
 
+    /**
+     * Whether the controller is broken: its cards went out with its drop, and a screen still open on it must not hand
+     * them out a second time.
+     */
+    private boolean gone() {
+        return controller.isRemoved();
+    }
+
     @Override
     public int getContainerSize() {
         return slots.size();
@@ -26,6 +34,9 @@ final class SlotsContainer implements Container {
 
     @Override
     public boolean isEmpty() {
+        if (gone()) {
+            return true;
+        }
         for (int i = 0; i < slots.size(); i++) {
             if (!slots.stack(i).isEmpty()) {
                 return false;
@@ -36,11 +47,14 @@ final class SlotsContainer implements Container {
 
     @Override
     public ItemStack getItem(int slot) {
-        return slots.stack(slot);
+        return gone() ? ItemStack.EMPTY : slots.stack(slot);
     }
 
     @Override
     public ItemStack removeItem(int slot, int amount) {
+        if (gone()) {
+            return ItemStack.EMPTY;
+        }
         ItemStack stack = slots.stack(slot);
         if (stack.isEmpty() || amount <= 0) {
             return ItemStack.EMPTY;
@@ -53,6 +67,9 @@ final class SlotsContainer implements Container {
 
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
+        if (gone()) {
+            return ItemStack.EMPTY;
+        }
         ItemStack stack = slots.stack(slot).copy();
         slots.set(slot, ItemStack.EMPTY);
         return stack;
@@ -60,6 +77,9 @@ final class SlotsContainer implements Container {
 
     @Override
     public void setItem(int slot, ItemStack stack) {
+        if (gone()) {
+            return;
+        }
         slots.set(slot, stack);
     }
 
@@ -70,7 +90,7 @@ final class SlotsContainer implements Container {
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return !slots.unknown(slot) && slots.accepts(slot, stack);
+        return !gone() && !slots.unknown(slot) && slots.accepts(slot, stack);
     }
 
     @Override

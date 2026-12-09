@@ -3,7 +3,12 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.machine.MachineTabs;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
+import dev.silencebound.maxtech.farms.rack.RackLook;
+import dev.silencebound.maxtech.lib.api.menu.OnOff;
 import dev.silencebound.maxtech.farms.rack.PlotState;
 import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackEdit;
@@ -48,8 +53,8 @@ import org.jspecify.annotations.Nullable;
  * rack layer, the plots that need a look with Go), the Zones page (C1: the zone list with its specimen, rate and name,
  * and the layer map where plots are painted into zones, or dragged over to select many for the bulk bar of B4) and the
  * Plot page (one plot: its state, zone and own specimen and rate as exceptions). Side tabs hold the rack's rate for
- * plots in no zone and the upgrade slots; the Hologram tab's place (order 0) stays free for item 3d. All state is the
- * menu's {@link RackView}; every change goes to the server as a {@link RackEdit}, which checks it again. Client only.
+ * plots in no zone and the upgrade slots; the Hologram tab holds the in-world panels' settings. All state is the menu's
+ * {@link RackView}; every change goes to the server as a {@link RackEdit}, which checks it again. Client only.
  */
 @SuppressWarnings("EnumOrdinal") // rate numbers only travel to a server of the same build
 public final class SoilRackScreen extends TabbedScreen<SoilRackMenu> {
@@ -84,6 +89,7 @@ public final class SoilRackScreen extends TabbedScreen<SoilRackMenu> {
     private static final int[] ZONE_COLOUR = zoneColours();
     private static final ResourceLocation CHIP = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
             "accent/icon_chip");
+    private static final ResourceLocation EYE = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "accent/icon_eye");
     private static final ResourceLocation BOLT = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
             "accent/icon_bolt");
     /** The upgrades tab's place: after the Machine tab, before the guide. */
@@ -130,6 +136,9 @@ public final class SoilRackScreen extends TabbedScreen<SoilRackMenu> {
         this.titleLabelY = -100;
         this.inventoryLabelX = SoilRackMenu.INVENTORY_X;
         this.inventoryLabelY = SoilRackMenu.INVENTORY_Y - 11;
+        tabs().tab(MachineTabs.HOLOGRAM_ORDER, Icon.sprite(EYE, 12, 12),
+                Component.translatable(MachineTabs.HOLOGRAM_TAB_KEY), hologramFlyout())
+                .changed(() -> !menu.display().equals(RackLook.DEFAULT_DISPLAY));
         tabs().tab(MachineTabs.MACHINE_ORDER, Icon.sprite(CHIP, 12, 12), Component.translatable(KEY + "tab.machine"),
                 machineFlyout()).changed(() -> menu.rackRate() != RateMode.NORMAL);
         tabs().upgrades(UPGRADES_ORDER, Icon.sprite(BOLT, 12, 12),
@@ -149,6 +158,48 @@ public final class SoilRackScreen extends TabbedScreen<SoilRackMenu> {
     /** The colour of zone {@code id}; the empty plot's grey for none. */
     static int colourOf(int id) {
         return id <= 0 || id >= ZONE_COLOURS ? NONE_COLOUR : ZONE_COLOUR[id];
+    }
+
+    // ---- the Hologram tab
+
+    /** The panels' settings: shown, when lit, which side the summary stands on; mode and side grey while off. */
+    private SettingsFlyout hologramFlyout() {
+        SoilRackMenu menu = this.menu;
+        return new SettingsFlyout(SettingsFlyout.ROW_WIDTH)
+                .header(Component.translatable(MachineTabs.HOLOGRAM_HEADER_KEY))
+                .row(Component.translatable(MachineTabs.SHOW_KEY),
+                        () -> Component.translatable(OnOff.of(menu.display().hologram()).translationKey()),
+                        () -> sendDisplay(menu.display().withHologram(!menu.display().hologram())),
+                        () -> sendDisplay(menu.display().withHologram(!menu.display().hologram())),
+                        () -> menu.display().hologram() ? 1 : 0,
+                        on -> Component.translatable(MachineTabs.SHOW_KEY + ".hint"))
+                .row(Component.translatable(MachineTabs.MODE_KEY),
+                        () -> Component.translatable(menu.display().mode().translationKey()),
+                        () -> sendDisplay(menu.display().withMode(nextMode(menu.display().mode()))),
+                        () -> sendDisplay(menu.display().withMode(nextMode(menu.display().mode()))),
+                        () -> menu.display().mode().ordinal(),
+                        mode -> Component.translatable(HologramMode.values()[mode].translationKey() + ".hint"),
+                        () -> menu.display().hologram(), () -> true)
+                .row(Component.translatable(MachineTabs.SIDE_KEY),
+                        () -> Component.translatable(menu.display().side().translationKey()),
+                        () -> sendDisplay(menu.display().withSide(stepSide(menu.display().side(), 1))),
+                        () -> sendDisplay(menu.display().withSide(stepSide(menu.display().side(), -1))),
+                        () -> menu.display().side().ordinal(),
+                        side -> Component.translatable(MachineTabs.SIDE_KEY + ".hint"), () -> menu.display().hologram(),
+                        () -> true);
+    }
+
+    private static HologramMode nextMode(HologramMode mode) {
+        return mode == HologramMode.ALWAYS ? HologramMode.LOOKED_AT : HologramMode.ALWAYS;
+    }
+
+    private static PanelSide stepSide(PanelSide side, int direction) {
+        PanelSide[] all = PanelSide.values();
+        return all[Math.floorMod(side.ordinal() + direction, all.length)];
+    }
+
+    private void sendDisplay(MachineDisplay display) {
+        send(RackEdit.Op.DISPLAY, RackZones.NONE, SoilRackMenu.packDisplay(display), "", new int[0]);
     }
 
     // ---- the Machine tab
