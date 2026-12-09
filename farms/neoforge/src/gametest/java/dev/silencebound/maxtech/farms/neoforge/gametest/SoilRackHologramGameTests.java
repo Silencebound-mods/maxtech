@@ -98,6 +98,7 @@ public final class SoilRackHologramGameTests {
         SoilRackGameTests.rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
         SoilRackControllerBlockEntity controller = SoilRackGameTests.controller(helper, CONTROLLER);
         int[] sent = new int[1];
+        int[] built = new int[1];
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
             RackPanel panel = controller.look().serverPanel();
@@ -105,12 +106,14 @@ public final class SoilRackHologramGameTests {
             helper.assertValueEqual(panel.plotCount(), 1, "the plot count");
         }).thenExecute(() -> {
             sent[0] = controller.look().updatesSent();
+            built[0] = controller.look().panelsBuilt();
             helper.assertTrue(sent[0] >= 1, "the panel was sent once the plot ran");
             helper.assertValueEqual(controller.look().serverPanel().marker(0), RackPanel.Marker.NONE,
                     "no marker for a running plot");
         }).thenIdle(SoilRackGameTests.cropCycle() + 20).thenExecute(() -> {
             helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "a cycle rolled meanwhile");
             helper.assertValueEqual(controller.look().updatesSent(), sent[0], "no update from cycle to cycle");
+            helper.assertValueEqual(controller.look().panelsBuilt(), built[0], "no panel made from cycle to cycle");
             SoilTrayBlockEntity wart = SoilRackGameTests.withPlant(placeTray(helper, TRAY.east()), Blocks.NETHER_WART,
                     SpecimenKind.CROP);
             helper.assertTrue(wart.rack() != null || controller.plots().size() == 2, "the second plot joined");

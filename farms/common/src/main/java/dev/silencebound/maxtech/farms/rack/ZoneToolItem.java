@@ -73,7 +73,10 @@ public class ZoneToolItem extends Item {
         private boolean refused;
     }
 
-    /** The sweep of each player holding the tool; weak, so a player who leaves takes theirs along. */
+    /**
+     * The sweep of each player holding the tool; weak, and dropped on logout and dimension change ({@link #forget}), so
+     * a sweep a death or a disconnect left behind does not go on.
+     */
     private static final Map<Player, Sweep> SWEEPS = new WeakHashMap<>();
 
     public ZoneToolItem(Properties properties) {
@@ -125,6 +128,16 @@ public class ZoneToolItem extends Item {
         if (user instanceof ServerPlayer player) {
             sweepAt(player, stack);
         }
+    }
+
+    /** Drops {@code player}'s sweep, if any; the loader calls it on logout and dimension change. */
+    public static void forget(Player player) {
+        SWEEPS.remove(player);
+    }
+
+    /** Whether {@code player} has a sweep going; for tests. */
+    public static boolean sweeping(Player player) {
+        return SWEEPS.containsKey(player);
     }
 
     @Override

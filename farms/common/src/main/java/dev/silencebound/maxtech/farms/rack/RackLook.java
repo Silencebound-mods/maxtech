@@ -28,6 +28,7 @@ public final class RackLook {
     private RackPanel shown = RackPanel.EMPTY;
     private boolean pending;
     private int updatesSent;
+    private int panelsBuilt;
     private @Nullable Object renderData;
 
     /** The display settings. */
@@ -78,6 +79,16 @@ public final class RackLook {
         if (update) {
             updatesSent++;
         }
+    }
+
+    /** Counts a panel made by the scheduled refresh. */
+    void panelBuilt() {
+        panelsBuilt++;
+    }
+
+    /** How many panels the controller made, sent or not; for tests. */
+    public int panelsBuilt() {
+        return panelsBuilt;
     }
 
     /** How many updates the controller sent for its panel; for tests. */

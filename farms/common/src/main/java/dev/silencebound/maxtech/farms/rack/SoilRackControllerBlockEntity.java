@@ -798,6 +798,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         if (!alive || isRemoved() || !(level instanceof ServerLevel)) {
             return;
         }
+        look.panelBuilt();
         RackPanel panel = RackPanel.of(this);
         if (!panel.equals(look.serverPanel())) {
             look.markSent(panel, true);

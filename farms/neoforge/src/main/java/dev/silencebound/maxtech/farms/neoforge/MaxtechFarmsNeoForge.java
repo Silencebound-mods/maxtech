@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
 import dev.silencebound.maxtech.farms.neoforge.material.MaterialSwitchSetup;
+import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.vat.VatSizes;
 import net.minecraft.server.MinecraftServer;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -47,6 +49,11 @@ public final class MaxtechFarmsNeoForge {
                 event.setCanceled(true);
             }
         });
+        // The zone tool's sweep is per held use; one a disconnect or a portal cut short must not linger.
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class,
+                event -> ZoneToolItem.forget(event.getEntity()));
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerChangedDimensionEvent.class,
+                event -> ZoneToolItem.forget(event.getEntity()));
         VirtualKills.install();
         // A changed server limit (more vats per lab) reaches labs that wait for an event.
         FarmsServerConfig.onChange(() -> {

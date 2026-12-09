@@ -14,6 +14,9 @@ import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.ZoneToolBinding;
 import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.rack.ZoneToolItem.Result;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -24,6 +27,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
@@ -34,10 +38,13 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -57,7 +64,8 @@ public final class SoilRackToolGameTests {
             "soil_rack_tool_in_hand", SoilRackToolGameTests::inHand, "soil_rack_menu_hologram_edit",
             SoilRackToolGameTests::hologramEdit, "soil_rack_menu_closes_on_break", SoilRackToolGameTests::closesOnBreak,
             "soil_rack_menu_silent_before_request", SoilRackToolGameTests::silentBeforeRequest,
-            "soil_rack_menu_plot_delta", SoilRackToolGameTests::plotDelta);
+            "soil_rack_menu_plot_delta", SoilRackToolGameTests::plotDelta, "soil_rack_tool_forgets_sweep",
+            SoilRackToolGameTests::forgetsSweep);
 
     private SoilRackToolGameTests() {
     }
@@ -235,15 +243,19 @@ public final class SoilRackToolGameTests {
 
     /**
      * Breaking the controller while its screen is open: the menu is no longer valid, and the card in its slot is not
-     * there for the player to take as well as in the dropped controller.
+     * there for the player to take as well as in the dropped controller; shift-clicking a card in, and the zone and
+     * plot specimen edits, are refused too. Placing the drop again shows the card exactly once.
      */
     private static void closesOnBreak(GameTestHelper helper) {
         SoilRackControllerBlockEntity rack = row(helper, CONTROLLER, 1);
+        int zone = rack.createZone("Wheat");
         ItemStack card = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1);
         helper.assertTrue(rack.insertCard(card), "the card went in");
         ServerPlayer player = RollGameTests.player(helper);
         SoilRackMenu menu = open(player, rack);
         helper.assertTrue(menu.stillValid(player), "valid while the controller stands");
+        int revision = rack.shapeRevision();
+        helper.setBlock(CONTROLLER.below(), Blocks.STONE);
 
         helper.getLevel().destroyBlock(rack.getBlockPos(), true);
         helper.assertFalse(menu.stillValid(player), "invalid once the controller is gone");
@@ -251,14 +263,73 @@ public final class SoilRackToolGameTests {
         menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
         helper.assertTrue(menu.getCarried().isEmpty(), "nothing on the cursor from the removed controller");
         helper.assertTrue(player.getInventory().isEmpty(), "nothing in the inventory from it");
+
+        ItemStack second = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1);
+        player.getInventory().setItem(0, second.copy());
+        menu.clicked(SoilRackControllerBlockEntity.UPGRADES + 27, 0, ClickType.QUICK_MOVE, player);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(player.getInventory().getItem(0), second),
+                "a shift-clicked card stays with the player");
+
+        ItemStack specimen = SpecimenItem
+                .of(Specimen.fresh(SpecimenKind.CROP, BuiltInRegistries.BLOCK.getKey(Blocks.WHEAT)));
+        menu.setCarried(specimen.copy());
+        helper.assertFalse(
+                menu.edit(new RackEdit(menu.containerId, revision, RackEdit.Op.ZONE_SPECIMEN, zone, 0, "", new int[0]),
+                        player),
+                "a zone specimen edit is refused");
+        helper.assertFalse(menu.edit(new RackEdit(menu.containerId, revision, RackEdit.Op.PLOT_SPECIMEN, RackZones.NONE,
+                0, "", new int[]{0}), player), "a plot specimen edit is refused");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(menu.getCarried(), specimen), "the cursor is as it was");
+        RackZones.Zone shown = rack.zones().zone(zone);
+        helper.assertTrue(shown != null && shown.specimen().isEmpty(), "the zone took nothing");
+        helper.assertTrue(SoilRackGameTests.tray(helper, CONTROLLER.east()).specimen().isEmpty(),
+                "the plot took nothing");
+
+        ItemStack drop = ItemStack.EMPTY;
         int dropped = 0;
         for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 new AABB(helper.absolutePos(CONTROLLER)).inflate(3))) {
             if (entity.getItem().is(SoilRackContent.CONTROLLER_ITEM.get())) {
                 dropped++;
+                drop = entity.getItem().copy();
+                entity.discard();
             }
         }
-        helper.assertValueEqual(dropped, 1, "the controller dropped once, with the card in it");
+        helper.assertValueEqual(dropped, 1, "the controller dropped once");
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(CONTROLLER)).add(0, 0, 4));
+        ServerPlayer placer = RollGameTests.player(helper);
+        placer.setPos(Vec3.atCenterOf(helper.absolutePos(CONTROLLER)).add(0, 0, 4));
+        RollGameTests.use(helper, placer, drop, CONTROLLER.below());
+        SoilRackControllerBlockEntity placed = SoilRackGameTests.controller(helper, CONTROLLER);
+        int cards = 0;
+        for (int i = 0; i < placed.slots().size(); i++) {
+            if (!placed.slots().stack(i).isEmpty()) {
+                cards++;
+            }
+        }
+        helper.assertValueEqual(cards, 1, "one card in the placed controller");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(placed.slots().stack(0), card),
+                "the card came with the drop");
+        helper.succeed();
+    }
+
+    /** The zone tool's sweep is dropped when its player logs out or changes dimension. */
+    private static void forgetsSweep(GameTestHelper helper) {
+        SoilRackControllerBlockEntity rack = row(helper, CONTROLLER, 1);
+        rack.createZone("Wheat");
+        ServerPlayer player = RollGameTests.player(helper);
+        ItemStack tool = new ItemStack(SoilRackContent.ZONE_TOOL.get());
+        ZoneToolItem.bind(player, tool, rack);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        lookDownAt(player, helper.absolutePos(new BlockPos(2, 1, 1)));
+        tool.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(ZoneToolItem.sweeping(player), "a held use has a sweep");
+        NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player));
+        helper.assertFalse(ZoneToolItem.sweeping(player), "logging out drops it");
+        tool.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(ZoneToolItem.sweeping(player), "a new use has one again");
+        NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerChangedDimensionEvent(player, Level.OVERWORLD, Level.NETHER));
+        helper.assertFalse(ZoneToolItem.sweeping(player), "a dimension change drops it");
         helper.succeed();
     }
 
