@@ -53,18 +53,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.GameType;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * The soil rack (FM5 item 3a; the tray carries its own frame since item 3e): a rack forms from trays with one
- * controller, across aisles up to {@code crops.maxAisleWidth} and on layers two blocks apart, follows broken blocks,
- * splits when a tray that joined two parts breaks, and does not form over the config caps; a crop plot and a sapling
- * plot yield their harvest after one cycle at its price; a plant above the hub's medium tier idles with a status line;
- * a plot saved mid-cycle rolls at the saved time; trays and the controller drop with their contents and settings.
+ * The soil rack (FM5 item 3a; a tray is a two-block shelf unit since item 3f): placing a tray places its frame above
+ * it, both halves break together and drop one tray; a rack forms from units with one controller, across aisles up to
+ * {@code crops.maxAisleWidth} and on units stacked into layers, follows broken blocks, splits when a tray that joined
+ * two parts breaks, and does not form over the config caps; a crop plot and a sapling plot yield their harvest after
+ * one cycle at its price; a plant above the hub's medium tier idles with a status line; a plot saved mid-cycle rolls at
+ * the saved time; trays and the controller drop with their contents and settings.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class SoilRackGameTests {
@@ -86,8 +91,14 @@ public final class SoilRackGameTests {
             Map.entry("soil_rack_split_by_tray", new Test(SoilRackGameTests::splitByTray, LARGE, "", "")),
             Map.entry("soil_rack_aisle_max_width", new Test(SoilRackGameTests::aisleMaxWidth, LARGE, "", "")),
             Map.entry("soil_rack_aisle_too_wide", new Test(SoilRackGameTests::aisleTooWide, LARGE, "", "")),
-            Map.entry("soil_rack_layers_without_posts",
-                    new Test(SoilRackGameTests::layersWithoutPosts, LARGE, "crops.maxAisleWidth", "0")),
+            Map.entry("soil_rack_stacked_units",
+                    new Test(SoilRackGameTests::stackedUnits, LARGE, "crops.maxAisleWidth", "0")),
+            Map.entry("soil_rack_unit_places_both", new Test(SoilRackGameTests::unitPlacesBoth, SMALL, "", "")),
+            Map.entry("soil_rack_unit_placement_blocked",
+                    new Test(SoilRackGameTests::unitPlacementBlocked, SMALL, "", "")),
+            Map.entry("soil_rack_unit_frame_break_drops_one",
+                    new Test(SoilRackGameTests::frameBreakDropsOne, SMALL, "", "")),
+            Map.entry("soil_rack_unit_creative_break", new Test(SoilRackGameTests::creativeBreak, SMALL, "", "")),
             Map.entry("soil_rack_lone_tray", new Test(SoilRackGameTests::loneTray, LARGE, "", "")),
             Map.entry("soil_rack_over_cap",
                     new Test(SoilRackGameTests::overCap, LARGE, "crops.maxPlotsPerRack;crops.maxLayersPerRack", "2;1")),
@@ -150,14 +161,14 @@ public final class SoilRackGameTests {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
         for (int x = 2; x <= 4; x++) {
-            helper.setBlock(new BlockPos(x, 1, 1), SoilRackContent.SOIL_TRAY.get());
+            RackUnits.place(helper, new BlockPos(x, 1, 1));
         }
         SoilRackControllerBlockEntity controller = controller(helper, controllerPos);
         helper.assertValueEqual(controller.result(), RackScan.Result.FORMED, "one layer");
         helper.assertValueEqual(controller.plots().size(), 3, "plots");
         helper.assertValueEqual(controller.layers(), 1, "layers");
         for (int x = 2; x <= 4; x++) {
-            helper.setBlock(new BlockPos(x, 3, 1), SoilRackContent.SOIL_TRAY.get());
+            RackUnits.place(helper, new BlockPos(x, 3, 1));
         }
         helper.assertValueEqual(controller.plots().size(), 6, "plots on two layers");
         helper.assertValueEqual(controller.layers(), 2, "layers");
@@ -186,10 +197,10 @@ public final class SoilRackGameTests {
         BlockPos middle = new BlockPos(2, 1, 1);
         BlockPos far = new BlockPos(5, 1, 1);
         helper.setBlock(first, SoilRackContent.CONTROLLER.get());
-        helper.setBlock(new BlockPos(1, 1, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(middle, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(1, 1, 1));
+        RackUnits.place(helper, middle);
         // An aisle at x 3 and 4.
-        helper.setBlock(far, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, far);
         SoilRackControllerBlockEntity a = controller(helper, first);
         helper.assertValueEqual(a.plots().size(), 3, "the aisle at x 3 and 4 is spanned");
         helper.setBlock(second, SoilRackContent.CONTROLLER.get());
@@ -204,7 +215,7 @@ public final class SoilRackGameTests {
         helper.assertValueEqual(b.plots().size(), 1, "the second rack's plots");
         helper.assertTrue(tray(helper, far).rack() == b, "the far tray is the second rack's");
         helper.getLevel().destroyBlock(helper.absolutePos(second), false);
-        helper.setBlock(middle, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, middle);
         helper.assertValueEqual(a.plots().size(), 3, "one rack again");
         helper.getLevel().destroyBlock(helper.absolutePos(middle), false);
         helper.assertValueEqual(a.plots().size(), 1, "split off by the broken tray");
@@ -216,9 +227,9 @@ public final class SoilRackGameTests {
     private static void aisleMaxWidth(GameTestHelper helper) {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
-        helper.setBlock(new BlockPos(2, 1, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(5, 1, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(5, 1, 4), SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(2, 1, 1));
+        RackUnits.place(helper, new BlockPos(5, 1, 1));
+        RackUnits.place(helper, new BlockPos(5, 1, 4));
         SoilRackControllerBlockEntity controller = controller(helper, controllerPos);
         helper.assertValueEqual(controller.result(), RackScan.Result.FORMED, "formed");
         helper.assertValueEqual(controller.plots().size(), 3, "both aisles are spanned");
@@ -234,8 +245,8 @@ public final class SoilRackGameTests {
         BlockPos firstPos = new BlockPos(1, 1, 1);
         BlockPos far = new BlockPos(6, 1, 1);
         helper.setBlock(firstPos, SoilRackContent.CONTROLLER.get());
-        helper.setBlock(new BlockPos(2, 1, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(far, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(2, 1, 1));
+        RackUnits.place(helper, far);
         SoilRackControllerBlockEntity first = controller(helper, firstPos);
         helper.assertValueEqual(first.plots().size(), 1, "the aisle at x 3 to 5 is too wide");
         helper.assertTrue(tray(helper, far).rack() == null, "the far tray is in no rack");
@@ -249,25 +260,103 @@ public final class SoilRackGameTests {
     }
 
     /**
-     * Trays two blocks above trays stack into layers with nothing between them (aisles off, so only the straight links
-     * count); a tray one block up does not form; the room above each tray stays air.
+     * Units stacked on units are the next layers (aisles off, so only the straight links count): the trays are the
+     * plots, the frames are not; a unit standing one block off its neighbours does not form.
      */
-    private static void layersWithoutPosts(GameTestHelper helper) {
+    private static void stackedUnits(GameTestHelper helper) {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
-        for (int y = 1; y <= 5; y += 2) {
+        for (int y = 1; y <= 3; y += 2) {
             for (int x = 2; x <= 3; x++) {
-                helper.setBlock(new BlockPos(x, y, 1), SoilRackContent.SOIL_TRAY.get());
+                RackUnits.place(helper, new BlockPos(x, y, 1));
             }
         }
         SoilRackControllerBlockEntity controller = controller(helper, controllerPos);
         helper.assertValueEqual(controller.result(), RackScan.Result.FORMED, "formed");
-        helper.assertValueEqual(controller.plots().size(), 6, "plots");
-        helper.assertValueEqual(controller.layers(), 3, "layers");
-        helper.assertTrue(tray(helper, new BlockPos(3, 5, 1)).rack() == controller, "the top layer joined");
-        helper.assertBlockPresent(Blocks.AIR, new BlockPos(2, 2, 1));
-        helper.setBlock(new BlockPos(3, 2, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.assertValueEqual(controller.result(), RackScan.Result.MISALIGNED, "a tray in a plant's room");
+        helper.assertValueEqual(controller.plots().size(), 4, "plots");
+        helper.assertValueEqual(controller.layers(), 2, "layers");
+        helper.assertTrue(tray(helper, new BlockPos(3, 3, 1)).rack() == controller, "the top layer joined");
+        helper.assertTrue(controller.plotAt(helper.absolutePos(new BlockPos(2, 2, 1))) == null, "a frame is no plot");
+        RackUnits.place(helper, new BlockPos(2, 5, 1));
+        helper.assertValueEqual(controller.layers(), 3, "a third layer");
+        RackUnits.place(helper, new BlockPos(4, 2, 1));
+        helper.assertValueEqual(controller.result(), RackScan.Result.MISALIGNED, "a unit one block up");
+        helper.succeed();
+    }
+
+    /** A player placing a tray places the unit: the tray, then its frame above it; one item is used. */
+    private static void unitPlacesBoth(GameTestHelper helper) {
+        ServerPlayer player = placer(helper);
+        BlockPos pos = new BlockPos(2, 1, 1);
+        helper.setBlock(pos.below(), Blocks.STONE);
+        ItemStack stack = new ItemStack(SoilRackContent.SOIL_TRAY_ITEM.get(), 2);
+        RollGameTests.use(helper, player, stack, pos.below());
+        BlockState tray = helper.getBlockState(pos);
+        BlockState frame = helper.getBlockState(pos.above());
+        helper.assertTrue(tray.is(SoilRackContent.SOIL_TRAY.get()) && SoilTrayBlock.isLower(tray), "the tray");
+        helper.assertTrue(frame.is(SoilRackContent.SOIL_TRAY.get()) && !SoilTrayBlock.isLower(frame), "the frame");
+        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(pos.above())) == null,
+                "the frame has no block entity");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "one tray used");
+        // The next unit stacks on the frame's shelf.
+        RollGameTests.use(helper, player, player.getMainHandItem(), pos.above());
+        helper.assertTrue(SoilTrayBlock.isLower(helper.getBlockState(pos.above(2))), "a tray on the shelf");
+        helper.assertFalse(SoilTrayBlock.isLower(helper.getBlockState(pos.above(3))), "with its frame");
+        helper.succeed();
+    }
+
+    /** With the block above taken, placing a tray places nothing and keeps the item, as a door does. */
+    private static void unitPlacementBlocked(GameTestHelper helper) {
+        ServerPlayer player = placer(helper);
+        BlockPos pos = new BlockPos(2, 1, 1);
+        helper.setBlock(pos.below(), Blocks.STONE);
+        helper.setBlock(pos.above(), Blocks.STONE);
+        RollGameTests.use(helper, player, new ItemStack(SoilRackContent.SOIL_TRAY_ITEM.get()), pos.below());
+        helper.assertBlockPresent(Blocks.AIR, pos);
+        helper.assertBlockPresent(Blocks.STONE, pos.above());
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the tray stays in hand");
+        helper.succeed();
+    }
+
+    /**
+     * A player breaking the frame breaks the whole unit: exactly one tray drops, carrying the plot's specimen, and
+     * placed again it holds the specimen.
+     */
+    private static void frameBreakDropsOne(GameTestHelper helper) {
+        SoilTrayBlockEntity plot = rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        ItemStack specimen = plot.specimen().copy();
+        ServerPlayer player = placer(helper);
+        player.gameMode.destroyBlock(helper.absolutePos(TRAY.above()));
+        helper.assertBlockPresent(Blocks.AIR, TRAY);
+        helper.assertBlockPresent(Blocks.AIR, TRAY.above());
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(TRAY)).inflate(2));
+        helper.assertValueEqual(drops.size(), 1, "dropped item entities");
+        ItemStack dropped = drops.get(0).getItem().copy();
+        drops.get(0).discard();
+        helper.assertTrue(dropped.is(SoilRackContent.SOIL_TRAY_ITEM.get()) && dropped.getCount() == 1, "one tray");
+        helper.setBlock(TRAY.below(), Blocks.STONE);
+        RollGameTests.use(helper, player, dropped, TRAY.below());
+        helper.assertTrue(ItemStack.isSameItemSameComponents(tray(helper, TRAY).specimen(), specimen),
+                "the specimen came along");
+        helper.succeed();
+    }
+
+    /** A creative player breaking either half of a unit with a specimen removes both and drops nothing. */
+    private static void creativeBreak(GameTestHelper helper) {
+        rackWith(helper, Blocks.WHEAT, SpecimenKind.CROP);
+        BlockPos second = TRAY.east();
+        withPlant(placeTray(helper, second), Blocks.WHEAT, SpecimenKind.CROP);
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setGameMode(GameType.CREATIVE);
+        player.gameMode.destroyBlock(helper.absolutePos(TRAY.above()));
+        player.gameMode.destroyBlock(helper.absolutePos(second));
+        for (BlockPos pos : new BlockPos[]{TRAY, TRAY.above(), second, second.above()}) {
+            helper.assertBlockPresent(Blocks.AIR, pos);
+        }
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(TRAY)).inflate(3));
+        helper.assertValueEqual(drops.size(), 0, "dropped item entities");
         helper.succeed();
     }
 
@@ -277,7 +366,7 @@ public final class SoilRackGameTests {
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
         SoilRackControllerBlockEntity controller = controller(helper, controllerPos);
         helper.assertValueEqual(controller.result(), RackScan.Result.NO_TRAYS, "a controller alone");
-        helper.setBlock(new BlockPos(1, 1, 2), SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(1, 1, 2));
         helper.assertValueEqual(controller.result(), RackScan.Result.FORMED, "formed");
         helper.assertValueEqual(controller.plots().size(), 1, "one plot");
         helper.assertValueEqual(controller.layers(), 1, "one layer");
@@ -289,7 +378,7 @@ public final class SoilRackGameTests {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
         for (int x = 2; x <= 4; x++) {
-            helper.setBlock(new BlockPos(x, 1, 1), SoilRackContent.SOIL_TRAY.get());
+            RackUnits.place(helper, new BlockPos(x, 1, 1));
         }
         SoilRackControllerBlockEntity controller = controller(helper, controllerPos);
         helper.assertValueEqual(controller.result(), RackScan.Result.TOO_MANY_PLOTS, "three plots over a cap of two");
@@ -298,7 +387,7 @@ public final class SoilRackGameTests {
         helper.setBlock(new BlockPos(4, 1, 1), Blocks.AIR);
         helper.assertValueEqual(controller.result(), RackScan.Result.FORMED, "two plots");
         helper.setBlock(new BlockPos(3, 1, 1), Blocks.AIR);
-        helper.setBlock(new BlockPos(2, 3, 1), SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(2, 3, 1));
         helper.assertValueEqual(controller.result(), RackScan.Result.TOO_MANY_LAYERS, "two layers over a cap of one");
         helper.succeed();
     }
@@ -420,6 +509,7 @@ public final class SoilRackGameTests {
         helper.assertValueEqual(placed.nextRoll(), -1L, "a fresh cycle");
         helper.assertTrue(placedController.isFormed() && placed.rack() == placedController,
                 "the placed tray is in the rack");
+        helper.assertFalse(SoilTrayBlock.isLower(helper.getBlockState(TRAY.above())), "with its frame");
         helper.succeed();
     }
 
@@ -465,6 +555,7 @@ public final class SoilRackGameTests {
                         () -> helper.assertValueEqual(lab(helper).specimenCount(), 2, "the plots joined the lab"))
                 .thenExecute(() -> {
                     writeWithoutEvents(helper, link, Blocks.AIR);
+                    writeWithoutEvents(helper, link.above(), Blocks.AIR);
                     // The block entity goes too, unnoticed, as when another mod moves blocks.
                     helper.getLevel().getChunkAt(helper.absolutePos(link)).getBlockEntities()
                             .remove(helper.absolutePos(link));
@@ -633,8 +724,15 @@ public final class SoilRackGameTests {
                 }).thenSucceed();
     }
 
+    /** A survival player standing in a corner of the small structure, out of the way of what it places. */
+    private static ServerPlayer placer(GameTestHelper helper) {
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 1, 3))));
+        return player;
+    }
+
     private static SoilTrayBlockEntity placeTray(GameTestHelper helper, BlockPos pos) {
-        helper.setBlock(pos, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, pos);
         return tray(helper, pos);
     }
 
@@ -651,7 +749,7 @@ public final class SoilRackGameTests {
     /** A rack of one tray at {@link #TRAY} with a controller at {@link #CONTROLLER} beside the lab tube. */
     static SoilTrayBlockEntity rackWith(GameTestHelper helper, Block plant, SpecimenKind kind) {
         helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
-        helper.setBlock(TRAY, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, TRAY);
         return withPlant(tray(helper, TRAY), plant, kind);
     }
 

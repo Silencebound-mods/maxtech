@@ -204,7 +204,7 @@ public final class SoilRackHologramGameTests {
     }
 
     private static SoilTrayBlockEntity placeTray(GameTestHelper helper, BlockPos pos) {
-        helper.setBlock(pos, SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, pos);
         return SoilRackGameTests.tray(helper, pos);
     }
 }

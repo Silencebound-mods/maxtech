@@ -40,19 +40,13 @@ final class RackParts {
                 && isRack(level.getBlockState(pos));
     }
 
-    /** Whether the tray at {@code pos} carries a layer: a rack part two blocks above it. */
-    static boolean layerAbove(LevelAccessor level, BlockPos pos, BlockPos.MutableBlockPos scratch) {
-        return rackAt(level, scratch.setWithOffset(pos, 0, 2, 0));
-    }
-
     /**
-     * The look of the tray at {@code pos} on {@code side}: joined to a rack part right beside it; else a beam over the
-     * aisle when a rack part of its layer stands beyond an aisle of at most {@code aisle} cells and the tray or that
-     * part carries a layer ({@code above} is the tray's own). A one-cell aisle gets its beam from the tray on its north
-     * or west side only, so two beams never share a cell; a wider one gets one from each side. {@code scratch} is
-     * overwritten.
+     * The look of the half at {@code pos} on {@code side}: joined to a rack part right beside it; else a beam over the
+     * aisle when a rack part at the same height stands beyond an aisle of at most {@code aisle} cells (0 for a tray,
+     * whose side only joins or stays open). A one-cell aisle gets its beam from the frame on its north or west side
+     * only, so two beams never share a cell; a wider one gets one from each side. {@code scratch} is overwritten.
      */
-    static TraySide side(LevelAccessor level, BlockPos pos, Direction side, boolean above, int aisle,
+    static TraySide side(LevelAccessor level, BlockPos pos, Direction side, int aisle,
             BlockPos.MutableBlockPos scratch) {
         scratch.setWithOffset(pos, side);
         if (rackAt(level, scratch)) {
@@ -62,38 +56,31 @@ final class RackParts {
             scratch.move(side);
             if (rackAt(level, scratch)) {
                 boolean drawsNear = side == Direction.EAST || side == Direction.SOUTH || gap >= 2;
-                if (!drawsNear) {
-                    return TraySide.OPEN;
-                }
-                return above || rackAt(level, scratch.move(Direction.UP, 2)) ? TraySide.BEAM : TraySide.OPEN;
+                return drawsNear ? TraySide.BEAM : TraySide.OPEN;
             }
         }
         return TraySide.OPEN;
     }
 
     /**
-     * A rack part was placed or broken at {@code changed}: the trays whose look reads that cell beyond their direct
-     * neighbours (those get {@code updateShape}) look again: the tray two blocks below, the nearest rack part along
-     * each horizontal side within an aisle's reach, and the nearest one along each side two blocks lower (the tray that
-     * draws a beam for a layer across the aisle). Only changed states are written, to the clients without neighbour
-     * updates. Server thread.
+     * A rack part was placed or broken at {@code changed}: the frames whose look reads that cell beyond their direct
+     * neighbours (those get {@code updateShape}) look again: the nearest rack part along each horizontal side within an
+     * aisle's reach at the same height, the frame that draws a beam across the aisle. Only changed states are written,
+     * to the clients without neighbour updates. Server thread.
      */
     static void refreshAround(LevelAccessor level, BlockPos changed) {
-        restate(level, changed.below(2));
         int reach = FarmsServerConfig.cropsMaxAisleWidth() + 1;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (Direction side : HORIZONTAL) {
-            for (int drop = 0; drop <= 2; drop += 2) {
-                for (int step = 1; step <= reach; step++) {
-                    at.set(changed.getX() + side.getStepX() * step, changed.getY() - drop,
-                            changed.getZ() + side.getStepZ() * step);
-                    if (rackAt(level, at)) {
-                        // A part right beside the cell updates its own shape; one across an aisle does not.
-                        if (step > 1) {
-                            restate(level, at.immutable());
-                        }
-                        break;
+            // A part right beside the cell updates its own shape; one across an aisle does not.
+            for (int step = 1; step <= reach; step++) {
+                at.set(changed.getX() + side.getStepX() * step, changed.getY(),
+                        changed.getZ() + side.getStepZ() * step);
+                if (rackAt(level, at)) {
+                    if (step > 1) {
+                        restate(level, at.immutable());
                     }
+                    break;
                 }
             }
         }

@@ -3,51 +3,33 @@
   "elements": [
     {
       "faces": {
+        "down": {
+          "texture": "#casing"
+        },
         "east": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            16.0
-          ]
+          "texture": "#casing"
         },
         "north": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            16.0
-          ]
+          "texture": "#casing"
         },
         "south": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            16.0
-          ]
+          "texture": "#casing"
+        },
+        "up": {
+          "texture": "#casing"
         },
         "west": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            16.0
-          ]
+          "texture": "#casing"
         }
       },
       "from": [
+        0,
         14,
-        6,
-        14
+        0
       ],
       "to": [
         16,
-        32,
+        16,
         16
       ]
     }

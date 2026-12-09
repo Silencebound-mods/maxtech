@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
@@ -34,7 +35,10 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCon
 import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+import net.minecraft.advancements.critereon.StatePropertiesPredicate;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -114,9 +118,15 @@ final class FarmsDataGenerators {
             add(MineralVatContent.MINERAL_VAT.get(),
                     LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                             .add(LootItem.lootTableItem(MineralVatContent.MINERAL_VAT.get()))));
-            // Like the mineral vat, the tray adds its specimen and the controller its cards and rate in getDrops.
-            add(SoilRackContent.SOIL_TRAY.get(), LootTable.lootTable().withPool(LootPool.lootPool()
-                    .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.SOIL_TRAY.get()))));
+            // Like the mineral vat, the tray adds its specimen and the controller its cards and rate in getDrops. Only
+            // the unit's lower half drops the tray, as a door's.
+            add(SoilRackContent.SOIL_TRAY.get(),
+                    LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                            .add(LootItem.lootTableItem(SoilRackContent.SOIL_TRAY.get())
+                                    .when(LootItemBlockStatePropertyCondition
+                                            .hasBlockStateProperties(SoilRackContent.SOIL_TRAY.get())
+                                            .setProperties(StatePropertiesPredicate.Builder.properties()
+                                                    .hasProperty(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER))))));
             add(SoilRackContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.CONTROLLER.get()))));
             dropSelf(SoilRackContent.RACK_CATWALK.get());

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.farms.rack.RackPanel;
 import dev.silencebound.maxtech.farms.rack.RackPanelLines;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPainter;
 import dev.silencebound.maxtech.lib.api.client.hologram.HologramPanel;
 import dev.silencebound.maxtech.lib.api.client.hologram.Holograms;
@@ -123,7 +124,11 @@ final class RackRenderer
                 : NO_POS;
         if (hitPos != view.hitPos) {
             view.hitPos = hitPos;
-            view.hitIndex = hitPos == NO_POS ? -1 : panel.indexOf(hitPos);
+            // Either half of a unit is its plot, filed under the tray's position.
+            long plotPos = hitPos == NO_POS
+                    ? NO_POS
+                    : SoilTrayBlock.plotPos(level.getBlockState(BlockPos.of(hitPos)), BlockPos.of(hitPos)).asLong();
+            view.hitIndex = plotPos == NO_POS ? -1 : panel.indexOf(plotPos);
             view.hitController = hitPos == controllerPos;
         }
         boolean lit = view.look.lit(display, view.hitController || view.hitIndex >= 0, gameTime);

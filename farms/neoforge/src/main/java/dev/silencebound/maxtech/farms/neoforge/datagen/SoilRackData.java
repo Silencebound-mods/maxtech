@@ -34,6 +34,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
@@ -60,59 +61,66 @@ final class SoilRackData {
     private static final int[] CORNER_Z = {0, 0, 14, 14};
 
     /**
-     * The rack's look (mockup Z1, FM5 item 3b), all in the mineral vat's casing with mint accents. The tray is a casing
-     * base with soil and a two pixel rim on every side that joins no rack part (so a bed of trays reads as one bed), a
-     * lamp strip on each side in the plot's state (emissive: mint running, grey idle, amber full), and the frame it
-     * carries (the tray carries its own frame, owner 2026-12-09): under a layer two blocks up, corner uprights up to
-     * that layer at the corners with a rim, a grow light under the layer, and beams over an aisle beside it. The frame
-     * reaches out of the tray's block (model coordinates up to 32), so it needs no block entity renderer. The
-     * controller is a casing block with a lamp strip on each side and the vat controller's top. The catwalk is a
-     * grating plate with a railing on its open sides, the ladder two rails and rungs on one edge. All casing is in the
-     * solid layer, as on the mineral vat.
+     * The rack's look (mockup Z1, FM5 item 3b), all in the mineral vat's casing with mint accents. A soil tray is a
+     * shelf unit two blocks tall (owner 2026-12-09). Its lower half is a casing base with soil and a two pixel rim on
+     * every side that joins no rack part (so a bed of units reads as one bed), a lamp strip on each side in the plot's
+     * state (emissive: mint running, grey idle, amber full) and the feet of the frame's legs. Its upper half is the
+     * frame: the legs up to the top shelf, at the corners with a rim, the shelf, a grow light under it, and beams over
+     * an aisle beside it at the shelf's height, reaching into the aisle cell (model coordinates beyond the block), so
+     * no block entity renderer draws the frame. The controller is a casing block with a lamp strip on each side and the
+     * vat controller's top. The catwalk is a grating plate with a railing on its open sides, the ladder two rails and
+     * rungs on one edge. All casing is in the solid layer, as on the mineral vat.
      */
     static void blockModels(BlockStateProvider states) {
-        // The tray
+        // The tray's item: the lower half with its feet
         BlockModelBuilder tray = part(states, "soil_tray");
         trayBase(tray);
         for (Direction side : SIDES) {
             wall(tray, side);
         }
         for (int c = 0; c < 4; c++) {
-            upright(tray, c, 6, 16);
+            leg(tray, c, (float) RackBoxes.TRAY.y1(), 16);
         }
         BlockModelBuilder trayBase = part(states, "soil_tray_base");
         trayBase(trayBase);
         MultiPartBlockStateBuilder trayStates = states.getMultipartBuilder(SoilRackContent.SOIL_TRAY.get());
-        trayStates.part().modelFile(trayBase).addModel().end();
+        trayStates.part().modelFile(trayBase).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER).end();
         for (Direction side : SIDES) {
             BlockModelBuilder wall = part(states, "soil_tray_wall_" + side.getName());
             wall(wall, side);
-            trayStates.part().modelFile(wall).addModel().condition(traySide(side), TraySide.OPEN, TraySide.BEAM).end();
+            trayStates.part().modelFile(wall).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER)
+                    .condition(traySide(side), TraySide.OPEN, TraySide.BEAM).end();
             BlockModelBuilder open = part(states, "soil_tray_open_" + side.getName());
             open.element().from(0, 3, 0).to(16, 5, 16).face(side).texture("#dirt").end().end();
-            trayStates.part().modelFile(open).addModel().condition(traySide(side), TraySide.JOINED).end();
+            trayStates.part().modelFile(open).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER)
+                    .condition(traySide(side), TraySide.JOINED).end();
             BlockModelBuilder beam = part(states, "soil_tray_beam_" + side.getName());
             beams(beam, side);
-            trayStates.part().modelFile(beam).addModel().condition(traySide(side), TraySide.BEAM).end();
+            trayStates.part().modelFile(beam).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER)
+                    .condition(traySide(side), TraySide.BEAM).end();
         }
         for (int c = 0; c < 4; c++) {
-            BlockModelBuilder up = part(states, "soil_tray_upright_" + CORNERS[c]);
-            upright(up, c, (float) RackBoxes.UPRIGHT.y0(), (float) RackBoxes.UPRIGHT.y1());
-            // Under a layer, at a corner with a rim on either of its two sides.
-            trayStates.part().modelFile(up).addModel().nestedGroup().condition(SoilTrayBlock.UP, true).end()
-                    .nestedGroup().useOr().nestedGroup()
-                    .condition(traySide(CORNER_SIDES[c][0]), TraySide.OPEN, TraySide.BEAM).endNestedGroup()
-                    .nestedGroup().condition(traySide(CORNER_SIDES[c][1]), TraySide.OPEN, TraySide.BEAM)
-                    .endNestedGroup().end().end();
+            BlockModelBuilder foot = part(states, "soil_tray_foot_" + CORNERS[c]);
+            leg(foot, c, (float) RackBoxes.TRAY.y1(), 16);
+            legPart(trayStates, foot, DoubleBlockHalf.LOWER, c);
+            BlockModelBuilder leg = part(states, "soil_tray_leg_" + CORNERS[c]);
+            leg(leg, c, (float) RackBoxes.LEG.y0(), (float) RackBoxes.LEG.y1());
+            legPart(trayStates, leg, DoubleBlockHalf.UPPER, c);
         }
+        BlockModelBuilder shelf = part(states, "soil_tray_shelf");
+        RackBoxes.Box s = RackBoxes.SHELF;
+        box(shelf, (float) s.x0(), (float) s.y0(), (float) s.z0(), (float) s.x1(), (float) s.y1(), (float) s.z1(),
+                "#casing", ALL);
+        trayStates.part().modelFile(shelf).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER).end();
         BlockModelBuilder light = part(states, "soil_tray_light");
         growLight(light);
-        trayStates.part().modelFile(light).addModel().condition(SoilTrayBlock.UP, true).end();
+        trayStates.part().modelFile(light).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.UPPER).end();
         for (PlotLamp lamp : PlotLamp.values()) {
             if (lamp != PlotLamp.OFF) {
                 BlockModelBuilder strips = part(states, "soil_tray_lamp_" + lamp.getSerializedName());
                 lamps(strips, 0.75F, 2.25F, 5, lamp);
-                trayStates.part().modelFile(strips).addModel().condition(SoilTrayBlock.LAMP, lamp).end();
+                trayStates.part().modelFile(strips).addModel().condition(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER)
+                        .condition(SoilTrayBlock.LAMP, lamp).end();
             }
         }
         states.simpleBlockItem(SoilRackContent.SOIL_TRAY.get(), tray);
@@ -178,24 +186,27 @@ final class SoilRackData {
         }
     }
 
-    /**
-     * The corner upright {@code corner} (an index of {@link #CORNERS}), 2x2 pixels, from {@code y0} to {@code y1}; one
-     * that reaches the next layer has no top, the layer's tray covers it.
-     */
-    private static void upright(BlockModelBuilder model, int corner, float y0, float y1) {
+    /** The corner leg {@code corner} (an index of {@link #CORNERS}), 2x2 pixels, from {@code y0} to {@code y1}. */
+    private static void leg(BlockModelBuilder model, int corner, float y0, float y1) {
         int x = CORNER_X[corner];
         int z = CORNER_Z[corner];
-        if (y1 < RackBoxes.UPRIGHT.y1()) {
-            frame(model, x, y0, z, x + 2, y1, z + 2, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
-                    Direction.UP);
-        } else {
-            frame(model, x, y0, z, x + 2, y1, z + 2, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
-        }
+        // The rim stands under it and the shelf or the frame's half of the leg over it.
+        frame(model, x, y0, z, x + 2, y1, z + 2, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
+    }
+
+    /** {@code model} on {@code half} at a corner with a rim on either of its two sides ({@link SoilTrayBlock#leg}). */
+    private static void legPart(MultiPartBlockStateBuilder states, BlockModelBuilder model, DoubleBlockHalf half,
+            int corner) {
+        states.part().modelFile(model).addModel().nestedGroup().condition(SoilTrayBlock.HALF, half).end().nestedGroup()
+                .useOr().nestedGroup().condition(traySide(CORNER_SIDES[corner][0]), TraySide.OPEN, TraySide.BEAM)
+                .endNestedGroup().nestedGroup()
+                .condition(traySide(CORNER_SIDES[corner][1]), TraySide.OPEN, TraySide.BEAM).endNestedGroup().end()
+                .end();
     }
 
     /**
-     * The frame's two beams over the aisle cell on {@code side}, along the cell's edges at the height of the next layer
-     * ({@link RackBoxes#BEAM_EAST}, turned to {@code side}), reaching into the cell beside the tray.
+     * The frame's two beams over the aisle cell on {@code side}, along the cell's edges at the shelf's height
+     * ({@link RackBoxes#BEAM_EAST}, turned to {@code side}), reaching into the cell beside the frame.
      */
     private static void beams(BlockModelBuilder model, Direction side) {
         RackBoxes.Box b = RackBoxes.BEAM_EAST;
@@ -221,7 +232,7 @@ final class SoilRackData {
         }
     }
 
-    /** The grow light under the next layer ({@link RackBoxes#LIGHT}), lit from below. */
+    /** The grow light under the shelf ({@link RackBoxes#LIGHT}), lit from below. */
     private static void growLight(BlockModelBuilder model) {
         RackBoxes.Box b = RackBoxes.LIGHT;
         ModelBuilder<BlockModelBuilder>.ElementBuilder light = model.element()

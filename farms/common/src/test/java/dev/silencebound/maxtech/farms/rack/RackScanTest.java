@@ -23,13 +23,19 @@ final class RackScanTest {
                 AISLE);
     }
 
-    /** Trays of a w x d footprint on {@code layers} layers two blocks apart, the controller at (-1, 0, 0). */
+    /** A shelf unit: the tray at (x, y, z) and its frame on the block above. */
+    private void unit(int x, int y, int z) {
+        put(x, y, z, RackScan.Cell.TRAY);
+        put(x, y + 1, z, RackScan.Cell.FRAME);
+    }
+
+    /** Units of a w x d footprint on {@code layers} stacked layers, the controller at (-1, 0, 0). */
     private void rack(int width, int depth, int layers) {
         put(-1, 0, 0, RackScan.Cell.CONTROLLER);
         for (int layer = 0; layer < layers; layer++) {
             for (int x = 0; x < width; x++) {
                 for (int z = 0; z < depth; z++) {
-                    put(x, 2 * layer, z, RackScan.Cell.TRAY);
+                    unit(x, 2 * layer, z);
                 }
             }
         }
@@ -38,11 +44,13 @@ final class RackScanTest {
     @Test
     void oneTrayAndAControllerForm() {
         put(-1, 0, 0, RackScan.Cell.CONTROLLER);
-        put(0, 0, 0, RackScan.Cell.TRAY);
+        unit(0, 0, 0);
         RackScan.Shape shape = scan(256, 8);
         assertEquals(RackScan.Result.FORMED, shape.result());
-        assertEquals(1, shape.plots().size());
+        assertEquals(1, shape.plots().size(), "the frame is no plot");
+        assertEquals(BlockPos.asLong(0, 0, 0), shape.plots().getLong(0));
         assertEquals(1, shape.layers());
+        assertEquals(3, shape.blocks(), "controller, tray and frame");
     }
 
     @Test
@@ -52,6 +60,9 @@ final class RackScanTest {
         assertEquals(RackScan.Result.FORMED, shape.result());
         assertEquals(18, shape.plots().size());
         assertEquals(3, shape.layers());
+        for (int i = 0; i < shape.plots().size(); i++) {
+            assertEquals(0, BlockPos.getY(shape.plots().getLong(i)) & 1, "plots are the trays");
+        }
         LongArrayList plots = shape.plots();
         assertTrue(BlockPos.getY(plots.getLong(0)) <= BlockPos.getY(plots.getLong(plots.size() - 1)), "layer order");
     }
@@ -59,8 +70,8 @@ final class RackScanTest {
     @Test
     void anAisleUpToTheMaxWidthJoinsBothSides() {
         rack(1, 1, 1);
-        // An aisle of two cells at x 1 and 2, a second row of trays at x 3.
-        put(3, 0, 0, RackScan.Cell.TRAY);
+        // An aisle of two cells at x 1 and 2, a second row of units at x 3.
+        unit(3, 0, 0);
         RackScan.Shape shape = scan(256, 8);
         assertEquals(RackScan.Result.FORMED, shape.result());
         assertEquals(2, shape.plots().size());
@@ -69,17 +80,16 @@ final class RackScanTest {
     @Test
     void aWiderAisleSplits() {
         rack(1, 1, 1);
-        put(4, 0, 0, RackScan.Cell.TRAY);
+        unit(4, 0, 0);
         RackScan.Shape shape = scan(256, 8);
         assertEquals(RackScan.Result.FORMED, shape.result());
         assertEquals(1, shape.plots().size());
     }
 
     @Test
-    void aLayerAboveAnAisleJoinsAside() {
+    void aUnitOnAUnitIsTheNextLayer() {
         rack(1, 1, 1);
-        // No tray under (2, 2, 0): it joins the tray at (0, 0, 0) two steps aside.
-        put(2, 2, 0, RackScan.Cell.TRAY);
+        unit(0, 2, 0);
         RackScan.Shape shape = scan(256, 8);
         assertEquals(RackScan.Result.FORMED, shape.result());
         assertEquals(2, shape.plots().size());
@@ -87,9 +97,29 @@ final class RackScanTest {
     }
 
     @Test
-    void aLayerThreeBlocksUpDoesNotJoin() {
+    void aUnitOverAnAisleDoesNotJoin() {
         rack(1, 1, 1);
-        put(0, 3, 0, RackScan.Cell.TRAY);
+        // Nothing under (2, 2, 0), and no unit of its layer beside it.
+        unit(2, 2, 0);
+        RackScan.Shape shape = scan(256, 8);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(1, shape.plots().size());
+    }
+
+    @Test
+    void anUpperLayerSpansAnAisle() {
+        // A unit of the second layer across an aisle with nothing under it.
+        rack(1, 1, 2);
+        unit(3, 2, 0);
+        RackScan.Shape shape = scan(256, 8);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(3, shape.plots().size());
+    }
+
+    @Test
+    void aLayerAGapUpDoesNotJoin() {
+        rack(1, 1, 1);
+        unit(0, 3, 0);
         RackScan.Shape shape = scan(256, 8);
         assertEquals(RackScan.Result.FORMED, shape.result());
         assertEquals(1, shape.plots().size());
@@ -117,9 +147,9 @@ final class RackScanTest {
     }
 
     @Test
-    void aTrayOneBlockUpIsMisaligned() {
+    void aUnitOneBlockUpIsMisaligned() {
         rack(2, 1, 1);
-        put(1, 1, 0, RackScan.Cell.TRAY);
+        unit(2, 1, 0);
         assertEquals(RackScan.Result.MISALIGNED, scan(256, 8).result());
     }
 
@@ -147,9 +177,9 @@ final class RackScanTest {
     @Test
     void controllersNearFindsBothSidesOfABrokenTray() {
         put(-1, 0, 0, RackScan.Cell.CONTROLLER);
-        put(0, 0, 0, RackScan.Cell.TRAY);
-        // The tray at (1, 0, 0) was broken; beyond it, an aisle away, another tray and controller.
-        put(4, 0, 0, RackScan.Cell.TRAY);
+        unit(0, 0, 0);
+        // The unit at (1, 0, 0) was broken; beyond it, an aisle away, another unit and controller.
+        unit(4, 0, 0);
         put(5, 0, 0, RackScan.Cell.CONTROLLER);
         LongArrayList found = RackScan.controllersNear(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE),
                 BlockPos.asLong(1, 0, 0), 100, AISLE);

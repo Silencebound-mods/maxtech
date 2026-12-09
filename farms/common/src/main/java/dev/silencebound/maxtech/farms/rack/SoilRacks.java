@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,11 +40,11 @@ public final class SoilRacks {
             if (!level.isLoaded(at)) {
                 return RackScan.Cell.UNLOADED;
             }
-            Block block = level.getBlockState(at).getBlock();
-            if (block instanceof SoilTrayBlock) {
-                return RackScan.Cell.TRAY;
+            BlockState state = level.getBlockState(at);
+            if (state.getBlock() instanceof SoilTrayBlock) {
+                return SoilTrayBlock.isLower(state) ? RackScan.Cell.TRAY : RackScan.Cell.FRAME;
             }
-            return block instanceof SoilRackControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
+            return state.getBlock() instanceof SoilRackControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };
     }
 
@@ -53,13 +53,13 @@ public final class SoilRacks {
 
     /**
      * The plot behind the rack block at {@code clicked} that a player used on face {@code face} (A4, owner 2026-12-09):
-     * the tray itself for a tray (its frame's uprights are part of its outline); else the first tray of a formed rack
-     * found stepping from the block away from the player (against {@code face}) up to {@link #BEHIND_REACH} blocks, so
-     * the controller's side opens the plot beside it. Null when there is none. Reads loaded block entities only. Server
-     * thread.
+     * the unit's tray for either half of a unit; else the first tray of a formed rack found stepping from the block
+     * away from the player (against {@code face}) up to {@link #BEHIND_REACH} blocks, so the controller's side opens
+     * the plot beside it. Null when there is none. Reads loaded block entities only. Server thread.
      */
     public static @Nullable SoilTrayBlockEntity plotBehind(Level level, BlockPos clicked, Direction face) {
-        if (level.getBlockEntity(clicked) instanceof SoilTrayBlockEntity tray) {
+        if (level.getBlockEntity(
+                SoilTrayBlock.plotPos(level.getBlockState(clicked), clicked)) instanceof SoilTrayBlockEntity tray) {
             return tray;
         }
         Direction step = face.getOpposite();
