@@ -239,8 +239,15 @@ final class SoilRackData {
     /** The top shelf ({@link RackBoxes#SHELF}), {@code dy} pixels higher. */
     private static void shelf(BlockModelBuilder model, float dy) {
         RackBoxes.Box s = RackBoxes.SHELF;
-        box(model, (float) s.x0(), (float) s.y0() + dy, (float) s.z0(), (float) s.x1(), (float) s.y1() + dy,
-                (float) s.z1(), "#casing", ALL);
+        // Fixed UVs: moved up a block for the item, the sides' automatic UVs would leave the casing sprite.
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element()
+                .from((float) s.x0(), (float) s.y0() + dy, (float) s.z0())
+                .to((float) s.x1(), (float) s.y1() + dy, (float) s.z1());
+        float height = (float) (s.y1() - s.y0());
+        for (Direction face : ALL) {
+            element.face(face).texture("#casing").uvs(0, 0, 16, face.getAxis().isVertical() ? 16 : height).end();
+        }
+        element.end();
     }
 
     /**
@@ -248,7 +255,7 @@ final class SoilRackData {
      * models turn about the middle of the first block).
      */
     private static void trayDisplay(BlockModelBuilder model) {
-        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -2.2F, 0).scale(0.3F)
+        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -3.2F, 0).scale(0.4F)
                 .end();
         model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F, 0).scale(0.18F).end();
         model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F, 0).scale(0.3F).end();
@@ -257,9 +264,9 @@ final class SoilRackData {
         model.transforms().transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 45, 0)
                 .translation(0, 1.5F, 0).scale(0.25F).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0)
-                .translation(0, -1, 0).scale(0.3F).end();
+                .translation(0, -0.5F, 0).scale(0.2F).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0)
-                .translation(0, -1, 0).scale(0.3F).end();
+                .translation(0, -0.5F, 0).scale(0.2F).end();
     }
 
     /** The grow light under the shelf ({@link RackBoxes#LIGHT}), lit from below, {@code dy} pixels higher. */

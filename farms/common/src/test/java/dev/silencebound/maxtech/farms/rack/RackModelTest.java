@@ -88,6 +88,27 @@ class RackModelTest {
     }
 
     @Test
+    void itemFacesStayInsideTheirSprite() throws IOException {
+        for (JsonElement element : model("soil_tray").getAsJsonArray("elements")) {
+            if (vector(element.getAsJsonObject().getAsJsonArray("to"))[1] <= 16) {
+                continue;
+            }
+            JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+            for (String face : faces.keySet()) {
+                JsonObject f = faces.getAsJsonObject(face);
+                if (face.equals("up") || face.equals("down")) {
+                    continue; // automatic UVs come from x and z, which stay inside the block
+                }
+                assertTrue(f.has("uv"), "upper side " + face + " has fixed UVs");
+                for (JsonElement uv : f.getAsJsonArray("uv")) {
+                    double value = uv.getAsDouble();
+                    assertTrue(value >= 0 && value <= 16, "UV " + value + " of face " + face + " inside the sprite");
+                }
+            }
+        }
+    }
+
+    @Test
     void legsStandInTheirCornerFromTheRimToTheShelf() throws IOException {
         double[][] corners = {{0, 0}, {14, 0}, {14, 14}, {0, 14}};
         String[] names = {"north_west", "north_east", "south_east", "south_west"};
