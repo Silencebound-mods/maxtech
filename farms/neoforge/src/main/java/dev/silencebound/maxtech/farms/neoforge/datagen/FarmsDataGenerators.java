@@ -69,6 +69,8 @@ final class FarmsDataGenerators {
                 event.getExistingFileHelper()));
         event.createProvider((output, registries) -> new MineralVatData.CultureProvider(output, registries,
                 event.getExistingFileHelper()));
+        event.createProvider((output, registries) -> new HarvestData.TableProvider(output, registries,
+                event.getExistingFileHelper()));
     }
 
     private static void research(BootstrapContext<ResearchEntry> context) {

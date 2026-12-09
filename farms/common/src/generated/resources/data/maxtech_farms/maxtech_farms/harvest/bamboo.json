@@ -1,0 +1,10 @@
+{
+  "drops": [
+    {
+      "item": "minecraft:bamboo",
+      "max": 15,
+      "min": 11
+    }
+  ],
+  "plant": "minecraft:bamboo"
+}

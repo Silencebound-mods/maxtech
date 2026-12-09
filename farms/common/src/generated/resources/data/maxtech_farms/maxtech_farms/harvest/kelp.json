@@ -1,0 +1,10 @@
+{
+  "drops": [
+    {
+      "item": "minecraft:kelp",
+      "max": 6,
+      "min": 3
+    }
+  ],
+  "plant": "minecraft:kelp"
+}

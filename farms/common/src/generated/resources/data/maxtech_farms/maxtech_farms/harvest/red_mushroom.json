@@ -1,0 +1,9 @@
+{
+  "drops": [
+    {
+      "item": "minecraft:red_mushroom",
+      "max": 2
+    }
+  ],
+  "plant": "minecraft:red_mushroom"
+}

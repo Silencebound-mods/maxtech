@@ -57,6 +57,24 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   NbtAccounter.unlimitedHeap()).getCompound("data")`, unwrapping `port_value` as `SavedDataType.load` does; never through
   the storage, which would cache and later save it.
 - `UUIDUtil.CODEC_SET` (a `Codec<Set<UUID>>`) exists on 1.21.1 (compiled against it).
+- Growing a tree away from the world (Farms FM5 item 2; 21.1.268 sources, `harvest_*` GameTests): `TreeGrower` is
+  `final`; its feature keys (`tree`, `secondaryTree`, `megaTree`, `secondaryMegaTree`, `Optional<ResourceKey>`) and
+  `secondaryChance` are private, and `SaplingBlock.treeGrower` is protected. `SaplingBlock.CODEC` encodes the grower as
+  its name (`"tree": "oak"`), which `TreeGrower.CODEC.parse` turns back into the instance; `AzaleaBlock` always uses
+  `TreeGrower.AZALEA`. Reflection on the private fields by Mojang's names works at runtime (`setAccessible`, seen in
+  the GameTest server). Vanilla picks `secondaryTree` when `random.nextFloat() < secondaryChance` (oak 0.1, mangrove
+  0.85); `RandomSource.create(seed)` gives nearly the same first float for neighbouring seeds, so mix the seeds
+  (`HashCommon.mix`). `tall_mangrove` sometimes places nothing (returns false). `growTree` posts NeoForge's
+  `BlockGrowFeatureEvent` before it changes a block (2x2 tree first, then the single one). `Level.getBlockState`/`setBlock`
+  return void air or false outside the build height without touching a chunk. `ConfiguredFeature.place(WorldGenLevel,
+  ChunkGenerator, RandomSource, BlockPos)` takes any `WorldGenLevel`; implementing the interface needs about 45 methods
+  (no chunk, no `ServerLevel`: `getLevel()` may throw), `new LevelLightEngine(getter, false, false)` with a
+  `LightChunkGetter` returning null chunks, `BlackholeTickAccess.emptyLevelList()` and `new BiomeManager(this, seed)`.
+  The vanilla tree features, decorators and placers never call `getLevel()`, `getChunk` or `getServer()`. A
+  `StackOverflowError` thrown inside a feature and not caught crashes the server tick loop. `ConfiguredFeature.DIRECT_CODEC`
+  encodes a feature with `RegistryOps.create(JsonOps.INSTANCE, registryAccess)`. `StemBlock`'s and
+  `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it as `"fruit"`. `LootTable.getRandomItems(LootParams,
+  RandomSource)` applies global loot modifiers and returns a new list.
 
 ## Plant blocks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar` and the client-extra resources jar; Farms' `botany_sampling_*` GameTests)
 

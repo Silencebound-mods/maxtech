@@ -1,0 +1,10 @@
+{
+  "drops": [
+    {
+      "item": "minecraft:sweet_berries",
+      "max": 3,
+      "min": 2
+    }
+  ],
+  "plant": "minecraft:sweet_berry_bush"
+}
