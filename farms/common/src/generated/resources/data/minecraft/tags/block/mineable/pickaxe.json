@@ -32,6 +32,8 @@
     "maxtech_farms:mineral_vat",
     "maxtech_farms:soil_tray",
     "maxtech_farms:rack_post",
-    "maxtech_farms:soil_rack_controller"
+    "maxtech_farms:soil_rack_controller",
+    "maxtech_farms:rack_catwalk",
+    "maxtech_farms:rack_ladder"
   ]
 }

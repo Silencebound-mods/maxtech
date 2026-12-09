@@ -1,7 +1,33 @@
 {
-  "variants": {
-    "": {
-      "model": "maxtech_farms:block/soil_rack_controller"
+  "multipart": [
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_rack_controller"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_rack_controller_lamp_run"
+      },
+      "when": {
+        "lamp": "run"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_rack_controller_lamp_idle"
+      },
+      "when": {
+        "lamp": "idle"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_rack_controller_lamp_full"
+      },
+      "when": {
+        "lamp": "full"
+      }
     }
-  }
+  ]
 }

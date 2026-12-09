@@ -1,7 +1,129 @@
 {
-  "variants": {
-    "": {
-      "model": "maxtech_farms:block/soil_tray"
+  "multipart": [
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_base"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_wall_north"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_open_north"
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_wall_east"
+      },
+      "when": {
+        "east": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_open_east"
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_wall_south"
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_open_south"
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_wall_west"
+      },
+      "when": {
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_open_west"
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_upright_north_west"
+      },
+      "when": {
+        "north_west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_upright_north_east"
+      },
+      "when": {
+        "north_east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_upright_south_east"
+      },
+      "when": {
+        "south_east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_upright_south_west"
+      },
+      "when": {
+        "south_west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_lamp_run"
+      },
+      "when": {
+        "lamp": "run"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_lamp_idle"
+      },
+      "when": {
+        "lamp": "idle"
+      }
+    },
+    {
+      "apply": {
+        "model": "maxtech_farms:block/soil_tray_lamp_full"
+      },
+      "when": {
+        "lamp": "full"
+      }
     }
-  }
+  ]
 }
