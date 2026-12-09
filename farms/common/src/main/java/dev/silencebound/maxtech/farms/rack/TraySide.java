@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.farms.rack;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * One horizontal side of a soil tray in its look (a block state property, set from the neighbours by
+ * One horizontal side of a soil tray unit's half in its look (a block state property, set from the neighbours by
  * {@link RackParts#side}).
  */
 public enum TraySide implements StringRepresentable {
@@ -12,8 +12,8 @@ public enum TraySide implements StringRepresentable {
     /** A tray or the controller right beside it: the rim opens, so a bed reads as one bed. */
     JOINED("joined"),
     /**
-     * An aisle beside it with a tray of the same layer beyond, and a layer above: the rim stands and the frame's beam
-     * runs over the aisle cell next to it, at the height of the next layer.
+     * The frame only: an aisle beside it with a unit of the same layer beyond: the frame's beams run over the aisle
+     * cell next to it, at the shelf's height.
      */
     BEAM("beam");
 

@@ -1,0 +1,67 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "east": {
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            14.0
+          ]
+        },
+        "north": {
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            14.0
+          ]
+        },
+        "south": {
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            14.0
+          ]
+        },
+        "west": {
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            14.0
+          ]
+        }
+      },
+      "from": [
+        14,
+        0,
+        14
+      ],
+      "to": [
+        16,
+        14,
+        16
+      ]
+    }
+  ],
+  "textures": {
+    "casing": "maxtech_farms:block/mineral_vat_casing",
+    "dirt": "minecraft:block/dirt",
+    "frame": "maxtech_farms:block/rack_frame",
+    "grate": "maxtech_farms:block/rack_catwalk",
+    "lamp_full": "maxtech_farms:block/rack_lamp_full",
+    "lamp_idle": "maxtech_farms:block/rack_lamp_idle",
+    "lamp_run": "maxtech_farms:block/rack_lamp_run",
+    "light": "maxtech_farms:block/rack_light",
+    "particle": "maxtech_farms:block/mineral_vat_casing",
+    "soil": "minecraft:block/farmland_moist"
+  }
+}

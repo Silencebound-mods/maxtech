@@ -8,16 +8,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /**
- * The forming rule of a soil rack (owner 2026-12-09, FM5 open choices 8a and 9a; since the tray carries its own frame,
- * a rack is trays plus one controller). Rack cells (trays and the controller) are linked: to the rack cell straight
- * above or below (a tray one block up shares a face and makes the rack {@link Result#MISALIGNED}), to the one two
- * blocks above or below (the next layer; the block between is the plant's room), to the nearest rack cell along each
- * horizontal side within {@code aisle + 1} steps at the same height (an aisle of up to {@code aisle} cells of anything
- * else between them), and to rack cells two blocks above or below that stand up to {@code aisle} steps aside along one
- * horizontal axis. The controller links like a tray. The rack is every rack cell linked to the controller; it forms
- * with exactly one controller, at least one tray, the trays and the controller an even number of blocks above the
- * lowest tray (a layer every two blocks), at most {@code crops.maxPlotsPerRack} trays and at most
- * {@code crops.maxLayersPerRack} tray layers. A cell in an unloaded chunk that the walk looks at keeps the rack from
+ * The forming rule of a soil rack (owner 2026-12-09, FM5 open choices 8a and 9a; a rack is shelf units plus one
+ * controller). A unit is a tray with its frame on the block above. Rack cells (trays, frames and the controller) are
+ * linked to the rack cell straight above or below (a tray to its frame, a frame to the unit stacked on it, the next
+ * layer) and to the nearest rack cell along each horizontal side within {@code aisle + 1} steps at the same height (an
+ * aisle of up to {@code aisle} cells of anything else between them; at the frames' height that is where the beams
+ * bridge it). The controller links like a tray. The rack is every rack cell linked to the controller; it forms with
+ * exactly one controller, at least one tray, the trays and the controller an even number of blocks above the lowest
+ * tray (a layer every two blocks, so a unit standing one block off its neighbours makes it {@link Result#MISALIGNED}),
+ * at most {@code crops.maxPlotsPerRack} trays and at most {@code crops.maxLayersPerRack} layers. Trays are the plots;
+ * frames belong to the rack but are not plots. A cell in an unloaded chunk that the walk looks at keeps the rack from
  * forming until it loads. Pure logic over a {@link Cells} view, so the rule is tested without a level; the walk is
  * bounded ({@link #blockLimit}). Each call allocates its own state; any thread that may read the view.
  */
@@ -26,8 +26,12 @@ public final class RackScan {
 
     /** What a cell holds, for the scan. */
     public enum Cell {
-        /** No rack block: air (an aisle, a plant's room) or anything else. */
-        NONE, TRAY, CONTROLLER,
+        /** No rack block: air (an aisle) or anything else. */
+        NONE,
+        /** A unit's lower half, the plot; counts only with its frame above it. */
+        TRAY,
+        /** A unit's upper half: part of the rack, not a plot; counts only with its tray below it. */
+        FRAME, CONTROLLER,
         /** In a chunk that is not loaded. */
         UNLOADED
     }
@@ -66,11 +70,11 @@ public final class RackScan {
     }
 
     /**
-     * Most rack blocks one walk visits for a cap of {@code maxPlots} trays: the trays, the controller and a margin for
-     * misplaced ones. A larger linked set of blocks does not form.
+     * Most rack blocks one walk visits for a cap of {@code maxPlots} trays: the trays, their frames, the controller and
+     * a margin for misplaced ones. A larger linked set of blocks does not form.
      */
     public static int blockLimit(int maxPlots) {
-        return (int) Math.min(Integer.MAX_VALUE / 2, (long) maxPlots + 64);
+        return (int) Math.min(Integer.MAX_VALUE / 2, 2L * maxPlots + 64);
     }
 
     /**
@@ -88,7 +92,7 @@ public final class RackScan {
         int controllers = 0;
         while (!queue.isEmpty()) {
             long pos = queue.dequeueLong();
-            Cell cell = cells.at(pos);
+            Cell cell = read(cells, pos);
             if (cell == Cell.TRAY) {
                 plots.add(pos);
             } else if (cell == Cell.CONTROLLER) {
@@ -143,17 +147,14 @@ public final class RackScan {
     static boolean links(Cells cells, long pos, int aisle, LongArrayList out) {
         out.clear();
         boolean loaded = true;
-        for (int dy = -2; dy <= 2; dy++) {
-            if (dy != 0) {
-                loaded &= add(cells, BlockPos.offset(pos, 0, dy, 0), out);
-            }
-        }
+        loaded &= add(cells, BlockPos.offset(pos, 0, 1, 0), out);
+        loaded &= add(cells, BlockPos.offset(pos, 0, -1, 0), out);
         for (Direction side : HORIZONTAL) {
             int dx = side.getStepX();
             int dz = side.getStepZ();
             for (int step = 1; step <= aisle + 1; step++) {
                 long at = BlockPos.offset(pos, dx * step, 0, dz * step);
-                Cell found = cells.at(at);
+                Cell found = read(cells, at);
                 if (found == Cell.UNLOADED) {
                     loaded = false;
                     break;
@@ -163,16 +164,12 @@ public final class RackScan {
                     break;
                 }
             }
-            for (int step = 1; step <= aisle; step++) {
-                loaded &= add(cells, BlockPos.offset(pos, dx * step, 2, dz * step), out);
-                loaded &= add(cells, BlockPos.offset(pos, dx * step, -2, dz * step), out);
-            }
         }
         return loaded;
     }
 
     private static boolean add(Cells cells, long at, LongArrayList out) {
-        Cell found = cells.at(at);
+        Cell found = read(cells, at);
         if (isRack(found)) {
             out.add(at);
         }
@@ -202,7 +199,7 @@ public final class RackScan {
             int walked = 0;
             while (!queue.isEmpty() && walked++ < limit) {
                 long pos = queue.dequeueLong();
-                if (cells.at(pos) == Cell.CONTROLLER) {
+                if (read(cells, pos) == Cell.CONTROLLER) {
                     found.add(pos);
                 }
                 links(cells, pos, aisle, linked);
@@ -218,8 +215,25 @@ public final class RackScan {
         return found;
     }
 
+    /**
+     * The cell at {@code pos} as the rack sees it: a tray without its frame above, or a frame without its tray below,
+     * is an incomplete unit and counts as {@link Cell#NONE}; an unloaded partner makes the cell unloaded.
+     */
+    private static Cell read(Cells cells, long pos) {
+        Cell cell = cells.at(pos);
+        if (cell != Cell.TRAY && cell != Cell.FRAME) {
+            return cell;
+        }
+        boolean tray = cell == Cell.TRAY;
+        Cell partner = cells.at(BlockPos.offset(pos, 0, tray ? 1 : -1, 0));
+        if (partner == Cell.UNLOADED) {
+            return Cell.UNLOADED;
+        }
+        return partner == (tray ? Cell.FRAME : Cell.TRAY) ? cell : Cell.NONE;
+    }
+
     private static boolean isRack(Cell cell) {
-        return cell == Cell.TRAY || cell == Cell.CONTROLLER;
+        return cell == Cell.TRAY || cell == Cell.FRAME || cell == Cell.CONTROLLER;
     }
 
     private static Shape failed(Result result, int blocks) {

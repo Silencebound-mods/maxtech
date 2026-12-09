@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
 /**
  * The soil rack's blocks, items and block entities (FM5 item 3a): the soil tray (which carries its own frame), the
@@ -37,7 +38,7 @@ public final class SoilRackContent {
             (ResourceLocation id) -> new ZoneToolItem(new Item.Properties().stacksTo(1)));
     public static final RegistryEntry<Block, SoilTrayBlock> SOIL_TRAY = BLOCKS.register("soil_tray",
             (ResourceLocation id) -> new SoilTrayBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                    .strength(1.5F).sound(SoundType.METAL).noOcclusion()));
+                    .strength(1.5F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final RegistryEntry<Item, BlockItem> SOIL_TRAY_ITEM = ITEMS.register("soil_tray",
             (ResourceLocation id) -> new BlockItem(SOIL_TRAY.get(), new Item.Properties()));
     public static final RegistryEntry<Block, SoilRackControllerBlock> CONTROLLER = BLOCKS

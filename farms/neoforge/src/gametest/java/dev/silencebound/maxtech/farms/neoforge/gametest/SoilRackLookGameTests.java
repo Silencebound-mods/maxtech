@@ -34,19 +34,23 @@ import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * The soil rack's look (FM5 items 3b and 3e): trays join their neighbours and carry their frame in their block states,
- * the plot's lamp and the controller's follow what the plot does and what the client is sent to draw its plant, and the
- * catwalk and ladder drop, can be walked on and climbed.
+ * The soil rack's look (FM5 items 3b, 3e and 3f): both halves of a shelf unit join their neighbours in their block
+ * states, the frame draws its legs and its beams over aisles, the plot's lamp and the controller's follow what the plot
+ * does and what the client is sent to draw its plant, and the catwalk and ladder drop, can be walked on and climbed.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class SoilRackLookGameTests {
@@ -96,8 +100,8 @@ public final class SoilRackLookGameTests {
     private static void joins(GameTestHelper helper) {
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, SoilRackContent.CONTROLLER.get());
-        helper.setBlock(new BlockPos(2, 1, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(3, 1, 1), SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, new BlockPos(2, 1, 1));
+        RackUnits.place(helper, new BlockPos(3, 1, 1));
         BlockState first = state(helper, new BlockPos(2, 1, 1));
         BlockState second = state(helper, new BlockPos(3, 1, 1));
         helper.assertTrue(
@@ -110,7 +114,12 @@ public final class SoilRackLookGameTests {
                 second.getValue(SoilTrayBlock.WEST) == TraySide.JOINED
                         && second.getValue(SoilTrayBlock.EAST) == TraySide.OPEN,
                 "the second tray joins on its west side only");
-        helper.assertFalse(first.getValue(SoilTrayBlock.UP), "no layer above");
+        BlockState frame = state(helper, new BlockPos(2, 2, 1));
+        helper.assertFalse(SoilTrayBlock.isLower(frame), "the frame on the tray");
+        helper.assertTrue(
+                frame.getValue(SoilTrayBlock.EAST) == TraySide.JOINED
+                        && frame.getValue(SoilTrayBlock.WEST) == TraySide.OPEN,
+                "the frame joins the frame beside it, not the air over the controller");
         helper.assertValueEqual(state(helper, controllerPos).getValue(SoilRackControllerBlock.LAMP), PlotLamp.OFF,
                 "the controller before anyone asked for its rack");
         helper.assertTrue(SoilRackGameTests.controller(helper, controllerPos).isFormed(), "the rack formed");
@@ -124,66 +133,53 @@ public final class SoilRackLookGameTests {
     }
 
     /**
-     * The tray carries its frame: a tray two blocks up gives the tray below its uprights (at the corners with a rim)
-     * and grow light, though they are no neighbours; a tray across a one-cell aisle gets the beam from the west side
-     * only, also when the layer rests on the east tray alone; a two-cell aisle gets a beam from each side, and no aisle
-     * at all joins nothing; taking the layer away takes the frame and the beam.
+     * Every unit has its frame: legs at the corners with a rim, none where two sides join; the frame stops a player
+     * only at its legs and shelf, its outline is the whole block. A frame across a one-cell aisle gets the beam from
+     * the west side only, a two-cell aisle one from each side, and no aisle at all joins nothing; the trays draw no
+     * beams; the beam goes with the unit across.
      */
     private static void frame(GameTestHelper helper) {
         BlockPos lower = new BlockPos(2, 1, 1);
         BlockPos edge = new BlockPos(3, 1, 1);
         BlockPos across = new BlockPos(5, 1, 1);
         helper.setBlock(new BlockPos(1, 1, 1), SoilRackContent.CONTROLLER.get());
-        helper.setBlock(lower, SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(edge, SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(across, SoilRackContent.SOIL_TRAY.get());
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
-                "no beam without a layer to carry");
-        helper.setBlock(new BlockPos(2, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(3, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        BlockState under = state(helper, lower);
-        helper.assertTrue(under.getValue(SoilTrayBlock.UP), "the tray below the layer carries it");
-        helper.assertTrue(SoilTrayBlock.upright(under, SoilTrayBlock.NORTH, SoilTrayBlock.WEST),
-                "an upright at the corner with rims");
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
+        RackUnits.place(helper, lower);
+        RackUnits.place(helper, edge);
+        RackUnits.place(helper, across);
+        BlockState alone = state(helper, lower.above());
+        for (int corner = 0; corner < 4; corner++) {
+            helper.assertTrue(SoilTrayBlock.leg(alone, corner), "a leg at every corner with a rim, " + corner);
+        }
+        BlockPos absolute = helper.absolutePos(lower.above());
+        helper.assertTrue(Block.isShapeFullBlock(alone.getShape(helper.getLevel(), absolute)),
+                "the outline is the block");
+        VoxelShape collision = alone.getCollisionShape(helper.getLevel(), absolute, CollisionContext.empty());
+        helper.assertValueEqual(collision.max(Direction.Axis.Y), 1.0, "the shelf on top");
+        helper.assertFalse(Shapes.joinIsNotEmpty(collision, Shapes.box(0.2, 0, 0.2, 0.8, 0.8, 0.8), BooleanOp.AND),
+                "the plant's room is open");
+        RackUnits.place(helper, new BlockPos(2, 1, 2));
+        BlockState bed = state(helper, lower.above());
+        helper.assertFalse(SoilTrayBlock.leg(bed, 2), "no leg where the south and east sides join");
+        helper.assertTrue(SoilTrayBlock.leg(bed, 0), "the leg on the bed's edge stays");
+        helper.assertValueEqual(state(helper, edge.above()).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
                 "the beam over the aisle from the west side");
-        helper.assertValueEqual(state(helper, across).getValue(SoilTrayBlock.WEST), TraySide.OPEN,
+        helper.assertValueEqual(state(helper, across.above()).getValue(SoilTrayBlock.WEST), TraySide.OPEN,
                 "one beam per aisle cell");
-        helper.setBlock(new BlockPos(3, 3, 1), Blocks.AIR);
-        helper.assertFalse(state(helper, edge).getValue(SoilTrayBlock.UP), "the layer above is gone");
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN, "and the beam");
-        helper.setBlock(new BlockPos(3, 3, 1), SoilRackContent.SOIL_TRAY.get());
+        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN, "the tray has none");
         helper.setBlock(across, Blocks.AIR);
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
-                "no beam once the tray across is gone");
-        // A layer on the far tray alone still gets its beam from the near tray.
-        helper.setBlock(across, SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(3, 3, 1), Blocks.AIR);
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN, "no layer anywhere");
-        helper.setBlock(new BlockPos(5, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.assertFalse(state(helper, edge).getValue(SoilTrayBlock.UP), "the near tray carries no layer");
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
-                "the beam over the aisle for the layer on the tray across");
-        helper.assertValueEqual(state(helper, across).getValue(SoilTrayBlock.WEST), TraySide.OPEN,
-                "still one beam per aisle cell");
-        helper.setBlock(new BlockPos(5, 3, 1), Blocks.AIR);
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
-                "the far layer goes, the beam with it");
-        // A two-cell aisle: both trays draw a beam over their own cell.
+        helper.assertValueEqual(state(helper, edge.above()).getValue(SoilTrayBlock.EAST), TraySide.OPEN,
+                "no beam once the unit across is gone");
+        // A two-cell aisle: both frames draw a beam over their own cell.
         BlockPos far = new BlockPos(6, 1, 1);
-        helper.setBlock(across, Blocks.AIR);
-        helper.setBlock(far, SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(3, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.setBlock(new BlockPos(6, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        helper.assertValueEqual(state(helper, edge).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
-                "a two-cell aisle: the beam from the west tray");
-        helper.assertValueEqual(state(helper, far).getValue(SoilTrayBlock.WEST), TraySide.BEAM,
-                "a two-cell aisle: the beam from the east tray");
-        // Aisle 0 joins only trays side by side.
-        BlockPos absolute = helper.absolutePos(edge);
-        BlockState none = SoilTrayBlock.joined(state(helper, edge), helper.getLevel(), absolute, 0);
+        RackUnits.place(helper, far);
+        helper.assertValueEqual(state(helper, edge.above()).getValue(SoilTrayBlock.EAST), TraySide.BEAM,
+                "a two-cell aisle: the beam from the west frame");
+        helper.assertValueEqual(state(helper, far.above()).getValue(SoilTrayBlock.WEST), TraySide.BEAM,
+                "a two-cell aisle: the beam from the east frame");
+        // Aisle 0 joins only units side by side.
+        BlockState none = SoilTrayBlock.joined(state(helper, edge.above()), helper.getLevel(),
+                helper.absolutePos(edge.above()), 0);
         helper.assertValueEqual(none.getValue(SoilTrayBlock.EAST), TraySide.OPEN, "aisle 0: no beam over a gap");
-        helper.assertTrue(none.getValue(SoilTrayBlock.UP), "aisle 0: the layer above still shows");
         helper.succeed();
     }
 
@@ -246,7 +242,7 @@ public final class SoilRackLookGameTests {
                 .max(Direction.Axis.Y);
         helper.assertValueEqual(top, 1.5, "the railing stops entities at 1.5 blocks");
         helper.setBlock(at.east(), SoilRackContent.RACK_CATWALK.get());
-        helper.setBlock(at.west(), SoilRackContent.SOIL_TRAY.get());
+        RackUnits.place(helper, at.west());
         BlockState joined = state(helper, at);
         helper.assertTrue(joined.getValue(RackCatwalkBlock.EAST) && joined.getValue(RackCatwalkBlock.WEST),
                 "joins the catwalk and the tray beside it");

@@ -65,7 +65,7 @@ public final class SoilRackToolGameTests {
             SoilRackToolGameTests::hologramEdit, "soil_rack_menu_closes_on_break", SoilRackToolGameTests::closesOnBreak,
             "soil_rack_menu_silent_before_request", SoilRackToolGameTests::silentBeforeRequest,
             "soil_rack_menu_plot_delta", SoilRackToolGameTests::plotDelta, "soil_rack_tool_forgets_sweep",
-            SoilRackToolGameTests::forgetsSweep);
+            SoilRackToolGameTests::forgetsSweep, "soil_rack_tool_sweeps_frame", SoilRackToolGameTests::sweepsFrame);
 
     private SoilRackToolGameTests() {
     }
@@ -313,6 +313,21 @@ public final class SoilRackToolGameTests {
         helper.succeed();
     }
 
+    /** A sweep that looks at a unit's frame paints the unit's plot. */
+    private static void sweepsFrame(GameTestHelper helper) {
+        SoilRackControllerBlockEntity rack = row(helper, CONTROLLER, 2);
+        int zone = rack.createZone("Wheat");
+        ServerPlayer player = RollGameTests.player(helper);
+        ItemStack tool = new ItemStack(SoilRackContent.ZONE_TOOL.get());
+        ZoneToolItem.bind(player, tool, rack);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        BlockPos tray = helper.absolutePos(new BlockPos(3, 1, 1));
+        lookDownAt(player, tray.above());
+        tool.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(rack.zoneAt(tray), zone, "the plot under the frame is in the zone");
+        helper.succeed();
+    }
+
     /** The zone tool's sweep is dropped when its player logs out or changes dimension. */
     private static void forgetsSweep(GameTestHelper helper) {
         SoilRackControllerBlockEntity rack = row(helper, CONTROLLER, 1);
@@ -390,7 +405,7 @@ public final class SoilRackToolGameTests {
     private static SoilRackControllerBlockEntity row(GameTestHelper helper, BlockPos controller, int trays) {
         helper.setBlock(controller, SoilRackContent.CONTROLLER.get());
         for (int x = 0; x < trays; x++) {
-            helper.setBlock(controller.offset(1 + x, 0, 0), SoilRackContent.SOIL_TRAY.get());
+            RackUnits.place(helper, controller.offset(1 + x, 0, 0));
         }
         SoilRackControllerBlockEntity rack = SoilRackGameTests.controller(helper, controller);
         helper.assertTrue(rack.isFormed(), "the row formed");

@@ -39,9 +39,9 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 
 /**
- * The budget of a large soil rack in a lab (Farms PRD 13.2): one batched pass rolls all 128 wheat plots of an 8 x 8
- * rack on two layers into the hub, each plot its crop's loot table. The test has its own environment batch; the hub is
- * removed at the end so the rack rolls nothing in later batches.
+ * The budget of a large soil rack in a lab (Farms PRD 13.2): one batched pass rolls all 128 wheat plots of a 16 x 8
+ * rack into the hub (one layer: a unit is two blocks tall and the structure four), each plot its crop's loot table. The
+ * test has its own environment batch; the hub is removed at the end so the rack rolls nothing in later batches.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class SoilRackPerfGameTests {
@@ -51,9 +51,9 @@ public final class SoilRackPerfGameTests {
     private static final BlockPos HUB = new BlockPos(0, 1, 0);
     private static final BlockPos TUBE = new BlockPos(1, 1, 0);
     private static final BlockPos CONTROLLER = new BlockPos(2, 1, 0);
-    private static final int SIDE = 8;
-    private static final int LAYERS = 2;
-    private static final int PLOTS = SIDE * SIDE * LAYERS;
+    private static final int LENGTH = 16;
+    private static final int DEPTH = 8;
+    private static final int PLOTS = LENGTH * DEPTH;
     private static final int ROUNDS = 5;
     /** Median time of one batched pass rolling 128 wheat plots into the hub, costs and transaction included. */
     private static final long PASS_BUDGET_NANOS = 3_000_000;
@@ -111,20 +111,18 @@ public final class SoilRackPerfGameTests {
         }).thenSucceed();
     }
 
-    /** The hub, a tube, the controller and the rack: trays at y 1 and 3, wheat in every tray. */
+    /** The hub, a tube, the controller and the rack: units with their trays at y 1, wheat in every tray. */
     private static LabHubBlockEntity build(GameTestHelper helper) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = GameTestHelpers.getBlockEntity(helper, HUB, LabHubBlockEntity.class);
         refill(hub);
         helper.setBlock(TUBE, LabTubes.TUBE.block().get());
         helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
-        for (int layer = 0; layer < LAYERS; layer++) {
-            for (int x = 0; x < SIDE; x++) {
-                for (int z = 0; z < SIDE; z++) {
-                    BlockPos tray = new BlockPos(3 + x, 1 + 2 * layer, z);
-                    helper.setBlock(tray, SoilRackContent.SOIL_TRAY.get());
-                    SoilRackGameTests.withPlant(SoilRackGameTests.tray(helper, tray), Blocks.WHEAT, SpecimenKind.CROP);
-                }
+        for (int x = 0; x < LENGTH; x++) {
+            for (int z = 0; z < DEPTH; z++) {
+                BlockPos tray = new BlockPos(3 + x, 1, z);
+                RackUnits.place(helper, tray);
+                SoilRackGameTests.withPlant(SoilRackGameTests.tray(helper, tray), Blocks.WHEAT, SpecimenKind.CROP);
             }
         }
         SoilRackControllerBlockEntity controller = SoilRackGameTests.controller(helper, CONTROLLER);

@@ -21,15 +21,16 @@ public final class RackBoxes {
     /** How far a lamp strip stands out of the tray's or the controller's side, in pixels. */
     public static final double LAMP_RELIEF = 0.25;
     /**
-     * One of a tray's four frame uprights, at the north-west corner (the others mirror it): from the rim up through the
-     * plant's room to the next layer's tray, two blocks above. Only its foot, inside the tray's block, is in the
-     * outline.
+     * One of the frame's four corner legs, at the north-west corner (the others mirror it), in the upper half's block:
+     * from its foot up to the shelf. The tray's half carries the leg's lower part, from the rim up.
      */
-    public static final Box UPRIGHT = new Box(0, 6, 0, 2, 32, 2);
-    /** The frame's beams over the aisle cell east of a tray, at the next layer's height; the other sides rotate it. */
-    public static final Box BEAM_EAST = new Box(16, 30, 0, 32, 32, 16);
-    /** The grow light under the next layer, at the top of the plant's room. */
-    public static final Box LIGHT = new Box(2, 31.75, 2, 14, 32, 14);
+    public static final Box LEG = new Box(0, 0, 0, 2, 14, 2);
+    /** The top shelf at the top of the upper half; the next unit stands on it. */
+    public static final Box SHELF = new Box(0, 14, 0, 16, 16, 16);
+    /** The frame's beams over the aisle cell east of a unit, at the shelf's height; the other sides rotate it. */
+    public static final Box BEAM_EAST = new Box(16, 14, 0, 32, 16, 16);
+    /** The grow light under the shelf, at the top of the plant's room. */
+    public static final Box LIGHT = new Box(2, 13.75, 2, 14, 14, 14);
     /** The catwalk's plate. */
     public static final Box PLATE = new Box(0, 0, 0, 16, 3, 16);
     /** The catwalk's railing on its north side, as the outline; the collision is taller. */

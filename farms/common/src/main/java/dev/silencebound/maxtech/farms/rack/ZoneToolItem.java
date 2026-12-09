@@ -20,6 +20,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -155,15 +156,19 @@ public class ZoneToolItem extends Item {
         return UseAnim.NONE;
     }
 
-    /** Touches the tray {@code player}'s crosshair is on, if any, as part of their sweep. */
+    /** Touches the unit {@code player}'s crosshair is on, if any, as part of their sweep. */
     private static void sweepAt(ServerPlayer player, ItemStack tool) {
         HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
-        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK
-                || !(player.level().getBlockState(block.getBlockPos()).getBlock() instanceof SoilTrayBlock)) {
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        BlockState state = player.level().getBlockState(block.getBlockPos());
+        if (!(state.getBlock() instanceof SoilTrayBlock)) {
             return;
         }
         Sweep sweep = SWEEPS.computeIfAbsent(player, key -> new Sweep());
-        String refusal = refusalKey(touch(player, tool, block.getBlockPos(), sweep));
+        // Either half of a unit is its plot.
+        String refusal = refusalKey(touch(player, tool, SoilTrayBlock.plotPos(state, block.getBlockPos()), sweep));
         if (refusal != null && !sweep.refused) {
             sweep.refused = true;
             player.displayClientMessage(Component.translatable(refusal), true);

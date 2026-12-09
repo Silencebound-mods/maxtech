@@ -201,9 +201,6 @@
         "south": {
           "texture": "#frame"
         },
-        "up": {
-          "texture": "#frame"
-        },
         "west": {
           "texture": "#frame"
         }
@@ -242,15 +239,6 @@
             10.0
           ]
         },
-        "up": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ]
-        },
         "west": {
           "texture": "#frame"
         }
@@ -281,15 +269,6 @@
             0.0,
             2.0,
             10.0
-          ]
-        },
-        "up": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
           ]
         },
         "west": {
@@ -329,15 +308,6 @@
         },
         "south": {
           "texture": "#frame"
-        },
-        "up": {
-          "texture": "#frame",
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ]
         },
         "west": {
           "texture": "#frame",

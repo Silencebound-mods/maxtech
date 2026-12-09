@@ -83,6 +83,7 @@ public final class SoilRackZoneGameTests {
             Map.entry("soil_rack_menu_bulk_edit", new Test(SoilRackZoneGameTests::bulkEdit, LARGE)),
             Map.entry("soil_rack_menu_sync_180", new Test(SoilRackZoneGameTests::sync180, LARGE)),
             Map.entry("soil_rack_menu_opens_plot", new Test(SoilRackZoneGameTests::opensPlot, SMALL)),
+            Map.entry("soil_rack_menu_opens_from_frame", new Test(SoilRackZoneGameTests::opensFromFrame, SMALL)),
             Map.entry("soil_rack_menu_rejects_edits", new Test(SoilRackZoneGameTests::rejectsEdits, SMALL)),
             Map.entry("soil_rack_zone_config_cap",
                     new Test(SoilRackZoneGameTests::configCap, SMALL, "crops.maxZonesPerRack", "2")));
@@ -424,16 +425,11 @@ public final class SoilRackZoneGameTests {
     }
 
     /**
-     * Using a rack block with an empty hand opens the screen on the plot behind it: a tray (with the foot of its frame)
-     * on itself, from any side; the controller's side on the tray behind it; and the controller's top, with nothing
-     * behind it, on the overview.
+     * Using a rack block with an empty hand opens the screen on the plot behind it: a tray on itself, from any side;
+     * the controller's side on the tray behind it; and the controller's top, with nothing behind it, on the overview.
      */
     private static void opensPlot(GameTestHelper helper) {
         SoilRackControllerBlockEntity rack = row(helper, 3);
-        // A second layer, so the lower trays stand their frame.
-        for (int x = 2; x <= 4; x++) {
-            helper.setBlock(new BlockPos(x, 3, 1), SoilRackContent.SOIL_TRAY.get());
-        }
         ServerPlayer player = RollGameTests.player(helper);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 2, 2))));
         expectOpens(helper, player, rack, new BlockPos(4, 1, 1), Direction.UP, 4);
@@ -441,6 +437,17 @@ public final class SoilRackZoneGameTests {
         expectOpens(helper, player, rack, new BlockPos(3, 1, 1), Direction.WEST, 3);
         expectOpens(helper, player, rack, CONTROLLER, Direction.WEST, 2);
         expectOpens(helper, player, rack, CONTROLLER, Direction.UP, -1);
+        helper.succeed();
+    }
+
+    /** A4 on a unit's upper half: using its frame, from the side or the top, opens the plot of its own tray. */
+    private static void opensFromFrame(GameTestHelper helper) {
+        SoilRackControllerBlockEntity rack = row(helper, 3);
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 2, 2))));
+        expectOpens(helper, player, rack, new BlockPos(3, 2, 1), Direction.SOUTH, 3);
+        expectOpens(helper, player, rack, new BlockPos(4, 2, 1), Direction.UP, 4);
+        expectOpens(helper, player, rack, new BlockPos(2, 2, 1), Direction.WEST, 2);
         helper.succeed();
     }
 
@@ -465,7 +472,7 @@ public final class SoilRackZoneGameTests {
     private static SoilRackControllerBlockEntity row(GameTestHelper helper, int trays) {
         helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
         for (int x = 2; x < 2 + trays; x++) {
-            helper.setBlock(new BlockPos(x, 1, 1), SoilRackContent.SOIL_TRAY.get());
+            RackUnits.place(helper, new BlockPos(x, 1, 1));
         }
         SoilRackControllerBlockEntity rack = SoilRackGameTests.controller(helper, CONTROLLER);
         helper.assertTrue(rack.isFormed(), "the row formed");
@@ -490,7 +497,7 @@ public final class SoilRackZoneGameTests {
                     if (x == 8 && z >= 4) {
                         continue;
                     }
-                    helper.setBlock(new BlockPos(x, y, z), SoilRackContent.SOIL_TRAY.get());
+                    RackUnits.place(helper, new BlockPos(x, y, z));
                 }
             }
         }
