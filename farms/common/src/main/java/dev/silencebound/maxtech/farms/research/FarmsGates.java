@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  * nothing, a vat runs at Normal without its rate and stores no experience without {@code xp_store}, a culture output
  * that names an unlock is not rolled, and a sampler acts as if it had its highest researched range and scan speed tier.
  * Mineral vats and living mineral beds read the Minerals tab's own gates ({@code mineral_*}, {@code bed_scan_speed_*}),
- * gel vats and mobs the Mobs tab's.
+ * soil racks the Crops tab's ({@code crop_*}; no entry grants them until the tab has cells, so they are open), gel vats
+ * and mobs the Mobs tab's.
  */
 public final class FarmsGates {
     /** Every gate by unlock id, filled as the constants below are made. */
@@ -61,6 +62,18 @@ public final class FarmsGates {
     public static final FarmsGate MINERAL_VITRIUM = gate("mineral_vitrium");
     /** The sampler's scan speed upgrades I to III on living mineral beds, by tier - 1. */
     private static final FarmsGate[] BED_SCAN_SPEED = numbered("bed_scan_speed_", 1, 3);
+    /** Speed upgrades III to V on soil racks, by tier - 3. */
+    private static final FarmsGate[] CROP_SPEED = numbered("crop_speed_", 3, CycleNumbers.SPEED_TIERS);
+    /** Batch upgrades I to IV on soil racks, by tier - 1. */
+    private static final FarmsGate[] CROP_BATCH = numbered("crop_batch_", 1, CycleNumbers.BATCH_TIERS);
+    /** The Boost rate on soil racks. */
+    public static final FarmsGate CROP_RATE_BOOST = gate("crop_rate_boost");
+    /** The Auto rate on soil racks. */
+    public static final FarmsGate CROP_RATE_AUTO = gate("crop_rate_auto");
+    /** Nether plants, which need enriched medium. */
+    public static final FarmsGate CROP_ENRICHED = gate("crop_enriched");
+    /** End plants, which need advanced medium. */
+    public static final FarmsGate CROP_ADVANCED = gate("crop_advanced");
 
     private FarmsGates() {
     }
@@ -114,6 +127,36 @@ public final class FarmsGates {
             case NORMAL -> null;
             case BOOST -> MINERAL_RATE_BOOST;
             case AUTO -> MINERAL_RATE_AUTO;
+        };
+    }
+
+    /**
+     * The gate of a soil rack upgrade card of {@code kind} at {@code tier} (the Crops tab's); null for speed I and II
+     * and for kinds a rack does not take.
+     */
+    public static @Nullable FarmsGate ofCropCard(VatUpgradeItem.Kind kind, int tier) {
+        return switch (kind) {
+            case SPEED -> tier >= 3 && tier - 3 < CROP_SPEED.length ? CROP_SPEED[tier - 3] : null;
+            case BATCH -> tier >= 1 && tier <= CROP_BATCH.length ? CROP_BATCH[tier - 1] : null;
+            case PLAYER_KILL, SHRINK -> null;
+        };
+    }
+
+    /** The gate of growing a plant that needs {@code medium} on a soil rack; null for basic (Overworld plants). */
+    public static @Nullable FarmsGate ofCropMedium(MediumTier medium) {
+        return switch (medium) {
+            case BASIC -> null;
+            case ENRICHED -> CROP_ENRICHED;
+            case ADVANCED -> CROP_ADVANCED;
+        };
+    }
+
+    /** The gate of the rate {@code mode} on a soil rack; null for Normal. */
+    public static @Nullable FarmsGate ofCropRate(RateMode mode) {
+        return switch (mode) {
+            case NORMAL -> null;
+            case BOOST -> CROP_RATE_BOOST;
+            case AUTO -> CROP_RATE_AUTO;
         };
     }
 

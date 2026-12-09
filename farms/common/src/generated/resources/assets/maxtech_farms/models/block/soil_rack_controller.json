@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "maxtech_farms:block/mineral_vat_casing",
+    "side": "maxtech_farms:block/mineral_vat_casing",
+    "top": "maxtech_farms:block/mineral_vat_top"
+  }
+}

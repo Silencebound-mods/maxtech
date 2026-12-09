@@ -76,6 +76,12 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it as `"fruit"`. `LootTable.getRandomItems(LootParams,
   RandomSource)` applies global loot modifiers and returns a new list.
 
+## Block events and stacks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar`; Farms' `soil_rack_*` GameTests)
+
+- `BlockBehaviour.onPlace(BlockState, Level, BlockPos, BlockState old, boolean movedByPiston)` and `onRemove(BlockState, Level, BlockPos, BlockState next, boolean movedByPiston)` are protected and run for state changes too: check `old.is(this)` / `next.is(this)`. The default `onRemove` removes the block entity when the block changes, so call `super` first if the code after it must not see the old block entity.
+- `Level.isLoaded(BlockPos)` is false outside the build height and otherwise `getChunkSource().hasChunk(x >> 4, z >> 4)`: no chunk load. Check `isOutsideBuildHeight` first when outside the world should count as empty rather than unloaded.
+- `ItemStack.save(HolderLookup.Provider)` (throws on an empty stack), `saveOptional(Provider)` and `static ItemStack.parseOptional(Provider, CompoundTag)` are the 1.21.1 NBT forms; a block entity can keep a single stack in its tag with them.
+
 ## Plant blocks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar` and the client-extra resources jar; Farms' `botany_sampling_*` GameTests)
 
 - Crop classes: `CropBlock` (wheat, carrots, potatoes, beetroots, torchflower crop; `getStateForAge`, `getMaxAge` public), `StemBlock`, `AttachedStemBlock`, `NetherWartBlock`, `SweetBerryBushBlock`, `CocoaBlock`; `PitcherCropBlock` extends `DoublePlantBlock`. Cane, cactus, bamboo, kelp and mushrooms have no crop class. Saplings: `SaplingBlock` (`MangrovePropaguleBlock` extends it); azaleas are `AzaleaBlock`, in `minecraft:saplings` only.

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -79,6 +80,8 @@ public final class LabNetwork {
     /** Every kind of specimen block in one list, in {@link #PLACEMENT_ORDER}. */
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
+    /** Soil rack controllers beside the tubes, formed or not: a config change has them look at their racks again. */
+    private final ObjectArrayList<SoilRackControllerBlockEntity> racks = new ObjectArrayList<>();
     /** Placement time, then position. */
     private static final Comparator<LabSpecimen> PLACEMENT_ORDER = Comparator.comparingLong(LabSpecimen::placedAt)
             .thenComparingLong(LabSpecimen::anchorPos);
@@ -113,6 +116,7 @@ public final class LabNetwork {
     public static void wakeAll() {
         for (LabNetwork lab : List.copyOf(LIVE)) {
             if (lab.isAlive()) {
+                lab.racksChanged();
                 lab.rolls.changed();
                 lab.benchesChanged();
             }
@@ -177,6 +181,19 @@ public final class LabNetwork {
         return benches.size();
     }
 
+    /**
+     * Has every soil rack controller beside the tubes look at its rack again after a config change (its caps), so an
+     * unformed rack the new caps allow forms without a block event; one that changes has the tubes look again.
+     */
+    private void racksChanged() {
+        for (int i = 0; i < racks.size(); i++) {
+            SoilRackControllerBlockEntity rack = racks.get(i);
+            if (!rack.isRemoved()) {
+                rack.ensureFormed();
+            }
+        }
+    }
+
     /** Tells every bench of the lab that its hub, the hub's tank or the config changed. */
     private void benchesChanged() {
         for (int i = 0; i < benches.size(); i++) {
@@ -190,16 +207,27 @@ public final class LabNetwork {
     }
 
     /**
-     * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}, every kind of
-     * specimen block counted together), so the lab does not roll it; blocks placed earlier come first. Server thread.
+     * Whether {@code vat} is beyond the server's limit for its kind, so the lab does not roll it: vats of every kind
+     * count together against {@code limits.maxVatsPerLab}, soil rack plots against {@code limits.maxPlotsPerLab} (owner
+     * 2026-12-09); blocks placed earlier come first. Server thread.
      */
     public boolean isOverVatLimit(LabSpecimen vat) {
-        int max = FarmsServerConfig.limitsMaxVatsPerLab();
+        boolean plot = vat.isPlot();
+        int max = plot ? FarmsServerConfig.limitsMaxPlotsPerLab() : FarmsServerConfig.limitsMaxVatsPerLab();
         if (max <= 0 || specimens.size() <= max) {
             return false;
         }
-        int index = specimens.indexOf(vat);
-        return index >= max;
+        int before = 0;
+        for (int i = 0; i < specimens.size(); i++) {
+            LabSpecimen other = specimens.get(i);
+            if (other.equals(vat)) {
+                return before >= max;
+            }
+            if (other.isPlot() == plot) {
+                before++;
+            }
+        }
+        return false;
     }
 
     /** The specimen blocks the lab took, as of its last look at the tubes, in placement order; live, read only. */
@@ -349,8 +377,11 @@ public final class LabNetwork {
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
             ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundSpecimens,
-            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches) {
+            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches,
+            ObjectArrayList<SoilRackControllerBlockEntity> foundRacks) {
         dirty = false;
+        racks.clear();
+        racks.addAll(foundRacks);
         LabHubBlockEntity chosen = null;
         boolean chosenRunning = false;
         for (int i = 0; i < hubs.size(); i++) {
@@ -583,6 +614,7 @@ public final class LabNetwork {
             benches.get(i).setLab(this, false);
         }
         benches.clear();
+        racks.clear();
         for (int i = 0; i < specimens.size(); i++) {
             specimens.get(i).setLab(this, false);
         }

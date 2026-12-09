@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "D": {
+      "tag": "minecraft:dirt"
+    }
+  },
+  "pattern": [
+    "DDD",
+    "BBB"
+  ],
+  "result": {
+    "count": 2,
+    "id": "maxtech_farms:soil_tray"
+  }
+}

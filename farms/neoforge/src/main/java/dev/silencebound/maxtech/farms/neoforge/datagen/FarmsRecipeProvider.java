@@ -58,6 +58,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
         MaterialSwitchData.recipes(output);
         BioForgeData.recipes(output, registries);
         MineralVatData.recipes(output);
+        SoilRackData.recipes(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FarmsContent.SAMPLER.get()).pattern(" B ").pattern("IRI")
                 .pattern(" C ").define('B', Items.GLASS_BOTTLE).define('I', Tags.Items.INGOTS_IRON)
                 .define('R', Tags.Items.DUSTS_REDSTONE).define('C', Tags.Items.INGOTS_COPPER)

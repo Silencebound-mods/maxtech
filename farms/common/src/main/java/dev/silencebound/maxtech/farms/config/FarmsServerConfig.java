@@ -63,6 +63,12 @@ public final class FarmsServerConfig {
     private static final LongSupplier MINERALS_NUTRIENT_PER_CYCLE;
     private static final LongSupplier MINERALS_MU_PER_CYCLE;
     private static final IntSupplier MINERALS_CRYSTAL_SUCCESS_PERCENT;
+    private static final IntSupplier CROPS_CROP_CYCLE_TICKS;
+    private static final IntSupplier CROPS_TREE_CYCLE_TICKS;
+    private static final LongSupplier CROPS_NUTRIENT_PER_CYCLE;
+    private static final LongSupplier CROPS_MU_PER_CYCLE;
+    private static final IntSupplier CROPS_MAX_PLOTS_PER_RACK;
+    private static final IntSupplier CROPS_MAX_LAYERS_PER_RACK;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -101,6 +107,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
     private static final IntSupplier LIMITS_MAX_VATS;
+    private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier VAT_MAX_SIZE;
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
@@ -205,6 +212,26 @@ public final class FarmsServerConfig {
         MINERALS_CRYSTAL_SUCCESS_PERCENT = BUILDER.comment(
                 "Chance in percent that a crystal seed's cycle in a mineral vat succeeds; fixed, seeds have no stability.")
                 .defineInRange("crystalSuccessPercent", CONFIG.intDefault("minerals.crystalSuccessPercent"), 0, 100);
+        BUILDER.pop();
+        BUILDER.push("crops");
+        CROPS_CROP_CYCLE_TICKS = BUILDER.comment("Ticks between two cycles of a soil rack plot holding a crop.")
+                .defineInRange("cropCycleTicks", CONFIG.intDefault("crops.cropCycleTicks"), 20, 72_000);
+        CROPS_TREE_CYCLE_TICKS = BUILDER
+                .comment("Ticks between two cycles of a soil rack plot holding a sapling; one cycle yields one tree.")
+                .defineInRange("treeCycleTicks", CONFIG.intDefault("crops.treeCycleTicks"), 20, 72_000);
+        CROPS_NUTRIENT_PER_CYCLE = BUILDER
+                .comment("Nutrient one soil rack plot cycle takes from the hub's tank, in mB; scales with batch cards.")
+                .defineInRange("nutrientPerCycle", CONFIG.longDefault("crops.nutrientPerCycle"), 0L, 1_000_000L);
+        CROPS_MU_PER_CYCLE = BUILDER
+                .comment("MU one soil rack plot cycle takes from the hub's store; scales with batch cards.")
+                .defineInRange("muPerCycle", CONFIG.longDefault("crops.muPerCycle"), 0L, 1L << 30);
+        CROPS_MAX_PLOTS_PER_RACK = BUILDER
+                .comment("Most soil trays (plots) one soil rack may have; a larger rack does not form.")
+                .defineInRange("maxPlotsPerRack", CONFIG.intDefault("crops.maxPlotsPerRack"), 1, 4096);
+        CROPS_MAX_LAYERS_PER_RACK = BUILDER
+                .comment("Most tray layers one soil rack may have, a layer every two blocks; a taller rack does not"
+                        + " form.")
+                .defineInRange("maxLayersPerRack", CONFIG.intDefault("crops.maxLayersPerRack"), 1, 64);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -323,6 +350,10 @@ public final class FarmsServerConfig {
         LIMITS_MAX_VATS = BUILDER
                 .comment("Server limit, off at 0: most gel vats one lab rolls; further vats show that the lab is full.")
                 .defineInRange("maxVatsPerLab", CONFIG.intDefault("limits.maxVatsPerLab"), 0, 100_000);
+        LIMITS_MAX_PLOTS = BUILDER.comment(
+                "Server limit, off at 0: most soil rack plots one lab rolls, all racks together; further plots show that"
+                        + " the lab is full. Gel and mineral vats count against maxVatsPerLab instead.")
+                .defineInRange("maxPlotsPerLab", CONFIG.intDefault("limits.maxPlotsPerLab"), 0, 100_000);
         LIMITS_MIN_CYCLE_SECONDS = BUILDER
                 .comment("Server limit, off at 0: shortest gel vat cycle in seconds, whatever the upgrades and Boost.")
                 .defineInRange("minCycleSeconds", CONFIG.intDefault("limits.minCycleSeconds"), 0, 3600);
@@ -519,6 +550,11 @@ public final class FarmsServerConfig {
         return CONFIG.intDefault("vat.maxSize");
     }
 
+    /** Most soil rack plots one lab rolls ({@code limits.maxPlotsPerLab}); 0 is no limit. */
+    public static int limitsMaxPlotsPerLab() {
+        return loadedInt(LIMITS_MAX_PLOTS, "limits.maxPlotsPerLab");
+    }
+
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */
     public static int limitsMaxVatsPerLab() {
         return loadedInt(LIMITS_MAX_VATS, "limits.maxVatsPerLab");
@@ -618,6 +654,36 @@ public final class FarmsServerConfig {
     /** Success chance in percent of a crystal seed's cycle ({@code minerals.crystalSuccessPercent}). */
     public static int mineralsCrystalSuccessPercent() {
         return loadedInt(MINERALS_CRYSTAL_SUCCESS_PERCENT, "minerals.crystalSuccessPercent");
+    }
+
+    /** Ticks of one crop plot cycle ({@code crops.cropCycleTicks}); the preset default while none is loaded. */
+    public static int cropsCropCycleTicks() {
+        return loadedInt(CROPS_CROP_CYCLE_TICKS, "crops.cropCycleTicks");
+    }
+
+    /** Ticks of one sapling plot cycle ({@code crops.treeCycleTicks}); the preset default while none is loaded. */
+    public static int cropsTreeCycleTicks() {
+        return loadedInt(CROPS_TREE_CYCLE_TICKS, "crops.treeCycleTicks");
+    }
+
+    /** Nutrient in mB of one plot cycle ({@code crops.nutrientPerCycle}); the preset default while none is loaded. */
+    public static long cropsNutrientPerCycle() {
+        return loadedOr(CROPS_NUTRIENT_PER_CYCLE, "crops.nutrientPerCycle");
+    }
+
+    /** MU of one plot cycle ({@code crops.muPerCycle}); the preset default while none is loaded. */
+    public static long cropsMuPerCycle() {
+        return loadedOr(CROPS_MU_PER_CYCLE, "crops.muPerCycle");
+    }
+
+    /** Most plots per soil rack ({@code crops.maxPlotsPerRack}); the preset default while none is loaded. */
+    public static int cropsMaxPlotsPerRack() {
+        return loadedInt(CROPS_MAX_PLOTS_PER_RACK, "crops.maxPlotsPerRack");
+    }
+
+    /** Most tray layers per soil rack ({@code crops.maxLayersPerRack}); the preset default while none is loaded. */
+    public static int cropsMaxLayersPerRack() {
+        return loadedInt(CROPS_MAX_LAYERS_PER_RACK, "crops.maxLayersPerRack");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

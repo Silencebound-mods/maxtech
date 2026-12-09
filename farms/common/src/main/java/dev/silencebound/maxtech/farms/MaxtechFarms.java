@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.farms.mixer.MixerMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeRecipes;
@@ -50,6 +51,7 @@ public final class MaxtechFarms {
         BedContent.init();
         BioForgeContent.init();
         MineralVatContent.init();
+        SoilRackContent.init();
         CrystalContent.init();
         MaterialWorldgen.init();
         NutrientFluids.init();
