@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.farms.rack.RackPostBlock;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlock;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.function.BiConsumer;
@@ -294,6 +296,70 @@ final class SoilRackData {
         add.accept("block.maxtech_farms.rack_catwalk", "Rack Catwalk");
         add.accept("block.maxtech_farms.rack_ladder", "Rack Ladder");
         add.accept(SoilTrayBlock.REFUSED_KEY, "The soil tray takes crop and sapling specimens only");
+        add.accept(SoilRackMenu.TITLE_KEY, "Soil Rack");
+        add.accept(SoilRackControllerBlockEntity.ZONE_NAME_KEY, "Zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.overview", "Overview");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.zones", "Zones");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.plot", "Plot");
+        add.accept(SoilRackMenu.SCREEN_KEY + "tab.machine", "Soil rack");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.header", "Rack");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.rate", "Rate");
+        add.accept(SoilRackMenu.SCREEN_KEY + "machine.rate.hint",
+                "The rate of plots in no zone and with no rate of their own.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "rate_locked", "This pack fixes the rate at %s.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.plots", "Plots: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.layers", "Layers");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.problems", "Needs a look: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "overview.fine", "Every plant is growing.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "go", "Go");
+        add.accept(SoilRackMenu.SCREEN_KEY + "layer", "Layer %s of %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "layer.short", "L%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.header", "Zones %s/%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.none", "No zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.new", "New");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.new.hint", "Makes a zone and puts the selected plots in it.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.delete", "Delete");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.name", "Zone name");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.name.hint", "Zone name");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.rate", "Rate: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "zone.specimen.hint",
+                "Click with a crop or sapling specimen to set what this zone grows; click empty-handed to take it out.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.paint", "Paint");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.paint.hint",
+                "Drag over plots to put them in the chosen zone; right-drag takes them out of any.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.select", "Select");
+        add.accept(SoilRackMenu.SCREEN_KEY + "mode.select.hint",
+                "Drag a box over plots to select them; hold Shift to add.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "select.layer", "Layer");
+        add.accept(SoilRackMenu.SCREEN_KEY + "select.layer.hint", "Selects every plot of this layer.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.selected", "%s selected");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.zone", "To zone");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.zone.hint",
+                "Puts the selected plots in the chosen zone, or in none.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.rate.hint",
+                "The rate Set gives the selected plots; click to change, right-click to go back.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.set", "Set");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.set.hint",
+                "Gives the selected plots this rate of their own, an exception to their zone.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.clear", "Clear");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.clear.hint",
+                "Takes back the selected plots' own rates and specimens.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "bulk.deselect", "Deselect all");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.where", "L%s x%s z%s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.none", "Pick a plot on the map or in the overview.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.no_plant", "Nothing growing");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.zone", "Zone: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.exception", "Has its own specimen or rate");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.own_specimen", "Own specimen");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.exception.hint", "Click with a specimen: it wins over the zone's.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.specimen.hint",
+                "Click with a crop or sapling specimen to give this plot its own; click empty-handed to take it out.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate", "Own rate: %s");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate.off", "Zone's");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.rate.hint", "A rate for this plot alone, an exception to its zone.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.clear", "Clear exceptions");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.clear.hint", "Takes back this plot's own rate and specimen.");
+        add.accept(SoilRackMenu.SCREEN_KEY + "plot.map", "Show on map");
         for (PlotStatus status : PlotStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case EMPTY -> "No crop or sapling";

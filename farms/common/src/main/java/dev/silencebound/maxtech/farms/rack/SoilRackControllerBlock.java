@@ -25,9 +25,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The soil rack controller ({@link SoilRackControllerBlockEntity}): one per rack, the rack's one lab tube connection.
- * Registers no ticker. Until the rack's screen (FM5 item 3c), an upgrade card in hand goes into a free upgrade slot,
- * sneaking with an empty hand takes the last card out, and an empty hand shows the rack's status in the action bar.
- * Drops itself with its cards and rate, creative breaking included.
+ * Registers no ticker. An upgrade card in hand goes into a free upgrade slot, sneaking with an empty hand takes the
+ * last card out, and an empty hand opens the rack's screen (A4): on the plot behind the controller, else on the
+ * overview. Drops itself with its cards, rate and zones, creative breaking included.
  */
 public final class SoilRackControllerBlock extends Block implements EntityBlock {
     private static final MapCodec<SoilRackControllerBlock> CODEC = simpleCodec(SoilRackControllerBlock::new);
@@ -87,7 +87,7 @@ public final class SoilRackControllerBlock extends Block implements EntityBlock 
                 return InteractionResult.SUCCESS;
             }
         }
-        player.displayClientMessage(controller.statusLine(), true);
+        SoilRacks.open(level, pos, hit.getDirection(), player);
         return InteractionResult.SUCCESS;
     }
 

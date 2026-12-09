@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.farms.specimen.Plants;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import java.util.Objects;
 import java.util.Optional;
@@ -63,6 +64,12 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
     private static final String PHASE = "phase";
 
     private ItemStack specimen = ItemStack.EMPTY;
+    /** What the plot grows: its own specimen, else its zone's ({@link RackZones}); kept by {@link #resolvePlant}. */
+    private ItemStack plant = ItemStack.EMPTY;
+    /** The rate the player set for the plot, its own or its zone's or the rack's; kept by {@link #resolvePlant}. */
+    private RateMode chosenRate = RateMode.NORMAL;
+    /** False after a load until a rack gives the plot its plant again; that first look keeps the saved cycle. */
+    private boolean plantResolved = true;
     private long nextRoll = -1;
     private long placedAt = -1;
     private boolean boosting;
@@ -100,25 +107,33 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         return data != null && (data.kind() == SpecimenKind.CROP || data.kind() == SpecimenKind.SAPLING);
     }
 
-    /** The specimen in the tray, possibly empty; read only. */
+    /**
+     * The tray's own specimen, possibly empty; read only. In a zone it is the plot's exception: it wins over the zone's
+     * specimen.
+     */
     public ItemStack specimen() {
         return specimen;
     }
 
-    /** Whether the tray holds a crop or sapling specimen. */
-    public boolean hasPlant() {
-        return !specimen.isEmpty();
+    /** What the plot grows: its own specimen, else its zone's; possibly empty, read only. */
+    public ItemStack plantSpecimen() {
+        return plant;
     }
 
-    /** Whether the specimen is a sapling, whose cycle yields one tree. */
+    /** Whether the plot grows something: its own specimen or its zone's. */
+    public boolean hasPlant() {
+        return !plant.isEmpty();
+    }
+
+    /** Whether the plant is a sapling, whose cycle yields one tree. */
     public boolean isSapling() {
-        Specimen data = SpecimenItem.data(specimen);
+        Specimen data = SpecimenItem.data(plant);
         return data != null && data.kind() == SpecimenKind.SAPLING;
     }
 
-    /** Puts one of {@code stack} in when the tray is empty; returns whether it went in. */
+    /** Puts one of {@code stack} in when the tray has no specimen of its own; returns whether it went in. */
     public boolean insert(ItemStack stack) {
-        if (hasPlant() || !accepts(stack)) {
+        if (!specimen.isEmpty() || !accepts(stack)) {
             return false;
         }
         setSpecimen(stack);
@@ -141,6 +156,37 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
      */
     public void setSpecimen(ItemStack stack) {
         specimen = stack.isEmpty() || !accepts(stack) ? ItemStack.EMPTY : stack.copyWithCount(1);
+        setChanged();
+        plantChanged(rack == null ? specimen : rack.plantOf(this));
+    }
+
+    /**
+     * Looks again at what the plot grows and at which rate, after it joined a rack or its own specimen, its zone, its
+     * zone's specimen or a rate changed; called by the controller on those events only. A different plant starts a
+     * fresh cycle, except on the first look after a load. Out of a rack the plot keeps what it last grew.
+     */
+    void resolvePlant() {
+        SoilRackControllerBlockEntity current = rack;
+        if (current == null) {
+            return;
+        }
+        chosenRate = current.chosenRateOf(this);
+        ItemStack next = current.plantOf(this);
+        if (!plantResolved) {
+            plantResolved = true;
+            plant = next.isEmpty() ? ItemStack.EMPTY : next.copyWithCount(1);
+            harvest = null;
+            harvestGeneration = -1;
+            numbersKnown = false;
+            return;
+        }
+        if (!ItemStack.isSameItemSameComponents(next, plant)) {
+            plantChanged(next);
+        }
+    }
+
+    private void plantChanged(ItemStack next) {
+        plant = next.isEmpty() ? ItemStack.EMPTY : next.copyWithCount(1);
         nextRoll = -1;
         harvest = null;
         harvestGeneration = -1;
@@ -156,9 +202,24 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         }
     }
 
+    /**
+     * The rate the player set for the plot (its own, its zone's or the rack's), or the pack's locked rate; before
+     * research.
+     */
+    public RateMode setRate() {
+        RateMode locked = FarmsServerConfig.ratesLockedMode().mode();
+        return locked != null ? locked : chosenRate;
+    }
+
+    /** The rate the plot runs at: {@link #setRate()}, or Normal while its research is missing. */
+    public RateMode rateMode() {
+        SoilRackControllerBlockEntity current = rack;
+        return current == null ? RateMode.NORMAL : current.runRate(setRate());
+    }
+
     /** The specimen's plant block; air without a specimen or for an id no block has. */
     public Block plant() {
-        Specimen data = SpecimenItem.data(specimen);
+        Specimen data = SpecimenItem.data(plant);
         return data == null ? Blocks.AIR : BuiltInRegistries.BLOCK.get(data.target());
     }
 
@@ -167,7 +228,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
      * Allocates only when the specimen or the datapacks changed.
      */
     public @Nullable Harvest harvest(ServerLevel at) {
-        Specimen data = SpecimenItem.data(specimen);
+        Specimen data = SpecimenItem.data(plant);
         if (data == null) {
             return null;
         }
@@ -217,6 +278,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
             lastController = controller.getBlockPos();
             setChanged();
         }
+        resolvePlant();
         refreshLook();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
@@ -315,7 +377,8 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
     @Override
     public boolean updateBoost(int fillPercent, int boostAbove, int normalBelow) {
         SoilRackControllerBlockEntity current = rack;
-        boolean next = current != null && current.rateMode().boosts(boosting, fillPercent, boostAbove, normalBelow);
+        boolean next = current != null
+                && current.runRate(setRate()).boosts(boosting, fillPercent, boostAbove, normalBelow);
         if (next != boosting) {
             boosting = next;
             setChanged();
@@ -540,7 +603,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
             return;
         }
         numbersKnown = true;
-        Specimen data = SpecimenItem.data(specimen);
+        Specimen data = SpecimenItem.data(plant);
         stability = data == null ? 0 : data.stability();
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
@@ -643,6 +706,9 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
                 ? ItemStack.parseOptional(registries, tag.getCompound(SPECIMEN))
                 : ItemStack.EMPTY;
         specimen = accepts(loaded) ? loaded.copyWithCount(1) : ItemStack.EMPTY;
+        // A zone's plant comes back when the controller takes the tray into its rack.
+        plant = specimen;
+        plantResolved = false;
         nextRoll = tag.contains(NEXT_ROLL) ? tag.getLong(NEXT_ROLL) : -1;
         boosting = tag.getBoolean(BOOSTING);
         if (tag.contains(PLACED_AT)) {
