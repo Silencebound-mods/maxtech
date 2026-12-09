@@ -204,7 +204,7 @@ public final class Harvests {
         Map<ResourceLocation, Integer> fingerprints = new HashMap<>();
         boolean changed = false;
         for (int i = 0; i < TreeGrowth.TREES; i++) {
-            TreeShape tree = null;
+            TreeShape tree = kept(level, features, cached == null ? null : cached.get(i), fingerprints);
             // A feature can fail by chance (a mangrove's roots), as a sapling in the world sometimes does; it tries
             // again with the next seed.
             for (int attempt = 0; attempt < GROW_ATTEMPTS && tree == null; attempt++) {
@@ -218,11 +218,6 @@ public final class Harvests {
                 Integer known = fingerprints.get(featureId);
                 int fingerprint = known != null ? known : TreeGrowth.fingerprint(level.registryAccess(), feature);
                 fingerprints.put(featureId, fingerprint);
-                TreeShape old = cached == null ? null : cached.get(i);
-                if (old != null && old.feature().equals(featureId) && old.fingerprint() == fingerprint) {
-                    tree = old;
-                    break;
-                }
                 growths++;
                 TreeGrowth.Growth growth = TreeGrowth.grow(level, sapling, featureId, fingerprint, feature, random);
                 if (growth.result() != TreeGrowth.Result.GROWN && growth.result() != TreeGrowth.Result.PLACED_NOTHING) {
@@ -242,6 +237,25 @@ public final class Harvests {
         }
         ItemStack[][] samples = samples(level, at, plant, trees);
         return samples.length == 0 ? Harvest.unsupported(plant, Harvest.Reason.NO_TREE) : Harvest.tree(plant, samples);
+    }
+
+    /**
+     * The cached tree when its feature still exists with the same content, whichever attempt of the seeds made it (a
+     * retry's tree is kept as it is, not regrown); null when it is missing or its feature changed.
+     */
+    @Nullable
+    private static TreeShape kept(ServerLevel level, Registry<ConfiguredFeature<?, ?>> features,
+            @Nullable TreeShape old, Map<ResourceLocation, Integer> fingerprints) {
+        if (old == null) {
+            return null;
+        }
+        ConfiguredFeature<?, ?> feature = features.get(old.feature());
+        if (feature == null) {
+            return null;
+        }
+        int fingerprint = fingerprints.computeIfAbsent(old.feature(),
+                id -> TreeGrowth.fingerprint(level.registryAccess(), feature));
+        return old.fingerprint() == fingerprint ? old : null;
     }
 
     /** Each tree's blocks' loot, rolled once as if broken by hand and merged by item; empty when nothing drops. */

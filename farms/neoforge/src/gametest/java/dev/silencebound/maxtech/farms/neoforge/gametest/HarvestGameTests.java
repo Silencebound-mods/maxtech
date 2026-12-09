@@ -74,6 +74,7 @@ public final class HarvestGameTests {
             Map.entry("harvest_tree_leaves_level_alone", HarvestGameTests::leavesLevelAlone),
             Map.entry("harvest_tree_variants", HarvestGameTests::treeVariants),
             Map.entry("harvest_tree_regrows_changed_feature", HarvestGameTests::regrowsChangedFeature),
+            Map.entry("harvest_tree_retry_kept", HarvestGameTests::retryKept),
             Map.entry("harvest_scratch_guards", HarvestGameTests::scratchGuards),
             Map.entry("harvest_only_tree_growers", HarvestGameTests::onlyTreeGrowers),
             Map.entry("harvest_stacks_fit", HarvestGameTests::stacksFit));
@@ -304,20 +305,33 @@ public final class HarvestGameTests {
     }
 
     /**
-     * The real world's blocks in the column at 0, 0 from y 60 to 140, where the scratch box's coordinates lie; empty
-     * when that chunk is not loaded (then it must stay unloaded: the list stays empty).
+     * The real world's blocks in the column at 0, 0 from y 60 to 140, where the scratch box's coordinates lie. Loads
+     * chunk 0, 0 so the comparison can fail; call it before counting the loaded chunks.
      */
     private static List<BlockState> scratchColumn(ServerLevel level) {
         List<BlockState> out = new ArrayList<>();
-        if (level.getChunkSource().getChunkNow(0, 0) == null) {
-            return out;
-        }
+        level.getChunk(0, 0);
         for (int y = 60; y < 140; y++) {
             for (int x = -2; x <= 2; x++) {
                 out.add(level.getBlockState(new BlockPos(x, y, 0)));
             }
         }
         return out;
+    }
+
+    /** A mangrove's roots fail by chance and retry with another seed; the retried tree is kept, not regrown. */
+    private static void retryKept(GameTestHelper helper) {
+        TreeCache fresh = new TreeCache();
+        SavedDataType.set(helper.getLevel().getServer().overworld().getDataStorage(), TreeCache.TYPE, fresh);
+        Harvests.clear();
+        int before = Harvests.growths();
+        harvest(helper, Blocks.MANGROVE_PROPAGULE);
+        int grown = Harvests.growths() - before;
+        helper.assertTrue(grown > TreeGrowth.TREES, "some mangrove tree needed a retry, grew " + grown);
+        Harvests.clear();
+        harvest(helper, Blocks.MANGROVE_PROPAGULE);
+        helper.assertValueEqual(Harvests.growths(), before + grown, "kept trees are not grown again");
+        helper.succeed();
     }
 
     /** Oak's sixteen trees are not all alike (the fancy oak among them), and cycles spread over them. */
