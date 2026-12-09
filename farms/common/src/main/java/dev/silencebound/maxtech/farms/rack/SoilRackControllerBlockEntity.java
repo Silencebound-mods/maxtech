@@ -201,7 +201,7 @@ public final class SoilRackControllerBlockEntity extends BlockEntity implements 
         boolean wasFormed = shape.formed();
         int before = plots.size();
         shape = RackScan.scan(SoilRacks.cells(server), worldPosition.asLong(), FarmsServerConfig.cropsMaxPlotsPerRack(),
-                FarmsServerConfig.cropsMaxLayersPerRack());
+                FarmsServerConfig.cropsMaxLayersPerRack(), FarmsServerConfig.cropsMaxAisleWidth());
         ReferenceOpenHashSet<SoilTrayBlockEntity> members = new ReferenceOpenHashSet<>();
         LongArrayList found = shape.plots();
         for (int i = 0; i < found.size(); i++) {

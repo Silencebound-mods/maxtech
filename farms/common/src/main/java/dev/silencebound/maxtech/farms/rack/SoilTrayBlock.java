@@ -34,7 +34,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The soil tray ({@link SoilTrayBlockEntity}): one plot of a soil rack. Registers no ticker. A crop or sapling specimen
  * in hand goes in as the plot's own, sneaking with an empty hand takes it out, and an empty hand opens the rack's
  * screen on this plot (A4), or shows the plot's status in the action bar while it is in no formed rack. Drops itself
- * with its specimen, creative breaking included.
+ * with its specimen, creative breaking included. The tray carries its own post (owner 2026-12-09): its look draws the
+ * frame up to a layer two blocks above it and over the aisles beside it ({@link RackParts}), all in its block model.
  */
 public final class SoilTrayBlock extends Block implements EntityBlock {
     /** Lang key of the action bar line for a specimen that is not a crop or sapling. */
@@ -43,17 +44,16 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
     private static final VoxelShape TRAY = RackBoxes.TRAY.shape();
     /** The lamp, set from the plot's status ({@link SoilTrayBlockEntity#refreshLook}). */
     public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
-    /** Whether a rack part (tray, post or controller) stands on that side: the rim opens there. */
-    public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
-    public static final BooleanProperty EAST = BlockStateProperties.EAST;
-    public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
-    public static final BooleanProperty WEST = BlockStateProperties.WEST;
-
-    /** Whether the frame's corner upright stands above the tray (a post above, an open side at that corner). */
-    public static final BooleanProperty NORTH_WEST = RackPostBlock.NORTH_WEST;
-    public static final BooleanProperty NORTH_EAST = RackPostBlock.NORTH_EAST;
-    public static final BooleanProperty SOUTH_EAST = RackPostBlock.SOUTH_EAST;
-    public static final BooleanProperty SOUTH_WEST = RackPostBlock.SOUTH_WEST;
+    /** The tray's look on each horizontal side ({@link TraySide}), from its neighbours. */
+    public static final EnumProperty<TraySide> NORTH = EnumProperty.create("north", TraySide.class);
+    public static final EnumProperty<TraySide> EAST = EnumProperty.create("east", TraySide.class);
+    public static final EnumProperty<TraySide> SOUTH = EnumProperty.create("south", TraySide.class);
+    public static final EnumProperty<TraySide> WEST = EnumProperty.create("west", TraySide.class);
+    /**
+     * Whether the tray carries a layer (a rack part two blocks above it): then it stands the frame's corner uprights up
+     * to that layer where a corner has a rim on one side, and the grow light under the layer.
+     */
+    public static final BooleanProperty UP = BlockStateProperties.UP;
     private static final VoxelShape UPRIGHT_NW = Block.box(0, 6, 0, 2, 16, 2);
     private static final VoxelShape UPRIGHT_NE = Block.box(14, 6, 0, 16, 16, 2);
     private static final VoxelShape UPRIGHT_SE = Block.box(14, 6, 14, 16, 16, 16);
@@ -61,14 +61,14 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
 
     public SoilTrayBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF).setValue(NORTH, false)
-                .setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false).setValue(NORTH_WEST, false)
-                .setValue(NORTH_EAST, false).setValue(SOUTH_EAST, false).setValue(SOUTH_WEST, false));
+        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF).setValue(NORTH, TraySide.OPEN)
+                .setValue(EAST, TraySide.OPEN).setValue(SOUTH, TraySide.OPEN).setValue(WEST, TraySide.OPEN)
+                .setValue(UP, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LAMP, NORTH, EAST, SOUTH, WEST, NORTH_WEST, NORTH_EAST, SOUTH_EAST, SOUTH_WEST);
+        builder.add(LAMP, NORTH, EAST, SOUTH, WEST, UP);
     }
 
     @Override
@@ -79,19 +79,21 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level,
             BlockPos pos, BlockPos neighbourPos) {
-        return direction == Direction.DOWN ? state : joined(state, level, pos);
+        return joined(state, level, pos);
     }
 
-    private static BlockState joined(BlockState state, BlockGetter level, BlockPos pos) {
-        int corners = RackParts.corners(level, pos, Direction.UP);
-        return state.setValue(NORTH_WEST, (corners & RackParts.NORTH_WEST) != 0)
-                .setValue(NORTH_EAST, (corners & RackParts.NORTH_EAST) != 0)
-                .setValue(SOUTH_EAST, (corners & RackParts.SOUTH_EAST) != 0)
-                .setValue(SOUTH_WEST, (corners & RackParts.SOUTH_WEST) != 0)
-                .setValue(NORTH, RackParts.rackAt(level, pos, Direction.NORTH))
-                .setValue(EAST, RackParts.rackAt(level, pos, Direction.EAST))
-                .setValue(SOUTH, RackParts.rackAt(level, pos, Direction.SOUTH))
-                .setValue(WEST, RackParts.rackAt(level, pos, Direction.WEST));
+    /** {@code state} with its sides and layer read from the neighbours ({@link RackParts}). */
+    static BlockState joined(BlockState state, LevelAccessor level, BlockPos pos) {
+        boolean above = RackParts.layerAbove(level, pos);
+        return state.setValue(UP, above).setValue(NORTH, RackParts.side(level, pos, Direction.NORTH, above))
+                .setValue(EAST, RackParts.side(level, pos, Direction.EAST, above))
+                .setValue(SOUTH, RackParts.side(level, pos, Direction.SOUTH, above))
+                .setValue(WEST, RackParts.side(level, pos, Direction.WEST, above));
+    }
+
+    /** Whether the corner upright between {@code a} and {@code b} stands in {@code state}. */
+    public static boolean upright(BlockState state, EnumProperty<TraySide> a, EnumProperty<TraySide> b) {
+        return state.getValue(UP) && (state.getValue(a).rim() || state.getValue(b).rim());
     }
 
     @Override
@@ -107,22 +109,26 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         VoxelShape shape = TRAY;
-        if (state.getValue(NORTH_WEST)) {
+        if (upright(state, NORTH, WEST)) {
             shape = Shapes.or(shape, UPRIGHT_NW);
         }
-        if (state.getValue(NORTH_EAST)) {
+        if (upright(state, NORTH, EAST)) {
             shape = Shapes.or(shape, UPRIGHT_NE);
         }
-        if (state.getValue(SOUTH_EAST)) {
+        if (upright(state, SOUTH, EAST)) {
             shape = Shapes.or(shape, UPRIGHT_SE);
         }
-        if (state.getValue(SOUTH_WEST)) {
+        if (upright(state, SOUTH, WEST)) {
             shape = Shapes.or(shape, UPRIGHT_SW);
         }
         return shape;
     }
 
-    /** Only the tray stops a player; the frame's uprights above it are to look at. */
+    /**
+     * Only the tray stops a player; the frame's uprights are to look at. The outline holds the uprights' foot in the
+     * tray's own block, so using the frame there opens this plot (A4); the rest of the frame stands in the plant's room
+     * and the aisles, which are air.
+     */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
             CollisionContext context) {

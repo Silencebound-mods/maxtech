@@ -4,30 +4,65 @@
     {
       "faces": {
         "down": {
-          "texture": "#frame"
+          "texture": "#light",
+          "uv": [
+            0.0,
+            0.0,
+            12.0,
+            12.0
+          ]
         },
         "east": {
-          "texture": "#frame"
+          "texture": "#light",
+          "uv": [
+            0.0,
+            0.0,
+            12.0,
+            1.0
+          ]
         },
         "north": {
-          "texture": "#frame"
+          "texture": "#light",
+          "uv": [
+            0.0,
+            0.0,
+            12.0,
+            1.0
+          ]
         },
         "south": {
-          "texture": "#frame"
+          "texture": "#light",
+          "uv": [
+            0.0,
+            0.0,
+            12.0,
+            1.0
+          ]
         },
         "west": {
-          "texture": "#frame"
+          "texture": "#light",
+          "uv": [
+            0.0,
+            0.0,
+            12.0,
+            1.0
+          ]
         }
       },
       "from": [
-        0,
-        0,
-        14
-      ],
-      "to": [
         2,
+        31.75,
+        2
+      ],
+      "neoforge_data": {
+        "block_light": 12,
+        "sky_light": 12
+      },
+      "shade": false,
+      "to": [
         14,
-        16
+        32,
+        14
       ]
     }
   ],

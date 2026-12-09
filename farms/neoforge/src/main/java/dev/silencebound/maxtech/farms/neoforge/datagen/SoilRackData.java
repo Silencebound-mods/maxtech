@@ -8,13 +8,13 @@ import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackPanelLines;
 import dev.silencebound.maxtech.farms.rack.RackBoxes;
 import dev.silencebound.maxtech.farms.rack.RackCatwalkBlock;
-import dev.silencebound.maxtech.farms.rack.RackPostBlock;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlock;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
 import dev.silencebound.maxtech.farms.rack.SoilRackMenu;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
+import dev.silencebound.maxtech.farms.rack.TraySide;
 import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.function.BiConsumer;
@@ -34,6 +34,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ModelBuilder;
@@ -52,19 +53,22 @@ final class SoilRackData {
     private static final Direction[] ALL = Direction.values();
     /** The frame's corners: north-west, north-east, south-east, south-west. */
     private static final String[] CORNERS = {"north_west", "north_east", "south_east", "south_west"};
-    private static final BooleanProperty[] CORNER_PROPERTIES = {RackPostBlock.NORTH_WEST, RackPostBlock.NORTH_EAST,
-            RackPostBlock.SOUTH_EAST, RackPostBlock.SOUTH_WEST};
+    /** The two sides that meet at each corner of {@link #CORNERS}. */
+    private static final Direction[][] CORNER_SIDES = {{Direction.NORTH, Direction.WEST},
+            {Direction.NORTH, Direction.EAST}, {Direction.SOUTH, Direction.EAST}, {Direction.SOUTH, Direction.WEST}};
     private static final int[] CORNER_X = {0, 14, 14, 0};
     private static final int[] CORNER_Z = {0, 0, 14, 14};
 
     /**
      * The rack's look (mockup Z1, FM5 item 3b), all in the mineral vat's casing with mint accents. The tray is a casing
-     * base with soil and a two pixel rim on every side that joins no rack part (so a bed of trays reads as one bed),
-     * corner uprights above it where a post stands over it, and a lamp strip on each side in the plot's state
-     * (emissive: mint running, grey idle, amber full). The post is a shelf with a grow light under it and uprights
-     * below it. The controller is a casing block with a lamp strip on each side and the vat controller's top. The
-     * catwalk is a grating plate with a railing on its open sides, the ladder two rails and rungs on one edge. All
-     * casing is in the solid layer, as on the mineral vat.
+     * base with soil and a two pixel rim on every side that joins no rack part (so a bed of trays reads as one bed), a
+     * lamp strip on each side in the plot's state (emissive: mint running, grey idle, amber full), and the frame it
+     * carries (the tray carries its own post, owner 2026-12-09): under a layer two blocks up, corner uprights up to
+     * that layer at the corners with a rim, a grow light under the layer, and beams over an aisle beside it. The frame
+     * reaches out of the tray's block (model coordinates up to 32), so it needs no block entity renderer. The
+     * controller is a casing block with a lamp strip on each side and the vat controller's top. The catwalk is a
+     * grating plate with a railing on its open sides, the ladder two rails and rungs on one edge. All casing is in the
+     * solid layer, as on the mineral vat.
      */
     static void blockModels(BlockStateProvider states) {
         // The tray
@@ -83,16 +87,27 @@ final class SoilRackData {
         for (Direction side : SIDES) {
             BlockModelBuilder wall = part(states, "soil_tray_wall_" + side.getName());
             wall(wall, side);
-            trayStates.part().modelFile(wall).addModel().condition(trayJoin(side), false).end();
+            trayStates.part().modelFile(wall).addModel().condition(traySide(side), TraySide.OPEN, TraySide.BEAM).end();
             BlockModelBuilder open = part(states, "soil_tray_open_" + side.getName());
             open.element().from(0, 3, 0).to(16, 5, 16).face(side).texture("#dirt").end().end();
-            trayStates.part().modelFile(open).addModel().condition(trayJoin(side), true).end();
+            trayStates.part().modelFile(open).addModel().condition(traySide(side), TraySide.JOINED).end();
+            BlockModelBuilder beam = part(states, "soil_tray_beam_" + side.getName());
+            beams(beam, side);
+            trayStates.part().modelFile(beam).addModel().condition(traySide(side), TraySide.BEAM).end();
         }
         for (int c = 0; c < 4; c++) {
             BlockModelBuilder up = part(states, "soil_tray_upright_" + CORNERS[c]);
-            upright(up, c, 6, 16);
-            trayStates.part().modelFile(up).addModel().condition(CORNER_PROPERTIES[c], true).end();
+            upright(up, c, (float) RackBoxes.UPRIGHT.y0(), (float) RackBoxes.UPRIGHT.y1());
+            // Under a layer, at a corner with a rim on either of its two sides.
+            trayStates.part().modelFile(up).addModel().nestedGroup().condition(SoilTrayBlock.UP, true).end()
+                    .nestedGroup().useOr().nestedGroup()
+                    .condition(traySide(CORNER_SIDES[c][0]), TraySide.OPEN, TraySide.BEAM).endNestedGroup()
+                    .nestedGroup().condition(traySide(CORNER_SIDES[c][1]), TraySide.OPEN, TraySide.BEAM)
+                    .endNestedGroup().end().end();
         }
+        BlockModelBuilder light = part(states, "soil_tray_light");
+        growLight(light);
+        trayStates.part().modelFile(light).addModel().condition(SoilTrayBlock.UP, true).end();
         for (PlotLamp lamp : PlotLamp.values()) {
             if (lamp != PlotLamp.OFF) {
                 BlockModelBuilder strips = part(states, "soil_tray_lamp_" + lamp.getSerializedName());
@@ -101,21 +116,6 @@ final class SoilRackData {
             }
         }
         states.simpleBlockItem(SoilRackContent.SOIL_TRAY.get(), tray);
-
-        // The post
-        BlockModelBuilder shelf = part(states, "rack_post_shelf");
-        shelf(shelf);
-        MultiPartBlockStateBuilder postStates = states.getMultipartBuilder(SoilRackContent.RACK_POST.get());
-        postStates.part().modelFile(shelf).addModel().end();
-        BlockModelBuilder post = part(states, "rack_post");
-        shelf(post);
-        for (int c = 0; c < 4; c++) {
-            BlockModelBuilder up = part(states, "rack_post_upright_" + CORNERS[c]);
-            upright(up, c, 0, 14);
-            postStates.part().modelFile(up).addModel().condition(CORNER_PROPERTIES[c], true).end();
-            upright(post, c, 0, 14);
-        }
-        states.simpleBlockItem(SoilRackContent.RACK_POST.get(), post);
 
         // The controller
         BlockModelBuilder controller = part(states, "soil_rack_controller");
@@ -153,7 +153,7 @@ final class SoilRackData {
                 .texture("lamp_full", states.modLoc("block/rack_lamp_full"));
     }
 
-    private static BooleanProperty trayJoin(Direction side) {
+    private static EnumProperty<TraySide> traySide(Direction side) {
         return switch (side) {
             case NORTH -> SoilTrayBlock.NORTH;
             case EAST -> SoilTrayBlock.EAST;
@@ -178,25 +178,82 @@ final class SoilRackData {
         }
     }
 
-    /** The corner upright {@code corner} (an index of {@link #CORNERS}), 2x2 pixels, from {@code y0} to {@code y1}. */
+    /**
+     * The corner upright {@code corner} (an index of {@link #CORNERS}), 2x2 pixels, from {@code y0} to {@code y1}; one
+     * that reaches the next layer has no top, the layer's tray covers it.
+     */
     private static void upright(BlockModelBuilder model, int corner, float y0, float y1) {
         int x = CORNER_X[corner];
         int z = CORNER_Z[corner];
-        box(model, x, y0, z, x + 2, y1, z + 2, "#frame", Direction.NORTH, Direction.EAST, Direction.SOUTH,
-                Direction.WEST, y0 == 0 ? Direction.DOWN : Direction.UP);
+        if (y1 < RackBoxes.UPRIGHT.y1()) {
+            frame(model, x, y0, z, x + 2, y1, z + 2, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                    Direction.UP);
+        } else {
+            frame(model, x, y0, z, x + 2, y1, z + 2, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
+        }
     }
 
-    /** The post's shelf, with a grow light hanging a quarter pixel below it. */
-    private static void shelf(BlockModelBuilder model) {
-        box(model, 0, 14, 0, 16, 16, 16, "#casing", ALL);
-        ModelBuilder<BlockModelBuilder>.ElementBuilder light = model.element().from(2, 13.75F, 2).to(14, 14, 14)
+    /**
+     * The frame's two beams over the aisle cell on {@code side}, along the cell's edges at the height of the next layer
+     * ({@link RackBoxes#BEAM_EAST}, turned to {@code side}), reaching into the cell beside the tray.
+     */
+    private static void beams(BlockModelBuilder model, Direction side) {
+        RackBoxes.Box b = RackBoxes.BEAM_EAST;
+        float y0 = (float) b.y0();
+        float y1 = (float) b.y1();
+        switch (side) {
+            case EAST -> {
+                frame(model, 16, y0, 0, 32, y1, 2, ALL);
+                frame(model, 16, y0, 14, 32, y1, 16, ALL);
+            }
+            case WEST -> {
+                frame(model, -16, y0, 0, 0, y1, 2, ALL);
+                frame(model, -16, y0, 14, 0, y1, 16, ALL);
+            }
+            case SOUTH -> {
+                frame(model, 0, y0, 16, 2, y1, 32, ALL);
+                frame(model, 14, y0, 16, 16, y1, 32, ALL);
+            }
+            default -> {
+                frame(model, 0, y0, -16, 2, y1, 0, ALL);
+                frame(model, 14, y0, -16, 16, y1, 0, ALL);
+            }
+        }
+    }
+
+    /** The grow light under the next layer ({@link RackBoxes#LIGHT}), lit from below. */
+    private static void growLight(BlockModelBuilder model) {
+        RackBoxes.Box b = RackBoxes.LIGHT;
+        ModelBuilder<BlockModelBuilder>.ElementBuilder light = model.element()
+                .from((float) b.x0(), (float) b.y0(), (float) b.z0()).to((float) b.x1(), (float) b.y1(), (float) b.z1())
                 .shade(false).emissivity(12, 12);
         for (Direction face : ALL) {
             if (face != Direction.UP) {
-                light.face(face).texture("#light").end();
+                light.face(face).texture("#light").uvs(0, 0, 12, face.getAxis().isVertical() ? 12 : 1).end();
             }
         }
         light.end();
+    }
+
+    /**
+     * A frame box with its own UVs: a box that reaches out of its block would get UVs outside the texture from its
+     * position, so each face takes the texture from its corner, at most a full texture.
+     */
+    private static void frame(BlockModelBuilder model, float x0, float y0, float z0, float x1, float y1, float z1,
+            Direction... faces) {
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0, z0).to(x1, y1, z1);
+        float dx = Math.min(16, x1 - x0);
+        float dy = Math.min(16, y1 - y0);
+        float dz = Math.min(16, z1 - z0);
+        for (Direction face : faces) {
+            float u = switch (face.getAxis()) {
+                case X -> dz;
+                default -> dx;
+            };
+            float v = face.getAxis() == Direction.Axis.Y ? dz : dy;
+            element.face(face).texture("#frame").uvs(0, 0, u, v).end();
+        }
+        element.end();
     }
 
     /** Four lamp strips on the sides between {@code y0} and {@code y1} pixels, {@code inset} from each edge. */
@@ -293,7 +350,6 @@ final class SoilRackData {
 
     static void translations(BiConsumer<String, String> add) {
         add.accept("block.maxtech_farms.soil_tray", "Soil Tray");
-        add.accept("block.maxtech_farms.rack_post", "Rack Post");
         add.accept("block.maxtech_farms.soil_rack_controller", "Soil Rack Controller");
         add.accept("block.maxtech_farms.rack_catwalk", "Rack Catwalk");
         add.accept("block.maxtech_farms.rack_ladder", "Rack Ladder");
@@ -414,7 +470,7 @@ final class SoilRackData {
     }
 
     static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
-        tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(SoilRackContent.SOIL_TRAY.get(), SoilRackContent.RACK_POST.get(),
+        tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(SoilRackContent.SOIL_TRAY.get(),
                 SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
                 SoilRackContent.RACK_LADDER.get());
         tag.apply(BlockTags.CLIMBABLE).add(SoilRackContent.RACK_LADDER.get());
@@ -426,8 +482,8 @@ final class SoilRackData {
     }
 
     /**
-     * Placeholder recipes until the balance pass: a tray of bio-bronze with dirt, posts of bio-bronze, and a controller
-     * of bio-bronze around lab glass and a tray. Bio-bronze is a material ingredient, so the vanilla mode takes copper.
+     * Placeholder recipes until the balance pass: a tray of bio-bronze with dirt and a controller of bio-bronze around
+     * lab glass and a tray. Bio-bronze is a material ingredient, so the vanilla mode takes copper.
      */
     static void recipes(RecipeOutput output) {
         TagKey<Item> bronze = BioForgeContent.ingotTag(BioForgeContent.BIO_BRONZE_INGOT);
@@ -436,9 +492,6 @@ final class SoilRackData {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.SOIL_TRAY_ITEM.get(), 2).pattern("DDD")
                 .pattern("BBB").define('D', ItemTags.DIRT).define('B', MaterialIngredient.of(bronze))
                 .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("soil_tray"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_POST_ITEM.get(), 4).pattern("BBB")
-                .pattern("B B").define('B', MaterialIngredient.of(bronze)).unlockedBy("has_lab_glass", glass)
-                .save(output, MaxtechFarms.id("rack_post"));
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, SoilRackContent.RACK_CATWALK_ITEM.get(), 6).pattern("BBB")
                 .pattern("N N").define('B', MaterialIngredient.of(bronze)).define('N', Tags.Items.NUGGETS_IRON)
                 .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("rack_catwalk"));

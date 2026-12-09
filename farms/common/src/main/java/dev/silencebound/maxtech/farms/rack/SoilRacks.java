@@ -44,9 +44,6 @@ public final class SoilRacks {
             if (block instanceof SoilTrayBlock) {
                 return RackScan.Cell.TRAY;
             }
-            if (block instanceof RackPostBlock) {
-                return RackScan.Cell.POST;
-            }
             return block instanceof SoilRackControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };
     }
@@ -56,11 +53,10 @@ public final class SoilRacks {
 
     /**
      * The plot behind the rack block at {@code clicked} that a player used on face {@code face} (A4, owner 2026-12-09):
-     * the tray itself for a tray; else the first tray of a formed rack found stepping from the block away from the
-     * player (against {@code face}) up to {@link #BEHIND_REACH} blocks, looking at each cell and, on a sideways step,
-     * the cell under it (a post stands in the room above its tray). So the side of a post opens the plot under it or
-     * the next one inward, the top of a shelf the tray under it, its underside the tray above. Null when there is none.
-     * Reads loaded block entities only. Server thread; also for the outline (FM5 item 3b).
+     * the tray itself for a tray (its frame's uprights are part of its outline); else the first tray of a formed rack
+     * found stepping from the block away from the player (against {@code face}) up to {@link #BEHIND_REACH} blocks, so
+     * the controller's side opens the plot beside it. Null when there is none. Reads loaded block entities only. Server
+     * thread.
      */
     public static @Nullable SoilTrayBlockEntity plotBehind(Level level, BlockPos clicked, Direction face) {
         if (level.getBlockEntity(clicked) instanceof SoilTrayBlockEntity tray) {
@@ -68,19 +64,10 @@ public final class SoilRacks {
         }
         Direction step = face.getOpposite();
         BlockPos.MutableBlockPos at = clicked.mutable();
-        for (int i = 0; i <= BEHIND_REACH; i++) {
-            if (i > 0) {
-                at.move(step);
-            }
-            SoilTrayBlockEntity found = formedTray(level, at);
+        for (int i = 1; i <= BEHIND_REACH; i++) {
+            SoilTrayBlockEntity found = formedTray(level, at.move(step));
             if (found != null) {
                 return found;
-            }
-            if (step.getAxis().isHorizontal()) {
-                found = formedTray(level, at.below());
-                if (found != null) {
-                    return found;
-                }
             }
         }
         return null;
@@ -116,15 +103,19 @@ public final class SoilRacks {
     }
 
     /**
-     * A rack block was placed or broken at {@code pos}: every controller joined to the blocks beside it looks at its
-     * rack again on its next use. A walk from each side is bounded one block beyond the most a formed rack can have.
+     * A rack block was placed or broken at {@code pos}: every controller linked to the cells a rack block there links
+     * to looks at its rack again on its next use, and the trays whose look reads that cell look again
+     * ({@link RackParts#refreshAround}). A walk from each linked cell is bounded one block beyond the most a formed
+     * rack can have.
      */
     static void blockChanged(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel)) {
             return;
         }
+        RackParts.refreshAround(level, pos);
         int limit = RackScan.blockLimit(FarmsServerConfig.cropsMaxPlotsPerRack()) + 1;
-        LongArrayList controllers = RackScan.controllersNear(cells(level), pos.asLong(), limit);
+        LongArrayList controllers = RackScan.controllersNear(cells(level), pos.asLong(), limit,
+                FarmsServerConfig.cropsMaxAisleWidth());
         for (int i = 0; i < controllers.size(); i++) {
             if (level.getBlockEntity(BlockPos.of(controllers.getLong(i))) instanceof SoilRackControllerBlockEntity c) {
                 c.markRackDirty();

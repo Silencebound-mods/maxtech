@@ -424,22 +424,21 @@ public final class SoilRackZoneGameTests {
     }
 
     /**
-     * Using a rack block with an empty hand opens the screen on the plot behind it: a tray on itself; a post's side or
-     * top on the tray under it; a post with no tray under it on the next tray inward; the controller's side on the tray
-     * behind it; and the controller's top, with nothing behind it, on the overview.
+     * Using a rack block with an empty hand opens the screen on the plot behind it: a tray (with the foot of its frame)
+     * on itself, from any side; the controller's side on the tray behind it; and the controller's top, with nothing
+     * behind it, on the overview.
      */
     private static void opensPlot(GameTestHelper helper) {
         SoilRackControllerBlockEntity rack = row(helper, 3);
-        for (int x = 2; x <= 5; x++) {
-            helper.setBlock(new BlockPos(x, 2, 1), SoilRackContent.RACK_POST.get());
+        // A second layer, so the lower trays stand their frame.
+        for (int x = 2; x <= 4; x++) {
+            helper.setBlock(new BlockPos(x, 3, 1), SoilRackContent.SOIL_TRAY.get());
         }
         ServerPlayer player = RollGameTests.player(helper);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 2, 2))));
         expectOpens(helper, player, rack, new BlockPos(4, 1, 1), Direction.UP, 4);
-        expectOpens(helper, player, rack, new BlockPos(2, 2, 1), Direction.SOUTH, 2);
-        expectOpens(helper, player, rack, new BlockPos(3, 2, 1), Direction.WEST, 3);
-        expectOpens(helper, player, rack, new BlockPos(2, 2, 1), Direction.UP, 2);
-        expectOpens(helper, player, rack, new BlockPos(5, 2, 1), Direction.EAST, 4);
+        expectOpens(helper, player, rack, new BlockPos(2, 1, 1), Direction.SOUTH, 2);
+        expectOpens(helper, player, rack, new BlockPos(3, 1, 1), Direction.WEST, 3);
         expectOpens(helper, player, rack, CONTROLLER, Direction.WEST, 2);
         expectOpens(helper, player, rack, CONTROLLER, Direction.UP, -1);
         helper.succeed();
@@ -478,8 +477,8 @@ public final class SoilRackZoneGameTests {
     }
 
     /**
-     * 180 plots: three layers of 60 trays (x 1 to 8, z 0 to 7, less four in a corner) with a post over every lower
-     * tray, and the controller at (0, 1, 0).
+     * 180 plots: three layers of 60 trays (x 1 to 8, z 0 to 7, less four in a corner) two blocks apart, and the
+     * controller at (0, 1, 0).
      */
     private static SoilRackControllerBlockEntity rack180(GameTestHelper helper) {
         BlockPos controller = new BlockPos(0, 1, 0);
@@ -492,9 +491,6 @@ public final class SoilRackZoneGameTests {
                         continue;
                     }
                     helper.setBlock(new BlockPos(x, y, z), SoilRackContent.SOIL_TRAY.get());
-                    if (layer < 2) {
-                        helper.setBlock(new BlockPos(x, y + 1, z), SoilRackContent.RACK_POST.get());
-                    }
                 }
             }
         }

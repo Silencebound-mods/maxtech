@@ -70,6 +70,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier CROPS_MAX_PLOTS_PER_RACK;
     private static final IntSupplier CROPS_MAX_LAYERS_PER_RACK;
     private static final IntSupplier CROPS_MAX_ZONES_PER_RACK;
+    private static final IntSupplier CROPS_MAX_AISLE_WIDTH;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -236,6 +237,10 @@ public final class FarmsServerConfig {
         CROPS_MAX_ZONES_PER_RACK = BUILDER
                 .comment("Most zones (named groups of plots with one specimen and rate) one soil rack may have.")
                 .defineInRange("maxZonesPerRack", CONFIG.intDefault("crops.maxZonesPerRack"), 1, 31);
+        CROPS_MAX_AISLE_WIDTH = BUILDER
+                .comment("Widest aisle, in blocks, between two soil trays of one layer that still joins them into one"
+                        + " rack; the frame is drawn over it, so at most 2.")
+                .defineInRange("maxAisleWidth", CONFIG.intDefault("crops.maxAisleWidth"), 0, 2);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
@@ -693,6 +698,13 @@ public final class FarmsServerConfig {
     /** Most zones per soil rack ({@code crops.maxZonesPerRack}); the preset default while none is loaded. */
     public static int cropsMaxZonesPerRack() {
         return loadedInt(CROPS_MAX_ZONES_PER_RACK, "crops.maxZonesPerRack");
+    }
+
+    /**
+     * Widest aisle within one soil rack layer ({@code crops.maxAisleWidth}); the preset default while none is loaded.
+     */
+    public static int cropsMaxAisleWidth() {
+        return loadedInt(CROPS_MAX_AISLE_WIDTH, "crops.maxAisleWidth");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

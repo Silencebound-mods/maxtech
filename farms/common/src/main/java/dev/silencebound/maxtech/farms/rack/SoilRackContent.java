@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * The soil rack's blocks, items and block entities (FM5 item 3a): the soil tray, the rack post, the controller and the
- * decorative catwalk and ladder for tall racks (item 3b).
+ * The soil rack's blocks, items and block entities (FM5 item 3a): the soil tray (which carries its own frame), the
+ * controller and the decorative catwalk and ladder for tall racks (item 3b).
  */
 public final class SoilRackContent {
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechFarms.MOD_ID, Registries.ITEM);
@@ -40,11 +40,6 @@ public final class SoilRackContent {
                     .strength(1.5F).sound(SoundType.METAL).noOcclusion()));
     public static final RegistryEntry<Item, BlockItem> SOIL_TRAY_ITEM = ITEMS.register("soil_tray",
             (ResourceLocation id) -> new BlockItem(SOIL_TRAY.get(), new Item.Properties()));
-    public static final RegistryEntry<Block, RackPostBlock> RACK_POST = BLOCKS.register("rack_post",
-            (ResourceLocation id) -> new RackPostBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                    .strength(1.5F).sound(SoundType.METAL).noOcclusion()));
-    public static final RegistryEntry<Item, BlockItem> RACK_POST_ITEM = ITEMS.register("rack_post",
-            (ResourceLocation id) -> new BlockItem(RACK_POST.get(), new Item.Properties()));
     public static final RegistryEntry<Block, SoilRackControllerBlock> CONTROLLER = BLOCKS
             .register("soil_rack_controller", (ResourceLocation id) -> new SoilRackControllerBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5F).sound(SoundType.METAL)));

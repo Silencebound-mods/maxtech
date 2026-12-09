@@ -44,6 +44,7 @@
   "crops.maxPlotsPerRack": 256,
   "crops.maxLayersPerRack": 8,
   "crops.maxZonesPerRack": 16,
+  "crops.maxAisleWidth": 2,
   "rolls.cycleTicksI": 400,
   "rolls.cycleTicksII": 500,
   "rolls.cycleTicksIII": 600,

@@ -181,10 +181,22 @@
     {
       "faces": {
         "east": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "north": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "south": {
           "texture": "#frame"
@@ -210,16 +222,34 @@
     {
       "faces": {
         "east": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "north": {
           "texture": "#frame"
         },
         "south": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "up": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            2.0
+          ]
         },
         "west": {
           "texture": "#frame"
@@ -245,13 +275,31 @@
           "texture": "#frame"
         },
         "south": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "up": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            2.0
+          ]
         },
         "west": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         }
       },
       "from": [
@@ -271,16 +319,34 @@
           "texture": "#frame"
         },
         "north": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         },
         "south": {
           "texture": "#frame"
         },
         "up": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            2.0
+          ]
         },
         "west": {
-          "texture": "#frame"
+          "texture": "#frame",
+          "uv": [
+            0.0,
+            0.0,
+            2.0,
+            10.0
+          ]
         }
       },
       "from": [

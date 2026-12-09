@@ -111,7 +111,7 @@ public final class SoilRackPerfGameTests {
         }).thenSucceed();
     }
 
-    /** The hub, a tube, the controller and the rack: trays at y 1 and 3, posts between them, wheat in every tray. */
+    /** The hub, a tube, the controller and the rack: trays at y 1 and 3, wheat in every tray. */
     private static LabHubBlockEntity build(GameTestHelper helper) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = GameTestHelpers.getBlockEntity(helper, HUB, LabHubBlockEntity.class);
@@ -123,9 +123,6 @@ public final class SoilRackPerfGameTests {
                 for (int z = 0; z < SIDE; z++) {
                     BlockPos tray = new BlockPos(3 + x, 1 + 2 * layer, z);
                     helper.setBlock(tray, SoilRackContent.SOIL_TRAY.get());
-                    if (layer < LAYERS - 1) {
-                        helper.setBlock(tray.above(), SoilRackContent.RACK_POST.get());
-                    }
                     SoilRackGameTests.withPlant(SoilRackGameTests.tray(helper, tray), Blocks.WHEAT, SpecimenKind.CROP);
                 }
             }
