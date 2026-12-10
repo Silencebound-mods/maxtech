@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.vat.RateLock;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
@@ -59,8 +62,10 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
     public static final int DATA_LOCKED_CARDS = 3;
     /** Data slot: the pack's locked rate's ordinal plus one, 0 while the rate is not locked. */
     public static final int DATA_RATE_LOCK = 4;
-    /** Data slot: the kind's own first number; the soil rack's hologram settings. */
-    public static final int DATA_KIND = 5;
+    /** Data slot: the hologram settings, packed by {@link #packDisplay}. */
+    public static final int DATA_DISPLAY = 5;
+    /** Data slot: the first of the kind's own. */
+    public static final int DATA_KIND = 6;
     private static final double REACH = 8.0;
     /** Slots of the player's inventory and hotbar. */
     public static final int PLAYER_SLOTS = 36;
@@ -136,13 +141,8 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
     /** Whether {@code stack} is a specimen the kind's zones and plots take. */
     protected abstract boolean acceptsSpecimen(ItemStack stack);
 
-    /**
-     * Applies a hologram edit {@code value} to {@code rack}; returns whether anything changed. Refuses by default: a
-     * kind with no Hologram tab has none.
-     */
-    protected boolean editDisplay(C rack, int value) {
-        return false;
-    }
+    /** Applies a hologram edit {@code value} (as {@link #packDisplay} packs it) to {@code rack}; whether it changed. */
+    protected abstract boolean editDisplay(C rack, int value);
 
     // ---- what the screen reads
 
@@ -194,6 +194,25 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
         int at = data.get(DATA_RATE_LOCK) - 1;
         RateMode[] rates = RateMode.values();
         return at >= 0 && at < rates.length ? rates[at] : null;
+    }
+
+    /** The rack's hologram settings (the Hologram tab). */
+    public MachineDisplay display() {
+        return unpackDisplay(data(DATA_DISPLAY));
+    }
+
+    /** {@code display} as one int: bit 0 shown, bit 1 always lit, bits 2 and 3 the side's ordinal. */
+    @SuppressWarnings("EnumOrdinal") // menu numbers only travel to a client of the same build
+    public static int packDisplay(MachineDisplay display) {
+        return (display.hologram() ? 1 : 0) | (display.mode() == HologramMode.ALWAYS ? 2 : 0)
+                | display.side().ordinal() << 2;
+    }
+
+    /** What {@link #packDisplay} packed; the side clamped to a real one. */
+    public static MachineDisplay unpackDisplay(int packed) {
+        PanelSide[] sides = PanelSide.values();
+        return new MachineDisplay((packed & 1) != 0, (packed & 2) != 0 ? HologramMode.ALWAYS : HologramMode.LOOKED_AT,
+                sides[Math.min(Math.max(packed >> 2, 0), sides.length - 1)], true);
     }
 
     /** One bit per upgrade slot whose card still needs research. */
@@ -481,6 +500,7 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
                 case DATA_RATES ->
                     (rack.mayChooseRate(RateMode.BOOST) ? 1 : 0) | (rack.mayChooseRate(RateMode.AUTO) ? 2 : 0);
                 case DATA_LOCKED_CARDS -> rack.lockedCards();
+                case DATA_DISPLAY -> display();
                 case DATA_RATE_LOCK -> {
                     RateMode locked = FarmsServerConfig.ratesLockedMode() == RateLock.OFF
                             ? null
@@ -489,6 +509,11 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
                 }
                 default -> kind(index);
             };
+        }
+
+        /** The rack's hologram settings, packed. */
+        protected int display() {
+            return 0;
         }
 
         /** The kind's own data slot {@code index}, from {@link #DATA_KIND} on. */

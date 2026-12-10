@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.rack.PlotState;
 import dev.silencebound.maxtech.farms.rack.RackEdit;
 import dev.silencebound.maxtech.farms.rack.RackScan;
@@ -92,6 +94,7 @@ public final class StallRowScreenGameTests {
             Map.entry("stall_row_menu_shift_click", new Test(StallRowScreenGameTests::shiftClick, SMALL, "", "")),
             Map.entry("stall_row_menu_tank_data",
                     new Test(StallRowScreenGameTests::tankData, SMALL, "animals.rowTankMb", "100000")),
+            Map.entry("stall_row_menu_hologram_edit", new Test(StallRowScreenGameTests::hologramEdit, SMALL, "", "")),
             Map.entry("stall_row_tool_paints", new Test(StallRowScreenGameTests::toolPaints, SMALL, "", "")));
 
     private StallRowScreenGameTests() {
@@ -488,6 +491,27 @@ public final class StallRowScreenGameTests {
         helper.assertTrue(menu.tankFluid(1).isEmpty(), "the other tank is empty");
         helper.assertValueEqual(menu.tankCapacity(), 100_000L, "the capacity");
         helper.assertValueEqual(menu.overflowAmount(), 123L, "the overflow");
+        helper.succeed();
+    }
+
+    /**
+     * The Hologram tab's edit sets the row's settings and shows in the menu's data; a value out of range is refused.
+     */
+    private static void hologramEdit(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 1);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        MachineDisplay off = row.display().withHologram(!row.display().hologram()).withSide(PanelSide.values()[1]);
+        helper.assertTrue(
+                menu.edit(edit(menu, revision, RackEdit.Op.DISPLAY, 0, StallRowMenu.packDisplay(off), "", new int[0]),
+                        player),
+                "the settings changed");
+        helper.assertValueEqual(row.display().hologram(), off.hologram(), "shown or not");
+        helper.assertValueEqual(row.display().side(), off.side(), "the side");
+        helper.assertValueEqual(menu.display().side(), off.side(), "the menu's data follows");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.DISPLAY, 0, 99, "", new int[0]), player),
+                "a value out of range is refused");
         helper.succeed();
     }
 

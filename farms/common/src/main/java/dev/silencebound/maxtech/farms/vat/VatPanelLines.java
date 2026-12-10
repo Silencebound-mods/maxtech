@@ -34,7 +34,9 @@ public final class VatPanelLines {
         /** The vat's status, coloured by {@link Line#tone()}. */
         STATUS,
         /** The cycle's progress bar across the panel; filled from the panel's phase as it is drawn. */
-        PROGRESS
+        PROGRESS,
+        /** A row left free for item icons the painter draws (a stall's products); no text. */
+        ICONS
     }
 
     /**

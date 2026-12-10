@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
+import dev.silencebound.maxtech.farms.machine.HologramMode;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
+import dev.silencebound.maxtech.farms.machine.PanelSide;
+import dev.silencebound.maxtech.lib.api.menu.OnOff;
 import dev.silencebound.maxtech.farms.machine.MachineTabs;
 import dev.silencebound.maxtech.farms.rack.PlotState;
 import dev.silencebound.maxtech.farms.rack.RackEdit;
@@ -188,6 +192,47 @@ public abstract class RackScreen<M extends RackMenu<?, ?>> extends TabbedScreen<
         return id <= 0 || id >= ZONE_COLOURS ? NONE_COLOUR : ZONE_COLOUR[id];
     }
 
+    // ---- the Hologram tab
+
+    /** The panels' settings: shown, when lit, which side the summary stands on; mode and side grey while off. */
+    protected final SettingsFlyout hologramFlyout() {
+        M menu = this.menu;
+        return new SettingsFlyout(SettingsFlyout.ROW_WIDTH)
+                .header(Component.translatable(MachineTabs.HOLOGRAM_HEADER_KEY))
+                .row(Component.translatable(MachineTabs.SHOW_KEY),
+                        () -> Component.translatable(OnOff.of(menu.display().hologram()).translationKey()),
+                        () -> sendDisplay(menu.display().withHologram(!menu.display().hologram())),
+                        () -> sendDisplay(menu.display().withHologram(!menu.display().hologram())),
+                        () -> menu.display().hologram() ? 1 : 0,
+                        on -> Component.translatable(MachineTabs.SHOW_KEY + ".hint"))
+                .row(Component.translatable(MachineTabs.MODE_KEY),
+                        () -> Component.translatable(menu.display().mode().translationKey()),
+                        () -> sendDisplay(menu.display().withMode(nextMode(menu.display().mode()))),
+                        () -> sendDisplay(menu.display().withMode(nextMode(menu.display().mode()))),
+                        () -> menu.display().mode().ordinal(),
+                        mode -> Component.translatable(HologramMode.values()[mode].translationKey() + ".hint"),
+                        () -> menu.display().hologram(), () -> true)
+                .row(Component.translatable(MachineTabs.SIDE_KEY),
+                        () -> Component.translatable(menu.display().side().translationKey()),
+                        () -> sendDisplay(menu.display().withSide(stepSide(menu.display().side(), 1))),
+                        () -> sendDisplay(menu.display().withSide(stepSide(menu.display().side(), -1))),
+                        () -> menu.display().side().ordinal(),
+                        side -> Component.translatable(MachineTabs.SIDE_KEY + ".hint"), () -> menu.display().hologram(),
+                        () -> true);
+    }
+
+    private static HologramMode nextMode(HologramMode mode) {
+        return mode == HologramMode.ALWAYS ? HologramMode.LOOKED_AT : HologramMode.ALWAYS;
+    }
+
+    private static PanelSide stepSide(PanelSide side, int direction) {
+        PanelSide[] all = PanelSide.values();
+        return all[Math.floorMod(side.ordinal() + direction, all.length)];
+    }
+
+    private void sendDisplay(MachineDisplay display) {
+        send(RackEdit.Op.DISPLAY, RackZones.NONE, RackMenu.packDisplay(display), "", new int[0]);
+    }
     // ---- the Machine tab
 
     /** The rack's rate for plots in no zone; the row that item 3d's Hologram tab sits above. */

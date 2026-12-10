@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
+import dev.silencebound.maxtech.farms.machine.MachineTabs;
+import dev.silencebound.maxtech.farms.rack.RackLook;
 import dev.silencebound.maxtech.farms.rack.RackMenu;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallRowMenu;
@@ -33,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 public final class StallRowScreen extends RackScreen<StallRowMenu> {
     private static final ResourceLocation BOLT = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
             "accent/icon_bolt");
+    private static final ResourceLocation EYE = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "accent/icon_eye");
     private static final int UPGRADES_ORDER = 2;
     private static final int PAD = 6;
     private static final int TANK_X = 150;
@@ -42,6 +45,9 @@ public final class StallRowScreen extends RackScreen<StallRowMenu> {
 
     public StallRowScreen(StallRowMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, StallRowMenu.SCREEN_KEY);
+        tabs().tab(MachineTabs.HOLOGRAM_ORDER, Icon.sprite(EYE, 12, 12),
+                Component.translatable(MachineTabs.HOLOGRAM_TAB_KEY), hologramFlyout())
+                .changed(() -> !menu.display().equals(RackLook.DEFAULT_DISPLAY));
         tabs().upgrades(UPGRADES_ORDER, Icon.sprite(BOLT, 12, 12),
                 Component.translatable("gui.maxtech_lib.tab.upgrades"), menu.upgradeSlots(), menu.upgradesShown(), null,
                 () -> 0);

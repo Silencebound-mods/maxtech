@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.stall;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.rack.PlotState;
 import dev.silencebound.maxtech.farms.rack.RackMenu;
 import dev.silencebound.maxtech.farms.rack.SlotsContainer;
@@ -56,7 +57,7 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
      */
     public static final String STATUS_KEY = "gui.maxtech_farms.stall_row.status.";
     /** Data slot of tank {@code i}'s fluid: three slots from here per tank, the fluid's id plus one (0 for none). */
-    public static final int DATA_TANKS = DATA_KIND + 1;
+    public static final int DATA_TANKS = DATA_KIND;
     /** Data slot: the tanks' capacity in mB, low then high 16 bits. */
     public static final int DATA_CAPACITY = DATA_TANKS + 3 * StallRowControllerBlockEntity.TANKS;
     /** Data slot: the fluid waiting in the overflow in mB, low then high 16 bits. */
@@ -151,6 +152,16 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
     protected int plantIdOf(StallBlockEntity stall) {
         EntityType<?> type = stall.hasPlant() ? stall.animalType() : null;
         return type == null ? 0 : BuiltInRegistries.ENTITY_TYPE.getId(type) + 1;
+    }
+
+    @Override
+    protected boolean editDisplay(StallRowControllerBlockEntity rack, int value) {
+        MachineDisplay display = unpackDisplay(value);
+        if (value >= 0 && value < 1 << 4 && !display.equals(rack.display())) {
+            rack.setDisplay(display);
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -328,6 +339,11 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
     private static final class StallData extends RackData<StallRowControllerBlockEntity> {
         StallData(StallRowControllerBlockEntity rack) {
             super(rack, DATA);
+        }
+
+        @Override
+        protected int display() {
+            return packDisplay(rack.display());
         }
 
         @Override

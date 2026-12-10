@@ -1,9 +1,7 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
-import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
@@ -41,8 +39,6 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
     public static final String TITLE_KEY = "container.maxtech_farms.soil_rack";
     /** The prefix of the screen's lang keys. */
     public static final String SCREEN_KEY = "gui.maxtech_farms.soil_rack.screen.";
-    /** Data slot: the hologram settings, packed by {@link #packDisplay}. */
-    public static final int DATA_DISPLAY = DATA_KIND;
     private static final int DATA = 6;
 
     private static final Registrar<MenuType<?>> MENUS = Registrars.create(MaxtechFarms.MOD_ID, Registries.MENU);
@@ -129,25 +125,6 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
         return upgradesShown;
     }
 
-    /** The rack's hologram settings (the Hologram tab). */
-    public MachineDisplay display() {
-        return unpackDisplay(data(DATA_DISPLAY));
-    }
-
-    /** {@code display} as one int: bit 0 shown, bit 1 always lit, bits 2 and 3 the side's ordinal. */
-    @SuppressWarnings("EnumOrdinal") // menu numbers only travel to a client of the same build
-    public static int packDisplay(MachineDisplay display) {
-        return (display.hologram() ? 1 : 0) | (display.mode() == HologramMode.ALWAYS ? 2 : 0)
-                | display.side().ordinal() << 2;
-    }
-
-    /** What {@link #packDisplay} packed; the side clamped to a real one. */
-    public static MachineDisplay unpackDisplay(int packed) {
-        PanelSide[] sides = PanelSide.values();
-        return new MachineDisplay((packed & 1) != 0, (packed & 2) != 0 ? HologramMode.ALWAYS : HologramMode.LOOKED_AT,
-                sides[Math.min(Math.max(packed >> 2, 0), sides.length - 1)], true);
-    }
-
     @Override
     public ItemStack quickMoveStack(Player clicker, int index) {
         Slot slot = slots.get(index);
@@ -180,8 +157,8 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
         }
 
         @Override
-        protected int kind(int index) {
-            return index == DATA_DISPLAY ? packDisplay(rack.display()) : 0;
+        protected int display() {
+            return packDisplay(rack.display());
         }
     }
 }
