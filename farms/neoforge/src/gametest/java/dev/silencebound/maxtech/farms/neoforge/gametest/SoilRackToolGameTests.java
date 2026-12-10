@@ -32,6 +32,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -254,10 +255,11 @@ public final class SoilRackToolGameTests {
         ServerPlayer player = RollGameTests.player(helper);
         SoilRackMenu menu = open(player, rack);
         helper.assertTrue(menu.stillValid(player), "valid while the controller stands");
-        int revision = rack.shapeRevision();
         helper.setBlock(CONTROLLER.below(), Blocks.STONE);
 
         helper.getLevel().destroyBlock(rack.getBlockPos(), true);
+        // Read after the break, so a stale revision alone can't be what refuses the edits below.
+        int revision = rack.shapeRevision();
         helper.assertFalse(menu.stillValid(player), "invalid once the controller is gone");
         menu.clicked(0, 0, ClickType.PICKUP, player);
         menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
@@ -343,8 +345,12 @@ public final class SoilRackToolGameTests {
         helper.assertFalse(ZoneToolItem.sweeping(player), "logging out drops it");
         tool.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(ZoneToolItem.sweeping(player), "a new use has one again");
-        NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerChangedDimensionEvent(player, Level.OVERWORLD, Level.NETHER));
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        helper.assertTrue(nether != null, "the nether exists");
+        player.teleportTo(nether, 0.5, 64, 0.5, 0F, 0F);
+        helper.assertValueEqual(player.level().dimension(), Level.NETHER, "the player changed dimension");
         helper.assertFalse(ZoneToolItem.sweeping(player), "a dimension change drops it");
+        player.discard();
         helper.succeed();
     }
 
