@@ -293,8 +293,13 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
                 }
                 plots.add(plot);
                 byOffset.put(offsetOf(plot.getBlockPos()), plot);
-                attach(plot, true);
             }
+        }
+        // After the lists are whole: a plot's zone specimen depends on what the zone's other plots take.
+        for (int i = 0; i < plots.size(); i++) {
+            P plot = plots.get(i);
+            attach(plot, true);
+            plot.resolvePlant();
         }
         if (!old.equals(plots)) {
             shapeRevision++;
@@ -487,7 +492,34 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
             return plot.specimen();
         }
         RackZones.Zone zone = zones.zone(zones.zoneOf(offsetOf(plot.getBlockPos())));
-        return zone == null ? ItemStack.EMPTY : zone.specimen();
+        if (zone == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack specimen = zone.specimen();
+        // A plot that cannot take the zone's animal (a normal stall, a horse) is skipped while another plot of the zone
+        // takes it; when none does, every plot keeps it and shows why it refuses, so nothing is lost.
+        if (specimen.isEmpty() || plot.takes(specimen) || !zoneTakes(zone.id(), specimen)) {
+            return specimen;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Whether a plot of zone {@code zoneId} takes {@code stack} as its specimen now; true for a zone without plots
+     * (nothing refuses it yet). Walks the plots: for edits and rack changes, never per tick.
+     */
+    boolean zoneTakes(int zoneId, ItemStack stack) {
+        boolean any = false;
+        for (int i = 0; i < plots.size(); i++) {
+            P plot = plots.get(i);
+            if (zones.zoneOf(offsetOf(plot.getBlockPos())) == zoneId) {
+                any = true;
+                if (plot.takes(stack)) {
+                    return true;
+                }
+            }
+        }
+        return !any;
     }
 
     /**
