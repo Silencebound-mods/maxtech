@@ -28,6 +28,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         MineralVatData.translations(this::add);
         SoilRackData.translations(this::add);
         HarvestData.translations(this::add);
+        AnimalData.translations(this::add);
         MaterialSwitchData.translations(this::add);
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");

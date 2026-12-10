@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:brush"
+    },
+    "M": {
+      "item": "minecraft:paper"
+    },
+    "X": {
+      "tag": "c:ingots/copper"
+    }
+  },
+  "pattern": [
+    "XMX",
+    "MCM",
+    "XMX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:brush_card"
+  }
+}

@@ -77,6 +77,7 @@ final class FarmsDataGenerators {
                 event.getExistingFileHelper()));
         event.createProvider((output, registries) -> new HarvestData.TableProvider(output, registries,
                 event.getExistingFileHelper()));
+        event.createProvider(AnimalData.ProductProvider::new);
     }
 
     private static void research(BootstrapContext<ResearchEntry> context) {

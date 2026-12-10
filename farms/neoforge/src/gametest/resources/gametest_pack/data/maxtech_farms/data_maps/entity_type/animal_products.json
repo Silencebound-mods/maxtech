@@ -1,0 +1,46 @@
+{
+  "values": {
+    "minecraft:pig": [
+      {
+        "item": "minecraft:brown_mushroom",
+        "min": 2,
+        "max": 2,
+        "card": "maxtech_farms:shears_card"
+      }
+    ],
+    "minecraft:goat": [
+      {
+        "item": "minecraft:goat_horn",
+        "card": "maxtech_farms:brush_card"
+      }
+    ],
+    "minecraft:fox": [
+      {
+        "item": "missingmod:yak_hair"
+      },
+      {
+        "item": "minecraft:sweet_berries",
+        "container": "missingmod:jar"
+      },
+      {
+        "item": "minecraft:sweet_berries",
+        "card": "minecraft:shears",
+        "container": "minecraft:bowl",
+        "fluid": {
+          "id": "missingmod:berry_juice",
+          "amount": 100
+        }
+      },
+      {
+        "item": "minecraft:sweet_berries",
+        "min": 2,
+        "max": 2
+      }
+    ],
+    "missingmod:yak": [
+      {
+        "item": "minecraft:white_wool"
+      }
+    ]
+  }
+}

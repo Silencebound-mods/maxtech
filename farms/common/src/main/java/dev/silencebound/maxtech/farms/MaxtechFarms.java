@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms;
 
+import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
 import dev.silencebound.maxtech.farms.config.FarmsCommonConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
@@ -54,6 +55,7 @@ public final class MaxtechFarms {
         MineralVatContent.init();
         SoilRackContent.init();
         CrystalContent.init();
+        AnimalContent.init();
         MaterialWorldgen.init();
         NutrientFluids.init();
         MixerRecipes.init();

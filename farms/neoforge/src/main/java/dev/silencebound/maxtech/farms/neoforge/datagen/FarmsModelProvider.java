@@ -128,6 +128,7 @@ final class FarmsModelProvider {
             BedData.itemModels(this);
             BioForgeData.itemModels(this);
             MineralVatData.itemModels(this);
+            AnimalData.itemModels(this);
             basicItem(SoilRackContent.ZONE_TOOL.get());
             basicItem(FarmsContent.CANISTER_SMALL.get());
             basicItem(FarmsContent.CANISTER_MEDIUM.get());
