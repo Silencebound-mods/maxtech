@@ -117,13 +117,17 @@ public final class StallRowControllerBlock extends Block implements EntityBlock 
                 && level.getBlockEntity(pos) instanceof StallRowControllerBlockEntity controller) {
             controller.placedBy(GelVat.ownedBy(player.getUUID()));
         }
+        if (!level.isClientSide() && placer != null
+                && level.getBlockEntity(pos) instanceof StallRowControllerBlockEntity controller) {
+            controller.placedFacing(placer.getDirection().getOpposite());
+        }
     }
 
-    /** The scheduled refresh after the row's fluid overflow or tanks changed. */
+    /** The scheduled refresh after the row's fluid overflow or tanks changed, or what its hologram shows did. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (level.getBlockEntity(pos) instanceof StallRowControllerBlockEntity controller) {
-            controller.refreshOverflow();
+            controller.scheduledTick();
         }
     }
 

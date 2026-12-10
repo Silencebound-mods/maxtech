@@ -7,11 +7,16 @@ import dev.silencebound.maxtech.farms.vat.VatPanelLines;
 import dev.silencebound.maxtech.lib.api.client.gui.StatusPalette;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -36,6 +41,12 @@ final class VatHologram {
     private static final int BAR_GAP = 5;
     private static final int BAR_HEIGHT = 4;
     private static final int PROGRESS_ROW = 7;
+    private static final int ICON_ROW = 11;
+    private static final int ICON_SIZE = 9;
+    private static final int ICON_STEP = 11;
+    /** Icons stand this far off the panel's plane, in blocks, and are squashed to this share of their depth. */
+    private static final float ICON_Z = 0.002F;
+    private static final float ICON_FLATTEN = 0.02F;
     private static final int TEXT = 0xFFD8F5EA;
     private static final int LABEL = 0xFF9CCFBD;
     private static final int FILLED = 0xE0000000 | VatView.MINT;
@@ -62,6 +73,8 @@ final class VatHologram {
         final float[] barFill;
         final boolean[] barProgress;
         final float height;
+        /** The top of the row left for icons ({@link VatPanelLines.Kind#ICONS}) in font pixels, or -1 for none. */
+        float iconY = -1F;
 
         Layout(int rowCount, int barCount, float height) {
             rows = new FormattedCharSequence[rowCount];
@@ -116,6 +129,7 @@ final class VatHologram {
                     barCount++;
                     wrapped.add(List.of());
                 }
+                case ICONS -> wrapped.add(List.of());
                 default -> {
                     wrapped.add(font.split(line.text(), inner));
                     rowCount += wrapped.get(i).size();
@@ -129,7 +143,9 @@ final class VatHologram {
                     ? ROW
                     : kind == VatPanelLines.Kind.PROGRESS
                             ? PROGRESS_ROW
-                            : wrapped.get(i).size() * (kind == VatPanelLines.Kind.TITLE ? TITLE_ROW : ROW);
+                            : kind == VatPanelLines.Kind.ICONS
+                                    ? ICON_ROW
+                                    : wrapped.get(i).size() * (kind == VatPanelLines.Kind.TITLE ? TITLE_ROW : ROW);
         }
         Layout out = new Layout(rowCount, barCount, Math.min(MAX_HEIGHT, (y + PAD - 2) * PIXEL));
         int row = 0;
@@ -154,6 +170,10 @@ final class VatHologram {
                     out.barWidth[bar] = inner;
                     out.barProgress[bar++] = true;
                     y += PROGRESS_ROW;
+                }
+                case ICONS -> {
+                    out.iconY = y;
+                    y += ICON_ROW;
                 }
                 default -> {
                     int colour = switch (line.kind()) {
@@ -209,6 +229,32 @@ final class VatHologram {
                     Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
         }
         pose.popPose();
+    }
+
+    /**
+     * Paints {@code icons} (the first {@code count}) left to right in the row {@code layout} left for them, in a panel
+     * {@code height} blocks high; the pose is the panel's plane, as for {@link #paint}. Flat sprites, lit full bright.
+     */
+    void paintIcons(Layout layout, ItemStack[] icons, int count, PoseStack pose, MultiBufferSource buffers,
+            float height) {
+        if (layout.iconY < 0F) {
+            return;
+        }
+        Level level = Minecraft.getInstance().level;
+        float y = height - (layout.iconY + ICON_ROW / 2F) * PIXEL;
+        for (int i = 0; i < count && i < icons.length; i++) {
+            pose.pushPose();
+            pose.translate((PAD + ICON_SIZE / 2F + i * ICON_STEP) * PIXEL, y, ICON_Z);
+            pose.scale(ICON_SIZE * PIXEL, ICON_SIZE * PIXEL, ICON_SIZE * PIXEL * ICON_FLATTEN);
+            Minecraft.getInstance().getItemRenderer().renderStatic(icons[i], ItemDisplayContext.GUI,
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers, level, 0);
+            pose.popPose();
+        }
+    }
+
+    /** How many icons fit in a panel {@code widthPixels} wide. */
+    static int iconsFit(int widthPixels) {
+        return Math.max(0, (widthPixels - 2 * PAD + ICON_STEP - ICON_SIZE) / ICON_STEP);
     }
 
     private static void quad(VertexConsumer out, Matrix4f matrix, float x0, float y0, float x1, float y1, int argb) {

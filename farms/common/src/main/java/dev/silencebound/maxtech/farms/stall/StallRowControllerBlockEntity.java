@@ -4,9 +4,11 @@ import dev.silencebound.maxtech.farms.animal.AnimalYield;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
+import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.rack.PlotLamp;
 import dev.silencebound.maxtech.farms.rack.RackController;
 import dev.silencebound.maxtech.farms.rack.RackGates;
+import dev.silencebound.maxtech.farms.rack.RackLook;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
@@ -29,13 +31,20 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -90,6 +99,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     private static final String STATUS_KEY = "gui.maxtech_farms.stall_row.status.";
     private static final String TANK = "tank_";
     private static final String OVERFLOW = "fluid_overflow";
+    private static final String DISPLAY = "display";
 
     private final FluidTank[] tanks = new FluidTank[TANKS];
     private @Nullable ResourceHandler<FluidResource> fluidHandler;
@@ -105,6 +115,9 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     private boolean toolGatesKnown;
     private int lockedTools;
     private boolean tickPending;
+    private final RackLook<StallPanel> look = new RackLook<>(StallPanel.EMPTY, StallPanel::read);
+    /** A fingerprint of the empties in the input slots, to tell when what the hologram shows of them may differ. */
+    private int emptiesKey;
 
     public StallRowControllerBlockEntity(BlockPos pos, BlockState state) {
         super(StallContent.CONTROLLER_ENTITY.get(), pos, state, SHAPE, UPGRADE_SLOTS, UPGRADES, GATES, CARDS,
@@ -242,6 +255,18 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         if (slot >= CARD_FIRST && slot < INPUT_FIRST) {
             cardsKnown = false;
             toolGatesKnown = false;
+            hologramChanged();
+        } else if (slot >= INPUT_FIRST) {
+            // Empties used by a cycle change the counts only; the products shown change when a kind runs out or comes.
+            int key = 1;
+            for (int i = INPUT_FIRST; i < SIZE; i++) {
+                ItemStack stack = slots().stack(i);
+                key = key * 31 + (stack.isEmpty() ? 0 : stack.getItem().hashCode());
+            }
+            if (key != emptiesKey) {
+                emptiesKey = key;
+                hologramChanged();
+            }
         }
     }
 
@@ -268,6 +293,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         if (locked != lockedTools) {
             lockedTools = locked;
             cardsKnown = false;
+            hologramChanged();
         }
     }
 
@@ -436,18 +462,132 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         }
     }
 
+    // ---- hologram
+
+    /** The hologram's settings: panels on or off, when they light, which side the summary stands on. */
+    public MachineDisplay display() {
+        return look.display();
+    }
+
+    /** Sets the hologram's settings and sends them to clients. Server thread. */
+    public void setDisplay(MachineDisplay value) {
+        if (look.setDisplay(value)) {
+            setChanged();
+            sendUpdate();
+        }
+    }
+
+    /** The side the summary panel's side counts from: the one that faced the player who placed the controller. */
+    public Direction front() {
+        return look.front();
+    }
+
+    /** Takes {@code facing} (horizontal) as the front, when placed. Server thread. */
+    void placedFacing(Direction facing) {
+        if (look.setFront(facing)) {
+            sendUpdate();
+        }
+    }
+
+    /**
+     * What the row shows may have changed (a stall's state, the stalls themselves, the cards or empties): one refresh
+     * runs on the next tick, however many calls come before it. Nothing is made or sent until then, and nothing runs
+     * while the row stands still.
+     */
+    @Override
+    public void hologramChanged() {
+        if (look.pending() || !isLive() || !(level instanceof ServerLevel server)) {
+            return;
+        }
+        look.setPending(true);
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
+    /** Makes the panel again and sends it to clients if it differs from the last one sent. */
+    void refreshHologram() {
+        look.setPending(false);
+        if (!isLive() || !(level instanceof ServerLevel)) {
+            return;
+        }
+        look.panelBuilt();
+        StallPanel panel = StallPanel.of(this);
+        if (!panel.equals(look.serverPanel())) {
+            look.markSent(panel, true);
+            sendUpdate();
+        }
+    }
+
+    /** The scheduled tick: the overflow after the tanks changed, the hologram after something it shows changed. */
+    void scheduledTick() {
+        if (tickPending) {
+            refreshOverflow();
+        }
+        if (look.pending()) {
+            refreshHologram();
+        }
+    }
+
+    private void sendUpdate() {
+        Level at = level;
+        if (at instanceof ServerLevel && !isRemoved()) {
+            at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The hologram's state: settings, front, the last panel sent or received, the renderer's data. */
+    public RackLook<StallPanel> look() {
+        return look;
+    }
+
+    /** What a client draws: the panel as last received. */
+    public StallPanel shownPanel() {
+        return look.shown();
+    }
+
+    /** The settings, the front and the panel only; the row's cards, empties and tanks stay on the server. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        StallPanel panel = look.serverPanel();
+        if (level instanceof ServerLevel && isLive()) {
+            // A new tracker gets the panel as it is now; later changes are measured from it.
+            panel = StallPanel.of(this);
+            look.markSent(panel, false);
+        }
+        look.write(tag, panel);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        look.read(tag);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** NeoForge's default would run loadAdditional on the update tag; the client's view is read by handleUpdateTag. */
+    @Override
+    public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet,
+            HolderLookup.Provider registries) {
+        handleUpdateTag(packet.getTag(), registries);
+    }
+
     // ---- life cycle
 
     @Override
     protected void leave() {
         super.leave();
         tickPending = false;
+        look.setPending(false);
     }
 
     /** Whether the controller holds nothing worth keeping on its dropped item. */
     @Override
     public boolean isPristine() {
-        if (!super.isPristine() || !overflow.isEmpty()) {
+        if (!super.isPristine() || !overflow.isEmpty() || !look.display().equals(RackLook.DEFAULT_DISPLAY)) {
             return false;
         }
         for (FluidTank tank : tanks) {
@@ -461,6 +601,9 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     @Override
     protected void saveContents(ValueOutput out, CompoundTag tag, HolderLookup.Provider registries) {
         super.saveContents(out, tag, registries);
+        if (!look.display().equals(RackLook.DEFAULT_DISPLAY)) {
+            out.store(DISPLAY, MachineDisplay.CODEC, look.display());
+        }
         for (int i = 0; i < TANKS; i++) {
             if (tanks[i].amount() > 0 || tanks[i].unknown()) {
                 tanks[i].save(SaveViews.output(out.child(TANK + i)));
@@ -490,6 +633,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
                 overflow.add(stack);
             }
         }
+        look.setDisplay(in.read(DISPLAY, MachineDisplay.CODEC).orElse(RackLook.DEFAULT_DISPLAY));
         cardsKnown = false;
         toolGatesKnown = false;
     }
