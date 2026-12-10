@@ -42,6 +42,6 @@ public final class StallRows {
             return;
         }
         Racks.markControllersNear(level, pos, cells(level), FarmsServerConfig.animalsMaxStallsPerRow(),
-                FarmsServerConfig.animalsMaxAisleWidth());
+                FarmsServerConfig.animalsMaxAisleWidth(), true);
     }
 }

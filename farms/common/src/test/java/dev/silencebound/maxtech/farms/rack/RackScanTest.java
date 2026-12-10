@@ -210,4 +210,37 @@ final class RackScanTest {
         assertEquals(2, found.size());
         assertTrue(found.contains(CONTROLLER) && found.contains(BlockPos.asLong(5, 0, 0)));
     }
+
+    /**
+     * Two rows at z 0 and z 2 with a one-block aisle, the controller at (-1, 0, 1) in the aisle's mouth: diagonal to
+     * the first unit of each row. A stall row forms, a soil rack does not; a controller touching nothing does not.
+     */
+    @Test
+    void aisleMouthControllerFormsOnlyDiagonally() {
+        put(-1, 0, 1, RackScan.Cell.CONTROLLER);
+        for (int x = 0; x < 3; x++) {
+            unit(x, 0, 0);
+            unit(x, 0, 2);
+        }
+        long mouth = BlockPos.asLong(-1, 0, 1);
+        RackScan.Cells view = pos -> cells.getOrDefault(pos, RackScan.Cell.NONE);
+        RackScan.Shape stalls = RackScan.scan(view, mouth, 256, 8, 1, true);
+        assertEquals(RackScan.Result.FORMED, stalls.result());
+        assertEquals(6, stalls.plots().size(), "both rows");
+        assertEquals(RackScan.Result.NO_TRAYS, RackScan.scan(view, mouth, 256, 8, 1, false).result(),
+                "a soil rack keeps its rule");
+        put(-1, 0, 1, RackScan.Cell.NONE);
+        LongArrayList found = RackScan.controllersNear(view, BlockPos.asLong(0, 0, 0), 64, 1, true);
+        assertEquals(0, found.size(), "nothing near once the controller is gone");
+        long apart = BlockPos.asLong(-2, 0, 1);
+        put(-2, 0, 1, RackScan.Cell.CONTROLLER);
+        assertEquals(RackScan.Result.NO_TRAYS, RackScan.scan(view, apart, 256, 8, 1, true).result(),
+                "a controller one block further out touches nothing");
+        put(-2, 0, 1, RackScan.Cell.NONE);
+        put(-1, 0, 1, RackScan.Cell.CONTROLLER);
+        cells.remove(BlockPos.asLong(0, 0, 0));
+        cells.remove(BlockPos.asLong(0, 1, 0));
+        found = RackScan.controllersNear(view, BlockPos.asLong(0, 0, 0), 64, 1, true);
+        assertTrue(found.contains(mouth), "a stall broken beside the mouth marks the controller");
+    }
 }

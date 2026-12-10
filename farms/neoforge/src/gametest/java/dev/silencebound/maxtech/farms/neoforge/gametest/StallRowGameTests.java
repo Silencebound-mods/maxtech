@@ -60,7 +60,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  * bucket; a mooshroom's stew needs a bowl; a coloured sheep yields its colour, an old sheep specimen white; a stall
  * saved mid-cycle rolls at the saved time; stalls and the controller drop with their contents; a stall in a zone keeps
  * the zone's animal; full tanks pause the row and lose nothing; gel vats refuse new animal specimens but keep running
- * one they hold.
+ * one they hold; the controller can stand in the aisle's mouth; its overflow is saved and dropped; empties and cards go
+ * in by hand, in creative without leaving it, and a hopper adds one card per kind.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class StallRowGameTests {
@@ -94,7 +95,15 @@ public final class StallRowGameTests {
                     new Test(StallRowGameTests::fullTankPauses, SMALL, FAST + ";animals.rowTankMb",
                             FAST_VALUES + ";1000")),
             Map.entry("stall_row_vat_refuses_animal",
-                    new Test(StallRowGameTests::vatRefusesAnimal, SMALL, FAST, FAST_VALUES)));
+                    new Test(StallRowGameTests::vatRefusesAnimal, SMALL, FAST, FAST_VALUES)),
+            Map.entry("stall_row_aisle_mouth", new Test(StallRowGameTests::aisleMouth, LARGE, "", "")),
+            Map.entry("stall_row_overflow_saved_and_dropped",
+                    new Test(StallRowGameTests::overflowSavedAndDropped, SMALL, FAST + ";animals.rowTankMb",
+                            FAST_VALUES + ";1000")),
+            Map.entry("stall_row_use_survival", new Test(StallRowGameTests::useSurvival, SMALL, "", "")),
+            Map.entry("stall_row_use_creative", new Test(StallRowGameTests::useCreative, SMALL, "", "")),
+            Map.entry("stall_row_hopper_one_card_per_kind",
+                    new Test(StallRowGameTests::hopperOneCardPerKind, SMALL, "", "")));
 
     private StallRowGameTests() {
     }
@@ -392,7 +401,164 @@ public final class StallRowGameTests {
                 }).thenSucceed();
     }
 
+    /**
+     * Two rows of three stalls at z 1 and z 3 with the controller in the aisle's mouth at (1, 1, 2), diagonal to the
+     * first stall of each row (E5, owner 2026-12-10), form one row of six; a controller one block further out, touching
+     * nothing, forms none.
+     */
+    private static void aisleMouth(GameTestHelper helper) {
+        for (int x = 2; x <= 4; x++) {
+            place(helper, new BlockPos(x, 1, 1));
+            place(helper, new BlockPos(x, 1, 3));
+        }
+        BlockPos apart = new BlockPos(0, 1, 2);
+        helper.setBlock(apart, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity lone = controller(helper, apart);
+        helper.assertValueEqual(lone.result(), RackScan.Result.NO_TRAYS, "a controller touching nothing");
+        helper.setBlock(apart, Blocks.AIR);
+        BlockPos mouth = new BlockPos(1, 1, 2);
+        helper.setBlock(mouth, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity row = controller(helper, mouth);
+        helper.assertValueEqual(row.result(), RackScan.Result.FORMED, "formed from the aisle's mouth");
+        helper.assertValueEqual(row.plots().size(), 6, "both rows");
+        helper.getLevel().destroyBlock(helper.absolutePos(new BlockPos(2, 1, 1)), false);
+        helper.assertValueEqual(row.plots().size(), 5, "a broken stall beside the mouth leaves the row");
+        helper.succeed();
+    }
+
+    /**
+     * Milk waiting in the overflow over two full tanks is saved with the controller and loaded back, and goes with the
+     * controller's item when it breaks: placed again, the tanks and the overflow hold exactly what they held.
+     */
+    private static void overflowSavedAndDropped(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 2000, 10_000);
+        StallRowControllerBlockEntity row = rowWith(helper, animal(EntityType.COW, null));
+        row.insertToolCard(card(ToolCardItem.Kind.BUCKET));
+        row.tank(0).set(FluidKey.of(Fluids.WATER), 1000);
+        row.tank(1).set(FluidKey.of(Fluids.LAVA), 1000);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "one cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(row.fluidOverflow().size(), 1, "the milk waits");
+                    StallRowControllerBlockEntity loaded = reloadController(helper, row);
+                    assertFluids(helper, loaded, "after the load");
+                    helper.setBlock(CONTROLLER.below(), Blocks.STONE);
+                    ItemStack dropped = breakAndPickUp(helper, CONTROLLER);
+                    helper.assertTrue(dropped.is(StallContent.CONTROLLER_ITEM.get()), "the controller dropped itself");
+                    RollGameTests.use(helper, RollGameTests.player(helper), dropped, CONTROLLER.below());
+                    assertFluids(helper, controller(helper, CONTROLLER), "placed again");
+                }).thenSucceed();
+    }
+
+    private static void assertFluids(GameTestHelper helper, StallRowControllerBlockEntity row, String when) {
+        helper.assertValueEqual(row.tank(0).amount(), 1000L, "water " + when);
+        helper.assertTrue(row.tank(0).resource().orElseThrow().fluid().isSame(Fluids.WATER), "water " + when);
+        helper.assertValueEqual(row.tank(1).amount(), 1000L, "lava " + when);
+        helper.assertValueEqual(row.fluidOverflow().size(), 1, "one waiting fluid " + when);
+        helper.assertTrue(row.fluidOverflow().get(0).is(NeoForgeMod.MILK.get()), "milk " + when);
+        helper.assertValueEqual(row.fluidOverflow().get(0).getAmount(), 1000, "all the milk " + when);
+        helper.assertTrue(row.isTankBlocked(), "still paused " + when);
+    }
+
+    /**
+     * In survival, using empties, a tool card and an upgrade card on the controller moves them in and out of the hand:
+     * three buckets all go in, one of two bucket cards goes in and a second of the kind stays in the hand; sneaking
+     * with an empty hand takes the empties back first.
+     */
+    private static void useSurvival(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity row = controller(helper, CONTROLLER);
+        ServerPlayer player = RollGameTests.player(helper);
+        RollGameTests.use(helper, player, new ItemStack(Items.BUCKET, 3), CONTROLLER);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "all buckets left the hand");
+        helper.assertValueEqual(row.available(Items.BUCKET), 3, "three buckets in the row");
+        RollGameTests.use(helper, player, card(ToolCardItem.Kind.BUCKET).copyWithCount(2), CONTROLLER);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "one card left the hand");
+        RollGameTests.use(helper, player, player.getMainHandItem(), CONTROLLER);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "a second card of the kind stays");
+        RollGameTests.use(helper, player, UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1), CONTROLLER);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "the upgrade left the hand");
+        helper.assertTrue(row.slots().stack(0).getItem() instanceof VatUpgradeItem, "the upgrade in its slot");
+        player.setShiftKeyDown(true);
+        RollGameTests.use(helper, player, ItemStack.EMPTY, CONTROLLER);
+        helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "the empties come back first");
+        helper.assertValueEqual(player.getMainHandItem().getCount() + row.available(Items.BUCKET), 3, "no bucket lost");
+        helper.succeed();
+    }
+
+    /** In creative, empties and cards go in without leaving the hand (owner 2026-12-10). */
+    private static void useCreative(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity row = controller(helper, CONTROLLER);
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        RollGameTests.use(helper, player, new ItemStack(Items.BOWL, 3), CONTROLLER);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 3, "the bowls stay in the hand");
+        helper.assertValueEqual(row.available(Items.BOWL), 3, "three bowls in the row");
+        RollGameTests.use(helper, player, card(ToolCardItem.Kind.BOWL), CONTROLLER);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the card stays in the hand");
+        helper.assertTrue(row.slots().stack(StallRowControllerBlockEntity.CARD_FIRST)
+                .is(AnimalContent.card(ToolCardItem.Kind.BOWL).get()), "and one is in the row");
+        helper.succeed();
+    }
+
+    /**
+     * A hopper or pipe (the controller's item capability) puts one card of a kind in; a second of that kind is refused,
+     * in a later transaction and in the same one, while another kind and empties still go in.
+     */
+    private static void hopperOneCardPerKind(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity row = controller(helper, CONTROLLER);
+        var handler = helper.getLevel().getCapability(
+                dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities.Item.BLOCK,
+                helper.absolutePos(CONTROLLER), null);
+        helper.assertTrue(handler != null, "the controller has an item handler");
+        if (handler == null) {
+            return;
+        }
+        var shears = dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource
+                .of(AnimalContent.card(ToolCardItem.Kind.SHEARS).get());
+        try (var transaction = dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction.openRoot()) {
+            helper.assertValueEqual(handler.insert(shears, 2, transaction), 1, "one shears card in one transaction");
+            transaction.commit();
+        }
+        try (var transaction = dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction.openRoot()) {
+            helper.assertValueEqual(handler.insert(shears, 1, transaction), 0, "no second shears card later");
+            var bowl = dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource
+                    .of(AnimalContent.card(ToolCardItem.Kind.BOWL).get());
+            helper.assertValueEqual(handler.insert(bowl, 1, transaction), 1, "a bowl card goes in");
+            var bucket = dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource.of(Items.BUCKET);
+            helper.assertValueEqual(handler.insert(bucket, 5, transaction), 5, "empties go in");
+            transaction.commit();
+        }
+        int shearsCards = 0;
+        for (int slot = StallRowControllerBlockEntity.CARD_FIRST; slot < StallRowControllerBlockEntity.INPUT_FIRST; slot++) {
+            if (row.slots().stack(slot).is(AnimalContent.card(ToolCardItem.Kind.SHEARS).get())) {
+                shearsCards++;
+            }
+        }
+        helper.assertValueEqual(shearsCards, 1, "one shears card in the row");
+        helper.assertValueEqual(row.available(Items.BUCKET), 5, "the buckets");
+        helper.succeed();
+    }
+
     // ---- helpers
+
+    /** Saves the controller and loads it again as its chunk would; returns the new block entity. */
+    private static StallRowControllerBlockEntity reloadController(GameTestHelper helper,
+            StallRowControllerBlockEntity row) {
+        ServerLevel level = helper.getLevel();
+        CompoundTag saved = row.saveWithFullMetadata(level.registryAccess());
+        row.onChunkUnloaded();
+        BlockEntity loaded = BlockEntity.loadStatic(row.getBlockPos(), row.getBlockState(), saved,
+                level.registryAccess());
+        if (!(loaded instanceof StallRowControllerBlockEntity again)) {
+            throw new GameTestAssertException("the controller did not load");
+        }
+        level.getChunkAt(row.getBlockPos()).setBlockEntity(again);
+        again.onLoad();
+        return again;
+    }
 
     /** A stall with its roof at {@code pos}, as a player's placing makes it. */
     static void place(GameTestHelper helper, BlockPos pos) {

@@ -137,6 +137,12 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         return FarmsServerConfig.animalsMaxAisleWidth();
     }
 
+    /** The controller may stand in the mouth of the aisle, diagonal to the first stall of each row (E5). */
+    @Override
+    protected boolean joinsDiagonally() {
+        return true;
+    }
+
     @Override
     protected int maxZones() {
         return FarmsServerConfig.animalsMaxZonesPerRow();
@@ -322,7 +328,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     public ResourceHandler<ItemResource> itemHandler() {
         ResourceHandler<ItemResource> handler = itemHandler;
         if (handler == null) {
-            handler = HubHandlers.playerItems(slots());
+            handler = new StallItemHandler(HubHandlers.playerItems(slots()));
             itemHandler = handler;
         }
         return handler;

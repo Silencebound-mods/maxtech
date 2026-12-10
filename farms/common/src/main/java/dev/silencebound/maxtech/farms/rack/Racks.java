@@ -27,11 +27,17 @@ public final class Racks {
      * from each linked cell is bounded one block beyond the most a formed rack of {@code maxPlots} plots can have.
      */
     public static void markControllersNear(Level level, BlockPos pos, RackScan.Cells cells, int maxPlots, int aisle) {
+        markControllersNear(level, pos, cells, maxPlots, aisle, false);
+    }
+
+    /** As {@link #markControllersNear(Level, BlockPos, RackScan.Cells, int, int)}, with diagonal controllers. */
+    public static void markControllersNear(Level level, BlockPos pos, RackScan.Cells cells, int maxPlots, int aisle,
+            boolean diagonal) {
         if (!(level instanceof ServerLevel)) {
             return;
         }
         int limit = RackScan.blockLimit(maxPlots) + 1;
-        LongArrayList controllers = RackScan.controllersNear(cells, pos.asLong(), limit, aisle);
+        LongArrayList controllers = RackScan.controllersNear(cells, pos.asLong(), limit, aisle, diagonal);
         for (int i = 0; i < controllers.size(); i++) {
             if (level.getBlockEntity(BlockPos.of(controllers.getLong(i))) instanceof RackController<?> c) {
                 c.markRackDirty();

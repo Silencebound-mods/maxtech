@@ -188,6 +188,11 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     /** Widest aisle of this kind, from the config. */
     protected abstract int maxAisle();
 
+    /** Whether the controller may stand diagonal to a plot, in an aisle's mouth ({@link RackScan}); off by default. */
+    protected boolean joinsDiagonally() {
+        return false;
+    }
+
     /** Most zones per rack of this kind, from the config. */
     protected abstract int maxZones();
 
@@ -259,7 +264,8 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     private boolean form(ServerLevel server) {
         boolean wasFormed = shape.formed();
         int before = plots.size();
-        shape = RackScan.scan(cells(server), worldPosition.asLong(), maxPlots(), maxLayers(), maxAisle());
+        shape = RackScan.scan(cells(server), worldPosition.asLong(), maxPlots(), maxLayers(), maxAisle(),
+                joinsDiagonally());
         ReferenceOpenHashSet<P> members = new ReferenceOpenHashSet<>();
         LongArrayList found = shape.plots();
         for (int i = 0; i < found.size(); i++) {

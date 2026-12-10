@@ -18,11 +18,15 @@ import net.minecraft.core.Direction;
  * tray (a layer every two blocks, so a unit standing one block off its neighbours makes it {@link Result#MISALIGNED}),
  * at most {@code crops.maxPlotsPerRack} trays and at most {@code crops.maxLayersPerRack} layers. Trays are the plots;
  * frames belong to the rack but are not plots. A cell in an unloaded chunk that the walk looks at keeps the rack from
- * forming until it loads. Pure logic over a {@link Cells} view, so the rule is tested without a level; the walk is
- * bounded ({@link #blockLimit}). Each call allocates its own state; any thread that may read the view.
+ * forming until it loads. A stall row (FM6 item 3a, owner 2026-12-10) also lets its controller stand diagonal to a tray
+ * or frame at the same height, in the mouth of the aisle between two rows ({@code diagonal}). Pure logic over a
+ * {@link Cells} view, so the rule is tested without a level; the walk is bounded ({@link #blockLimit}). Each call
+ * allocates its own state; any thread that may read the view.
  */
 public final class RackScan {
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static final int[] DIAGONAL_X = {1, 1, -1, -1};
+    private static final int[] DIAGONAL_Z = {1, -1, 1, -1};
 
     /** What a cell holds, for the scan. */
     public enum Cell {
@@ -82,6 +86,14 @@ public final class RackScan {
      * forming rule.
      */
     public static Shape scan(Cells cells, long controller, int maxPlots, int maxLayers, int aisle) {
+        return scan(cells, controller, maxPlots, maxLayers, aisle, false);
+    }
+
+    /**
+     * As {@link #scan(Cells, long, int, int, int)}; with {@code diagonal} the controller also links to a tray or frame
+     * diagonal to it at the same height (the stall row's aisle mouth).
+     */
+    public static Shape scan(Cells cells, long controller, int maxPlots, int maxLayers, int aisle, boolean diagonal) {
         LongArrayList plots = new LongArrayList();
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
@@ -104,7 +116,7 @@ public final class RackScan {
             if (plots.size() > maxPlots || seen.size() > limit) {
                 return failed(Result.TOO_MANY_PLOTS, seen.size());
             }
-            if (!links(cells, pos, aisle, linked)) {
+            if (!links(cells, pos, aisle, diagonal, linked)) {
                 return failed(Result.NOT_LOADED, seen.size());
             }
             for (int i = 0; i < linked.size(); i++) {
@@ -145,6 +157,15 @@ public final class RackScan {
      * in the class comment). False when a cell it looked at is unloaded; {@code out} then holds the links found.
      */
     static boolean links(Cells cells, long pos, int aisle, LongArrayList out) {
+        return links(cells, pos, aisle, false, out);
+    }
+
+    /**
+     * As {@link #links(Cells, long, int, LongArrayList)}; with {@code diagonal} a controller also links to the trays
+     * and frames diagonal to it at its height and they to it. A changed cell of unknown kind ({@link Cell#NONE}) links
+     * to both, so a block placed or broken there finds the controllers it may join or leave.
+     */
+    static boolean links(Cells cells, long pos, int aisle, boolean diagonal, LongArrayList out) {
         out.clear();
         boolean loaded = true;
         loaded &= add(cells, BlockPos.offset(pos, 0, 1, 0), out);
@@ -162,6 +183,19 @@ public final class RackScan {
                 if (isRack(found)) {
                     out.add(at);
                     break;
+                }
+            }
+        }
+        if (diagonal) {
+            Cell self = read(cells, pos);
+            for (int i = 0; i < DIAGONAL_X.length; i++) {
+                long at = BlockPos.offset(pos, DIAGONAL_X[i], 0, DIAGONAL_Z[i]);
+                Cell found = read(cells, at);
+                if (found == Cell.UNLOADED) {
+                    loaded = false;
+                } else if (isRack(found)
+                        && (self == Cell.NONE || (found == Cell.CONTROLLER) != (self == Cell.CONTROLLER))) {
+                    out.add(at);
                 }
             }
         }
@@ -183,13 +217,18 @@ public final class RackScan {
      * of its blocks reaches its controller.
      */
     public static LongArrayList controllersNear(Cells cells, long changed, int limit, int aisle) {
+        return controllersNear(cells, changed, limit, aisle, false);
+    }
+
+    /** As {@link #controllersNear(Cells, long, int, int)}, with the {@code diagonal} links of a stall row. */
+    public static LongArrayList controllersNear(Cells cells, long changed, int limit, int aisle, boolean diagonal) {
         LongArrayList found = new LongArrayList();
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         LongArrayList starts = new LongArrayList();
         LongArrayList linked = new LongArrayList();
         seen.add(changed);
-        links(cells, changed, aisle, starts);
+        links(cells, changed, aisle, diagonal, starts);
         for (int s = 0; s < starts.size(); s++) {
             long first = starts.getLong(s);
             if (!seen.add(first)) {
@@ -202,7 +241,7 @@ public final class RackScan {
                 if (read(cells, pos) == Cell.CONTROLLER) {
                     found.add(pos);
                 }
-                links(cells, pos, aisle, linked);
+                links(cells, pos, aisle, diagonal, linked);
                 for (int i = 0; i < linked.size(); i++) {
                     long next = linked.getLong(i);
                     if (seen.add(next)) {
