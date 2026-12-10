@@ -55,9 +55,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The soil rack's zones and screen (FM5 item 3c): plots painted into a zone grow its specimen at its rate; a plot's own
- * specimen and rate win over its zone's; the screen's edits change many plots at once and refuse stale or bad ones; a
- * 180-plot rack syncs in a small first payload and then only its changes; zones survive a save and a drop; and using a
- * post, a tray or the controller opens the screen on the plot behind it.
+ * specimen and rate win over its zone's; clients draw a zone's plant; the screen's edits change many plots at once and
+ * refuse stale or bad ones; a 180-plot rack syncs in a small first payload and then only its changes; zones survive a
+ * save and a drop; and using a post, a tray or the controller opens the screen on the plot behind it.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class SoilRackZoneGameTests {
@@ -134,14 +134,19 @@ public final class SoilRackZoneGameTests {
         helper.assertValueEqual(first.plant(), Blocks.WHEAT, "the first plot grows the zone's wheat");
         helper.assertValueEqual(second.plant(), Blocks.WHEAT, "the second plot grows the zone's wheat");
         helper.assertTrue(first.specimen().isEmpty(), "the tray holds no specimen of its own");
+        helper.assertTrue(ResourceLocation.withDefaultNamespace("wheat").equals(first.shownPlant()),
+                "clients draw the zone's wheat");
         helper.assertFalse(third.hasPlant(), "the plot in no zone grows nothing");
         helper.assertValueEqual(first.setRate(), RateMode.BOOST, "the zone's rate");
         helper.assertValueEqual(third.setRate(), RateMode.NORMAL, "the rack's rate");
         helper.assertValueEqual(rack.zones().plotCount(zone), 2, "plots in the zone");
         rack.zones().swapSpecimen(zone, specimen(Blocks.CARROTS, SpecimenKind.CROP));
         helper.assertValueEqual(second.plant(), Blocks.CARROTS, "a new zone specimen reaches every plot");
+        helper.assertTrue(ResourceLocation.withDefaultNamespace("carrots").equals(second.shownPlant()),
+                "and clients draw it");
         helper.assertTrue(rack.unassignZone(second.getBlockPos()), "the second plot left");
         helper.assertFalse(second.hasPlant(), "out of the zone it grows nothing");
+        helper.assertTrue(second.shownPlant() == null, "and clients draw nothing");
         helper.assertValueEqual(second.setRate(), RateMode.NORMAL, "and runs at the rack's rate");
         rack.zones().remove(zone);
         helper.assertFalse(first.hasPlant(), "a removed zone's plots grow nothing");

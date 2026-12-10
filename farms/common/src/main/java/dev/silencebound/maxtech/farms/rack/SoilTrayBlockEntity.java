@@ -406,7 +406,7 @@ public final class SoilTrayBlockEntity extends BlockEntity implements LabSpecime
         }
         PlotStatus status = PlotStatus.of(this);
         PlotLamp lamp = PlotLamp.of(status);
-        Specimen data = SpecimenItem.data(specimen);
+        Specimen data = SpecimenItem.data(plantSpecimen());
         ResourceLocation plant = data == null ? null : data.target();
         int mode = status == PlotStatus.PAUSED
                 ? PlotGrowth.FULL
