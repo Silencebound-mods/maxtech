@@ -109,6 +109,7 @@ public final class StallRowGameTests {
             Map.entry("stall_row_big_stall_need_room", new Test(StallRowGameTests::bigStallNeedsRoom, SMALL, "", "")),
             Map.entry("stall_row_mixed_row", new Test(StallRowGameTests::mixedRow, SMALL, "", "")),
             Map.entry("stall_row_specimen_refusal", new Test(StallRowGameTests::specimenRefusal, SMALL, "", "")),
+            Map.entry("stall_row_refused_specimen_kept", new Test(StallRowGameTests::refusedKept, SMALL, "", "")),
             Map.entry("stall_row_four_blocks_need_room", new Test(StallRowGameTests::needsRoom, SMALL, "", "")),
             Map.entry("stall_row_idle_turns_head_only", new Test(StallRowGameTests::idleHeadOnly, SMALL, "", "")),
             Map.entry("stall_row_four_blocks_creative", new Test(StallRowGameTests::fourBlocksCreative, SMALL, "", "")),
@@ -752,6 +753,29 @@ public final class StallRowGameTests {
         helper.assertTrue(rowWith(helper, animal(EntityType.HORSE, null)).ensureFormed(), "the row formed");
         helper.assertValueEqual(StallStatus.of(stall(helper, STALL)), StallStatus.NEEDS_BIG_STALL,
                 "a horse in a normal stall");
+        helper.succeed();
+    }
+
+    /**
+     * A horse a normal stall's size refuses (saved there, as when a big stall was replaced) is kept through a save and
+     * a load with its refused status, and breaking the stall drops it.
+     */
+    private static void refusedKept(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = rowWith(helper, animal(EntityType.HORSE, null));
+        StallBlockEntity stall = stall(helper, STALL);
+        helper.assertFalse(stall.specimen().isEmpty(), "the horse is in the normal stall");
+        StallBlockEntity loaded = reload(helper, stall);
+        helper.assertTrue(row.ensureFormed(), "the row formed again");
+        helper.assertFalse(loaded.specimen().isEmpty(), "the horse is still there after the load");
+        helper.assertTrue(EntityType.HORSE.equals(loaded.animalType()), "it is still a horse");
+        helper.assertValueEqual(StallStatus.of(loaded), StallStatus.NEEDS_BIG_STALL, "the refused status shows");
+        ServerPlayer player = RollGameTests.player(helper);
+        helper.setBlock(STALL.below(), Blocks.STONE);
+        ItemStack dropped = breakAndPickUp(helper, STALL);
+        helper.assertTrue(dropped.is(StallContent.STALL_ITEM.get()), "the stall dropped itself");
+        RollGameTests.use(helper, player, dropped, STALL.below());
+        helper.assertTrue(EntityType.HORSE.equals(stall(helper, STALL).animalType()),
+                "the dropped stall still holds the horse");
         helper.succeed();
     }
 

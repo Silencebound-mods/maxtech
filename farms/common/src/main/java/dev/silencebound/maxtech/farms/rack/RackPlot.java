@@ -117,6 +117,11 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         return !plant.isEmpty();
     }
 
+    /** Whether this plot takes {@code stack} as its own specimen now (for a stall, its size allows the animal). */
+    public boolean takes(ItemStack stack) {
+        return acceptsSpecimen(stack);
+    }
+
     /** Puts one of {@code stack} in when the plot has no specimen of its own; returns whether it went in. */
     public boolean insert(ItemStack stack) {
         if (!specimen.isEmpty() || !acceptsSpecimen(stack)) {

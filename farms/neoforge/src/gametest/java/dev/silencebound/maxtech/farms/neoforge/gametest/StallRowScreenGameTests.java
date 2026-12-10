@@ -104,6 +104,7 @@ public final class StallRowScreenGameTests {
             Map.entry("stall_row_tool_lost", new Test(StallRowScreenGameTests::toolLost, SMALL, "", "")),
             Map.entry("stall_row_menu_reach", new Test(StallRowScreenGameTests::editReach, SMALL, "", "")),
             Map.entry("stall_row_menu_two_players", new Test(StallRowScreenGameTests::twoPlayers, SMALL, "", "")),
+            Map.entry("stall_row_menu_size_refusal", new Test(StallRowScreenGameTests::sizeRefusal, SMALL, "", "")),
             Map.entry("stall_row_menu_card_race", new Test(StallRowScreenGameTests::cardRace, SMALL, "", "")));
 
     private StallRowScreenGameTests() {
@@ -206,6 +207,30 @@ public final class StallRowScreenGameTests {
         helper.assertTrue(EntityType.COW.equals(row.plots().get(0).animalType()), "the zone's cow again");
         helper.assertValueEqual(row.plots().get(1).setRate(), RateMode.NORMAL, "the zone's rate again");
         helper.assertValueEqual(countSpecimens(player), 1, "the own sheep went to the player");
+        helper.succeed();
+    }
+
+    /**
+     * The screen's plot slot takes what the stall's size takes: a horse is refused by a normal stall and stays on the
+     * cursor, a cow goes in.
+     */
+    private static void sizeRefusal(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 1);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        ItemStack horse = StallRowGameTests.animal(EntityType.HORSE, null);
+        menu.setCarried(horse);
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.PLOT_SPECIMEN, 0, -1, "", new int[]{0}), player),
+                "a normal stall refuses a horse through the menu");
+        helper.assertTrue(row.plots().get(0).specimen().isEmpty(), "the stall stays empty");
+        helper.assertTrue(menu.getCarried() == horse && menu.getCarried().getCount() == 1,
+                "the horse stays on the cursor");
+        menu.setCarried(StallRowGameTests.animal(EntityType.COW, null));
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.PLOT_SPECIMEN, 0, -1, "", new int[]{0}), player),
+                "the stall takes a cow");
+        helper.assertTrue(EntityType.COW.equals(row.plots().get(0).animalType()), "the cow is in");
+        helper.assertTrue(menu.getCarried().isEmpty(), "and left the cursor");
         helper.succeed();
     }
 

@@ -77,6 +77,12 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         int seed;
         boolean pecking;
         float spotZ;
+        @Nullable
+        AABB box;
+        @Nullable
+        Direction boxFacing;
+        @Nullable
+        StallSize boxSize;
     }
 
     @Override
@@ -181,16 +187,29 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         return FarmsClientConfig.stallAnimalDistance();
     }
 
-    /** The animal stands in the floor blocks; the box is the whole stall: its columns, the blocks behind and above. */
+    /**
+     * The animal stands in the floor blocks; the box is the whole stall: its columns, the blocks behind and above. Kept
+     * in the stall's render data and made again only when its facing or size changes.
+     */
     @Override
     public AABB getRenderBoundingBox(StallBlockEntity stall) {
-        BlockPos pos = stall.getBlockPos();
-        StallSize size = stall.size();
+        View view = stall.renderData() instanceof View existing ? existing : new View();
+        stall.setRenderData(view);
         Direction facing = stall.getBlockState().getValue(StallBlock.FACING);
-        BlockPos far = pos.relative(facing.getOpposite(), size.length() - 1).relative(StallBlock.sideStep(facing),
-                size.width() - 1);
-        return new AABB(Math.min(pos.getX(), far.getX()), pos.getY(), Math.min(pos.getZ(), far.getZ()),
-                Math.max(pos.getX(), far.getX()) + 1, pos.getY() + size.height(), Math.max(pos.getZ(), far.getZ()) + 1);
+        StallSize size = stall.size();
+        AABB box = view.box;
+        if (box == null || facing != view.boxFacing || size != view.boxSize) {
+            BlockPos pos = stall.getBlockPos();
+            BlockPos far = pos.relative(facing.getOpposite(), size.length() - 1).relative(StallBlock.sideStep(facing),
+                    size.width() - 1);
+            box = new AABB(Math.min(pos.getX(), far.getX()), pos.getY(), Math.min(pos.getZ(), far.getZ()),
+                    Math.max(pos.getX(), far.getX()) + 1, pos.getY() + size.height(),
+                    Math.max(pos.getZ(), far.getZ()) + 1);
+            view.box = box;
+            view.boxFacing = facing;
+            view.boxSize = size;
+        }
+        return box;
     }
 
     /** Registers the renderer and counts frames for the row cap. Client only. */

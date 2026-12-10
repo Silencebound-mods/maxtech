@@ -12,6 +12,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -370,7 +371,7 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
             case ZONE_RATE -> changed = rate != null && rack.mayChooseRate(rate) && zones.setRate(edit.zone(), rate);
             case ZONE_SPECIMEN -> {
                 RackZones.Zone zone = zones.zone(edit.zone());
-                ItemStack next = zone == null ? null : swapWithCarried(sender, zone.specimen());
+                ItemStack next = zone == null ? null : swapWithCarried(sender, zone.specimen(), this::acceptsSpecimen);
                 if (zone != null && next != null) {
                     zones.swapSpecimen(zone.id(), next);
                     changed = true;
@@ -393,7 +394,7 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
             case PLOT_SPECIMEN -> {
                 if (indices.length == 1) {
                     P plot = plots.get(indices[0]);
-                    ItemStack next = swapWithCarried(sender, plot.specimen());
+                    ItemStack next = swapWithCarried(sender, plot.specimen(), plot::takes);
                     if (next != null) {
                         plot.setSpecimen(next);
                         changed = true;
@@ -434,7 +435,7 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
      * Returns what to keep, or null when nothing moves (an empty cursor over nothing, or a stack the kind does not
      * take). Every item ends up in exactly one place.
      */
-    private @Nullable ItemStack swapWithCarried(ServerPlayer sender, ItemStack held) {
+    private @Nullable ItemStack swapWithCarried(ServerPlayer sender, ItemStack held, Predicate<ItemStack> takes) {
         ItemStack carried = getCarried();
         if (carried.isEmpty()) {
             if (held.isEmpty()) {
@@ -443,7 +444,7 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
             setCarried(held.copy());
             return ItemStack.EMPTY;
         }
-        if (!acceptsSpecimen(carried)) {
+        if (!takes.test(carried)) {
             return null;
         }
         ItemStack in = carried.copyWithCount(1);
