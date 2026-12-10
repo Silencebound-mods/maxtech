@@ -4,16 +4,20 @@ import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.machine.PanelSide;
 import net.minecraft.core.Direction;
+import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a soil rack controller keeps for its hologram (FM5 item 3d): the display settings ({@link MachineDisplay}), the
- * front the panel's side counts from, the panel the server last sent and the one a client last received. A rack's
- * hologram is on from the start and always lit, unlike the vats': a rack is a big thing seen from afar, and the
- * settings tab (item 3d, part two) turns it off or to "when looked at". Not thread-safe.
+ * What a rack controller (soil rack or stall row) keeps for its hologram (FM5 item 3d): the display settings
+ * ({@link MachineDisplay}), the front the panel's side counts from, the panel the server last sent and the one a client
+ * last received. A rack's hologram is on from the start and always lit, unlike the vats': a rack is a big thing seen
+ * from afar, and the settings tab (item 3d, part two) turns it off or to "when looked at". Not thread-safe.
+ *
+ * @param <P>
+ *            the kind's panel
  */
-public final class RackLook {
+public final class RackLook<P extends RackHologramPanel> {
     /** A new rack's settings: panels on, always lit, in front, inside view on. */
     public static final MachineDisplay DEFAULT_DISPLAY = new MachineDisplay(true, HologramMode.ALWAYS, PanelSide.FRONT,
             true);
@@ -24,12 +28,22 @@ public final class RackLook {
 
     private MachineDisplay display = DEFAULT_DISPLAY;
     private Direction front = Direction.NORTH;
-    private RackPanel sent = RackPanel.EMPTY;
-    private RackPanel shown = RackPanel.EMPTY;
+    private final P empty;
+    private final Function<CompoundTag, P> reader;
+    private P sent;
+    private P shown;
     private boolean pending;
     private int updatesSent;
     private int panelsBuilt;
     private @Nullable Object renderData;
+
+    /** A look whose panels read with {@code reader}; {@code empty} is what a client has before the first update. */
+    public RackLook(P empty, Function<CompoundTag, P> reader) {
+        this.empty = empty;
+        this.reader = reader;
+        this.sent = empty;
+        this.shown = empty;
+    }
 
     /** The display settings. */
     public MachineDisplay display() {
@@ -37,7 +51,7 @@ public final class RackLook {
     }
 
     /** Takes {@code value} as the display settings; whether they changed. */
-    boolean setDisplay(MachineDisplay value) {
+    public boolean setDisplay(MachineDisplay value) {
         if (value.equals(display)) {
             return false;
         }
@@ -51,7 +65,7 @@ public final class RackLook {
     }
 
     /** Takes {@code facing} (horizontal) as the front; whether it changed. */
-    boolean setFront(Direction facing) {
+    public boolean setFront(Direction facing) {
         if (!facing.getAxis().isHorizontal() || facing == front) {
             return false;
         }
@@ -60,21 +74,21 @@ public final class RackLook {
     }
 
     /** Whether a refresh is already scheduled. */
-    boolean pending() {
+    public boolean pending() {
         return pending;
     }
 
-    void setPending(boolean value) {
+    public void setPending(boolean value) {
         pending = value;
     }
 
     /** The panel the server last sent, or put in an update tag; for tests. */
-    public RackPanel serverPanel() {
+    public P serverPanel() {
         return sent;
     }
 
     /** Remembers {@code panel} as sent; counts it as an update when {@code update}. */
-    void markSent(RackPanel panel, boolean update) {
+    public void markSent(P panel, boolean update) {
         sent = panel;
         if (update) {
             updatesSent++;
@@ -82,7 +96,7 @@ public final class RackLook {
     }
 
     /** Counts a panel made by the scheduled refresh. */
-    void panelBuilt() {
+    public void panelBuilt() {
         panelsBuilt++;
     }
 
@@ -97,7 +111,7 @@ public final class RackLook {
     }
 
     /** The panel a client draws, as last received. */
-    public RackPanel shown() {
+    public P shown() {
         return shown;
     }
 
@@ -111,7 +125,7 @@ public final class RackLook {
     }
 
     /** Writes the settings, front and {@code panel} into a client update tag; defaults are left out. */
-    void write(CompoundTag tag, RackPanel panel) {
+    public void write(CompoundTag tag, P panel) {
         CompoundTag shownDisplay = new CompoundTag();
         display.write(shownDisplay);
         if (!display.equals(DEFAULT_DISPLAY)) {
@@ -126,10 +140,10 @@ public final class RackLook {
     }
 
     /** Reads what {@link #write} wrote, as a client. */
-    void read(CompoundTag tag) {
+    public void read(CompoundTag tag) {
         display = tag.contains(DISPLAY) ? MachineDisplay.read(tag.getCompound(DISPLAY)) : DEFAULT_DISPLAY;
         Direction read = Direction.from3DDataValue(tag.getByte(FRONT));
         front = read.getAxis().isHorizontal() ? read : Direction.NORTH;
-        shown = tag.contains(PANEL) ? RackPanel.read(tag.getCompound(PANEL)) : RackPanel.EMPTY;
+        shown = tag.contains(PANEL) ? reader.apply(tag.getCompound(PANEL)) : empty;
     }
 }

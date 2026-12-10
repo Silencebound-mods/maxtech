@@ -60,7 +60,7 @@ public final class SoilRackControllerBlockEntity extends RackController<SoilTray
     public static final String ZONE_NAME_KEY = "gui.maxtech_farms.soil_rack.zone.default_name";
     private static final String STATUS_KEY = "gui.maxtech_farms.soil_rack.status.";
 
-    private final RackLook look = new RackLook();
+    private final RackLook<RackPanel> look = new RackLook<>(RackPanel.EMPTY, RackPanel::read);
 
     public SoilRackControllerBlockEntity(BlockPos pos, BlockState state) {
         super(SoilRackContent.CONTROLLER_ENTITY.get(), pos, state, SHAPE, UPGRADE_SLOTS, UPGRADES, GATES, 0,
@@ -180,7 +180,7 @@ public final class SoilRackControllerBlockEntity extends RackController<SoilTray
     }
 
     /** The hologram's state: settings, front, the last panel sent or received, the renderer's data. */
-    public RackLook look() {
+    public RackLook<RackPanel> look() {
         return look;
     }
 
