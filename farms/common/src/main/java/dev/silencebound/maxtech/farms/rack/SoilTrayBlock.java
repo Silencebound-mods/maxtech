@@ -49,7 +49,7 @@ import org.jspecify.annotations.Nullable;
  * while it is in no formed rack; either half does all of that. The whole frame is in the block models
  * ({@link RackParts}).
  */
-public final class SoilTrayBlock extends Block implements EntityBlock {
+public final class SoilTrayBlock extends Block implements EntityBlock, RackPlotBlock {
     /** Lang key of the action bar line for a specimen that is not a crop or sapling. */
     public static final String REFUSED_KEY = "message.maxtech_farms.soil_tray.refused";
     private static final MapCodec<SoilTrayBlock> CODEC = simpleCodec(SoilTrayBlock::new);
@@ -114,6 +114,11 @@ public final class SoilTrayBlock extends Block implements EntityBlock {
      */
     public static BlockPos plotPos(BlockState state, BlockPos pos) {
         return state.getBlock() instanceof SoilTrayBlock && !isLower(state) ? pos.below() : pos;
+    }
+
+    @Override
+    public BlockPos plotPosOf(BlockState state, BlockPos pos) {
+        return plotPos(state, pos);
     }
 
     @Override

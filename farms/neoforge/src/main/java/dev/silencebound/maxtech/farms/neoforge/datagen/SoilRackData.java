@@ -402,21 +402,21 @@ final class SoilRackData {
         add.accept("block.maxtech_farms.rack_catwalk", "Rack Catwalk");
         add.accept("block.maxtech_farms.rack_ladder", "Rack Ladder");
         add.accept("item.maxtech_farms.zone_tool", "Zone Tool");
-        add.accept(ZoneToolItem.BOUND_KEY, "Bound to the rack at %s, %s, %s.");
+        add.accept(ZoneToolItem.BOUND_KEY, "Bound to the rack or row at %s, %s, %s.");
         add.accept(ZoneToolItem.ZONE_KEY, "Zone: %s");
         add.accept(ZoneToolItem.ERASER_KEY, "Eraser: takes plots out of their zone");
-        add.accept(ZoneToolItem.UNBOUND_KEY, "Sneak-use on a rack controller to bind the zone tool");
-        add.accept(ZoneToolItem.NO_ZONES_KEY, "The rack has no zones yet; make one on the controller's screen");
+        add.accept(ZoneToolItem.UNBOUND_KEY, "Sneak-use on a rack or stall row controller to bind the zone tool");
+        add.accept(ZoneToolItem.NO_ZONES_KEY, "It has no zones yet; make one on the controller's screen");
         add.accept(ZoneToolItem.GONE_KEY, "That zone is gone; sneak-use to choose another");
         add.accept(ZoneToolItem.FAR_KEY, "Out of reach");
-        add.accept(ZoneToolItem.OTHER_RACK_KEY, "That plot is not in the bound rack");
-        add.accept(ZoneToolItem.LOST_KEY, "The bound rack is gone, unloaded or in another dimension");
-        add.accept("tooltip.maxtech_farms.zone_tool.unbound", "Not bound to a rack.");
-        add.accept("tooltip.maxtech_farms.zone_tool.bound", "Bound to the rack at %s, %s, %s.");
+        add.accept(ZoneToolItem.OTHER_RACK_KEY, "That plot is not in the bound rack or row");
+        add.accept(ZoneToolItem.LOST_KEY, "The bound rack or row is gone, unloaded or in another dimension");
+        add.accept("tooltip.maxtech_farms.zone_tool.unbound", "Not bound to a rack or row.");
+        add.accept("tooltip.maxtech_farms.zone_tool.bound", "Bound to the rack or row at %s, %s, %s.");
         add.accept("tooltip.maxtech_farms.zone_tool.paint",
-                "Use on a tray to put it in the zone, or out of it; hold and sweep across more trays.");
+                "Use on a tray or stall to put it in the zone, or out of it; hold and sweep across more.");
         add.accept("tooltip.maxtech_farms.zone_tool.cycle",
-                "Sneak-use on a rack controller to bind; sneak-use elsewhere to change zone.");
+                "Sneak-use on a rack or row controller to bind; sneak-use elsewhere to change zone.");
         add.accept(SoilTrayBlock.REFUSED_KEY, "The soil tray takes crop and sapling specimens only");
         add.accept(SoilRackMenu.TITLE_KEY, "Soil Rack");
         add.accept(SoilRackControllerBlockEntity.ZONE_NAME_KEY, "Zone");

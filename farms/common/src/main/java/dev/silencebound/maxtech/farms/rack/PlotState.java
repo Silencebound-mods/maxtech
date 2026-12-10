@@ -24,21 +24,36 @@ public final class PlotState {
     }
 
     /** Packs one plot's state. */
-    @SuppressWarnings("EnumOrdinal") // the ordinal only travels to a client of the same build
-    public static int pack(PlotStatus status, int zone, boolean ownSpecimen, @Nullable RateMode ownRate,
+    public static int pack(RackStatus status, int zone, boolean ownSpecimen, @Nullable RateMode ownRate,
             boolean boosting) {
-        return status.ordinal() | (zone & ZONE_MASK) << ZONE_SHIFT | (ownSpecimen ? OWN_SPECIMEN : 0)
+        return pack(status.ordinal(), zone, ownSpecimen, ownRate, boosting);
+    }
+
+    /** Packs one plot's state from its status's ordinal. */
+    @SuppressWarnings("EnumOrdinal") // the ordinal only travels to a client of the same build
+    public static int pack(int status, int zone, boolean ownSpecimen, @Nullable RateMode ownRate, boolean boosting) {
+        return (status & STATUS_MASK) | (zone & ZONE_MASK) << ZONE_SHIFT | (ownSpecimen ? OWN_SPECIMEN : 0)
                 | (ownRate == null ? 0 : ownRate.ordinal() + 1) << RATE_SHIFT | (boosting ? BOOSTING : 0);
     }
 
     /** The state of {@code tray} in {@code rack} now. Server thread. */
     static int of(SoilRackControllerBlockEntity rack, SoilTrayBlockEntity tray) {
-        long offset = rack.offsetOf(tray.getBlockPos());
-        return pack(PlotStatus.of(tray), rack.zones().zoneOf(offset), !tray.specimen().isEmpty(),
-                rack.zones().rateOverride(offset), tray.isBoosting());
+        return of(rack, tray, PlotStatus.of(tray));
     }
 
-    /** The plot's status; {@link PlotStatus#EMPTY} for a value out of range. */
+    /** The state of {@code plot} in {@code rack} now, in {@code status}. Server thread. */
+    public static int of(RackController<?> rack, RackPlot<?> plot, RackStatus status) {
+        long offset = rack.offsetOf(plot.getBlockPos());
+        return pack(status, rack.zones().zoneOf(offset), !plot.specimen().isEmpty(), rack.zones().rateOverride(offset),
+                plot.isBoosting());
+    }
+
+    /** The plot's status as its enum's ordinal; the client looks it up in the kind's values. */
+    public static int statusIndex(int state) {
+        return state & STATUS_MASK;
+    }
+
+    /** The plot's soil status; {@link PlotStatus#EMPTY} for a value out of range. */
     public static PlotStatus status(int state) {
         int ordinal = state & STATUS_MASK;
         return ordinal < STATUSES.length ? STATUSES[ordinal] : PlotStatus.EMPTY;

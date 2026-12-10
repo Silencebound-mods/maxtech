@@ -4,12 +4,11 @@ import dev.silencebound.maxtech.farms.harvest.Harvest;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
-import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 import java.util.Locale;
 import net.minecraft.server.level.ServerLevel;
 
 /** The status line of one soil rack plot: the first state that applies, in declaration order. */
-public enum PlotStatus implements MenuStatus {
+public enum PlotStatus implements RackStatus {
     /** No crop or sapling specimen. */
     EMPTY(Tone.OFF),
     /** The tray is in no formed rack: no controller, or the rack breaks a forming rule. */
@@ -73,6 +72,16 @@ public enum PlotStatus implements MenuStatus {
             return needs == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;
         }
         return lab.rolls().isPaused() ? PAUSED : RUNNING;
+    }
+
+    @Override
+    public boolean isRunning() {
+        return this == RUNNING;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return this == EMPTY;
     }
 
     @Override

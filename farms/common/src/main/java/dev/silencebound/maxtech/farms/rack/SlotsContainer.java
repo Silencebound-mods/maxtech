@@ -6,15 +6,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The controller's upgrade slots as a vanilla {@link Container}, for the rack screen's real slots
- * ({@link SoilRackMenu}). Reads and writes go straight to the {@link ItemSlots}, which tell the controller; a slot
- * holding an unknown item takes nothing. Server thread.
+ * The controller's slots (upgrades, and a kind's cards and empties) as a vanilla {@link Container}, for the rack
+ * screen's real slots ({@link RackMenu}). Reads and writes go straight to the {@link ItemSlots}, which tell the
+ * controller; a slot holding an unknown item takes nothing. Server thread.
  */
-final class SlotsContainer implements Container {
+public final class SlotsContainer implements Container {
     private final ItemSlots slots;
-    private final SoilRackControllerBlockEntity controller;
+    private final RackController<?> controller;
 
-    SlotsContainer(SoilRackControllerBlockEntity controller) {
+    /** A container over {@code controller}'s slots. */
+    public SlotsContainer(RackController<?> controller) {
         this.controller = controller;
         this.slots = controller.slots();
     }

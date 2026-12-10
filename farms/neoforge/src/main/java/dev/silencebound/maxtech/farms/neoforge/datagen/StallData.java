@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlock;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
+import dev.silencebound.maxtech.farms.stall.StallRowMenu;
 import dev.silencebound.maxtech.farms.stall.StallStatus;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -80,6 +81,78 @@ final class StallData {
                 case TOO_MANY_LAYERS -> "Too many stall layers for one row";
             });
         }
+        add.accept(StallRowMenu.TITLE_KEY, "Stall Row");
+        add.accept(StallRowMenu.SCREEN_KEY + "tab.overview", "Overview");
+        add.accept(StallRowMenu.SCREEN_KEY + "tab.zones", "Zones");
+        add.accept(StallRowMenu.SCREEN_KEY + "tab.plot", "Stall");
+        add.accept(StallRowMenu.SCREEN_KEY + "tab.row", "Row");
+        add.accept(StallRowMenu.SCREEN_KEY + "tab.machine", "Stall row");
+        add.accept(StallRowMenu.SCREEN_KEY + "machine.header", "Row");
+        add.accept(StallRowMenu.SCREEN_KEY + "machine.rate", "Rate");
+        add.accept(StallRowMenu.SCREEN_KEY + "machine.rate.hint",
+                "The rate of stalls in no zone and with no rate of their own.");
+        add.accept(StallRowMenu.SCREEN_KEY + "rate_locked", "This pack fixes the rate at %s.");
+        add.accept(StallRowMenu.SCREEN_KEY + "overview.plots", "Stalls: %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "overview.layers", "Layers");
+        add.accept(StallRowMenu.SCREEN_KEY + "overview.problems", "Needs a look: %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "overview.fine", "Every animal is running.");
+        add.accept(StallRowMenu.SCREEN_KEY + "go", "Go");
+        add.accept(StallRowMenu.SCREEN_KEY + "layer", "Layer %s of %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "layer.short", "L%s");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.header", "Zones %s/%s");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.none", "No zone");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.new", "New");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.new.hint", "Makes a zone and puts the selected stalls in it.");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.delete", "Delete");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.name", "Zone name");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.name.hint", "Zone name");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.rate", "Rate: %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "zone.specimen.hint",
+                "Click with an animal specimen to set what this zone keeps; click empty-handed to take it out.");
+        add.accept(StallRowMenu.SCREEN_KEY + "mode.paint", "Paint");
+        add.accept(StallRowMenu.SCREEN_KEY + "mode.paint.hint",
+                "Drag over stalls to put them in the chosen zone; right-drag takes them out of any.");
+        add.accept(StallRowMenu.SCREEN_KEY + "mode.select", "Select");
+        add.accept(StallRowMenu.SCREEN_KEY + "mode.select.hint",
+                "Drag a box over stalls to select them; hold Shift to add.");
+        add.accept(StallRowMenu.SCREEN_KEY + "select.layer", "Layer");
+        add.accept(StallRowMenu.SCREEN_KEY + "select.layer.hint", "Selects every stall of this layer.");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.selected", "%s selected");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.zone", "To zone");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.zone.hint",
+                "Puts the selected stalls in the chosen zone, or in none.");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.rate.hint",
+                "The rate Set gives the selected stalls; click to change, right-click to go back.");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.set", "Set");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.set.hint",
+                "Gives the selected stalls this rate of their own, an exception to their zone.");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.clear", "Clear");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.clear.hint",
+                "Takes back the selected stalls' own rates and specimens.");
+        add.accept(StallRowMenu.SCREEN_KEY + "bulk.deselect", "Deselect all");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.where", "L%s x%s z%s");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.none", "Pick a stall on the map or in the overview.");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.no_plant", "No animal");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.zone", "Zone: %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.exception", "Has its own specimen or rate");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.own_specimen", "Own specimen");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.exception.hint", "Click with a specimen: it wins over the zone's.");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.specimen.hint",
+                "Click with an animal specimen to give this stall its own; click empty-handed to take it out.");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.rate", "Own rate: %s");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.rate.off", "Zone's");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.rate.hint",
+                "A rate for this stall alone, an exception to its zone.");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.clear", "Clear exceptions");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.clear.hint", "Takes back this stall's own rate and specimen.");
+        add.accept(StallRowMenu.SCREEN_KEY + "plot.map", "Show on map");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.cards", "Tool cards");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.cards.hint", "One of each kind; they never wear out.");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.empties", "Empty containers");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.empties.hint", "Buckets, bottles and bowls the row fills.");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.tanks", "Tanks");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.overflow", "%s mB waiting for room");
+        add.accept(StallRowMenu.SCREEN_KEY + "row.card.locked", "Not researched yet: this card makes nothing.");
         add.accept("message.maxtech_farms.sampler.no_husbandry_upgrade",
                 "Animals need the husbandry upgrade: they go in stalls");
     }

@@ -4,11 +4,11 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.rack.PlotLamp;
-import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
+import dev.silencebound.maxtech.farms.rack.RackStatus;
 import java.util.Locale;
 
 /** The status line of one stall: the first state that applies, in declaration order. */
-public enum StallStatus implements MenuStatus {
+public enum StallStatus implements RackStatus {
     /** No animal specimen. */
     EMPTY(Tone.OFF),
     /** The stall is in no formed stall row: no controller, or the row breaks a forming rule. */
@@ -86,6 +86,16 @@ public enum StallStatus implements MenuStatus {
             case PAUSED, TANK_FULL -> PlotLamp.FULL;
             default -> PlotLamp.IDLE;
         };
+    }
+
+    @Override
+    public boolean isRunning() {
+        return this == RUNNING;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return this == EMPTY;
     }
 
     @Override
