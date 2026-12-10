@@ -16,6 +16,15 @@ public enum MediumTier {
     /** Water and an End ingredient (chorus fruit). */
     ADVANCED;
 
+    /** The research level of the tier: basic 1, enriched 2, advanced 3 (what the tabs' points are multiplied by). */
+    public int researchLevel() {
+        return switch (this) {
+            case BASIC -> 1;
+            case ENRICHED -> 2;
+            case ADVANCED -> 3;
+        };
+    }
+
     /** The tier of {@code fluid} (still or flowing), or empty for a fluid that is not a nutrient medium. */
     public static Optional<MediumTier> of(Fluid fluid) {
         for (MediumTier tier : values()) {

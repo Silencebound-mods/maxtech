@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
  * declared Lib counter {@code <tab>/cycles}, and the different kinds it cultured, the seen set {@code <tab>/cultured}.
  * A tab's {@link MilestoneOption} reads both, so Lib does not complete it by itself: {@link #check} completes each
  * available milestone entry of the tab whose targets both are reached, after a count and after any completion in the
- * tab (a granted row can make the next one reachable). The Mobs, Minerals and Crops tabs count; the Animals tab gets an
- * instance when it gets content. Server thread only.
+ * tab (a granted row can make the next one reachable). The Mobs, Minerals, Crops and Animals tabs count. Server thread
+ * only.
  */
 public final class TabCounters {
     /** The Mobs tab, counted by gel vats. */
@@ -25,6 +25,9 @@ public final class TabCounters {
     public static final TabCounters MINERALS = new TabCounters(ResearchEntries.MINERALS);
     /** The Crops tab, counted by soil rack plots; each crop and each sapling counts as a plant of its own. */
     public static final TabCounters CROPS = new TabCounters(ResearchEntries.CROPS);
+
+    /** The Animals tab, counted by stalls; each animal type counts as an animal of its own. */
+    public static final TabCounters ANIMALS = new TabCounters(ResearchEntries.ANIMALS);
 
     private final String tab;
     private final String cycles;
@@ -138,6 +141,8 @@ public final class TabCounters {
             MINERALS.check(team);
         } else if (tab.equals(CROPS.tab)) {
             CROPS.check(team);
+        } else if (tab.equals(ANIMALS.tab)) {
+            ANIMALS.check(team);
         }
     }
 }

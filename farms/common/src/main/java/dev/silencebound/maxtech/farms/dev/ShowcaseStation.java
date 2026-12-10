@@ -57,7 +57,7 @@ public enum ShowcaseStation {
             case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
             case MINERALS -> List.of("Mineral vats earn", "Minerals points;", "bench: Minerals");
             case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
-            case ANIMALS -> List.of("Stall row: live", "animals idle;", "tool cards in");
+            case ANIMALS -> List.of("Stalls earn Animals", "points; bench:", "Animals");
         };
     }
 
@@ -90,7 +90,9 @@ public enum ShowcaseStation {
             case ANIMALS -> "A lab on advanced medium with a stall row: two rows of five stalls across an aisle and a"
                     + " controller at the row's end, holding a cow, a red sheep, a chicken and a horse in the front row"
                     + " and a white sheep, a pig, a goat and a mooshroom in the back row, an empty stall at each end,"
-                    + " and the five tool cards in the controller. Clients draw each animal live, idling in its stall.";
+                    + " and the five tool cards in the controller, owned by the player who built it, and an experiment"
+                    + " bench. Clients draw each animal live, idling in its stall. The stalls earn Animals points and"
+                    + " count towards the tab's rows; tool cards the tab has not unlocked stay locked.";
         };
     }
 

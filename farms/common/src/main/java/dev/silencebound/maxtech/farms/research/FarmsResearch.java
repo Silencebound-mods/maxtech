@@ -24,8 +24,8 @@ public final class FarmsResearch {
     public static final TreeSpec TREE = TreeSpec.builder(MaxtechFarms.id("research")).option(ExperimentOption.TYPE)
             .option(MilestoneOption.TYPE).counter(TabCounters.MOBS.cyclesCounter())
             .counter(TabCounters.MINERALS.cyclesCounter()).counter(TabCounters.CROPS.cyclesCounter())
-            .mode(() -> setting().libMode()).scale(FarmsServerConfig::researchCostMultiplier).tiers(FIRST_ROW, LAST_ROW)
-            .build();
+            .counter(TabCounters.ANIMALS.cyclesCounter()).mode(() -> setting().libMode())
+            .scale(FarmsServerConfig::researchCostMultiplier).tiers(FIRST_ROW, LAST_ROW).build();
 
     private static volatile ResearchSetting setting = ResearchSetting.TREE;
 

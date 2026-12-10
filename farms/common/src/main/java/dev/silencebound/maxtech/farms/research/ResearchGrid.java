@@ -12,13 +12,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The research screen's grid (Farms PRD 6, FM3 grid A) laid out from a loaded tree: one tab per area that has cells,
- * rows {@link FarmsResearch#FIRST_ROW} to {@link FarmsResearch#LAST_ROW}, the columns {@link ResearchEntries#COLUMNS},
+ * rows {@link FarmsResearch#FIRST_ROW} to {@link FarmsResearch#LAST_ROW}, the columns {@link ResearchEntries#columns},
  * and per row the milestone entry that opens it. An entry is a cell when its branch is a column and its tier a row; the
  * first such entry in tree order takes the place. Pure logic, so the screen and tests share it; any thread.
  */
 public final class ResearchGrid {
     /** The areas in tab order; a tab shows only once it has a cell. */
-    public static final List<String> AREAS = List.of(ResearchEntries.MOBS, "minerals", "crops", "animals");
+    public static final List<String> AREAS = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS,
+            ResearchEntries.CROPS, ResearchEntries.ANIMALS);
     /** Rows per tab. */
     public static final int ROWS = FarmsResearch.LAST_ROW - FarmsResearch.FIRST_ROW + 1;
     /** Columns per tab. */
@@ -54,6 +55,11 @@ public final class ResearchGrid {
         /** The tab's name, the entries' {@code tab}. */
         public String name() {
             return name;
+        }
+
+        /** The name of the column {@code column}: its branch, which the lang keys use. */
+        public String columnName(int column) {
+            return ResearchEntries.columns(name).get(column);
         }
 
         /** The tree index of the cell in {@code row} (0 for the first) and {@code column}, or -1. */
@@ -96,6 +102,7 @@ public final class ResearchGrid {
         Arrays.fill(cells, -1);
         Arrays.fill(milestones, -1);
         boolean any = false;
+        List<String> columns = ResearchEntries.columns(name);
         List<ResearchTree.Entry> entries = tree.entries();
         for (int i = 0; i < entries.size(); i++) {
             ResearchTree.Entry entry = entries.get(i);
@@ -112,7 +119,7 @@ public final class ResearchGrid {
                 }
                 continue;
             }
-            int column = ResearchEntries.COLUMNS.indexOf(entry.entry().branch());
+            int column = columns.indexOf(entry.entry().branch());
             if (column >= 0 && cells[row * COLUMNS + column] < 0) {
                 cells[row * COLUMNS + column] = i;
                 any = true;

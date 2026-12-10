@@ -1,0 +1,21 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 1000
+    }
+  ],
+  "branch": "products",
+  "icon": "maxtech_farms:bucket_card",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:animals/products_1",
+    "maxtech_farms:animals/milestone_2"
+  ],
+  "tab": "animals",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:animal_card_bucket",
+    "maxtech_farms:animal_card_bowl"
+  ]
+}

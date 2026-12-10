@@ -151,7 +151,7 @@ final class ResearchGridView {
             return;
         }
         for (int column = 0; column < ResearchGrid.COLUMNS; column++) {
-            Component name = Component.translatable(KEY + "column." + ResearchEntries.COLUMNS.get(column));
+            Component name = Component.translatable(KEY + "column." + tab.columnName(column));
             int x = GRID_X + column * COLUMN_WIDTH + (COLUMN_WIDTH - TextScale.width(font, name)) / 2;
             TextScale.text(graphics, font, name, x, HEAD_Y, label, false);
         }
@@ -275,7 +275,7 @@ final class ResearchGridView {
 
     /**
      * The team's counts and the targets of the milestone opening row {@code r}, scaled; null without one or outside the
-     * Mobs, Minerals and Crops tabs, the tabs that count.
+     * Mobs, Minerals, Crops and Animals tabs, the tabs that count.
      */
     private @Nullable Counters counters(ResearchGrid.Tab tab, int r) {
         int index = tab.milestone(r);
@@ -300,6 +300,11 @@ final class ResearchGridView {
                 done = menu.cropCycles();
                 kinds = menu.plants();
                 key = "plants";
+            }
+            case ResearchEntries.ANIMALS -> {
+                done = menu.animalCycles();
+                kinds = menu.animals();
+                key = "animals";
             }
             default -> {
                 return null;

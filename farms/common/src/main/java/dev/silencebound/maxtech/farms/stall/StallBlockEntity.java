@@ -234,6 +234,11 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
             }
         }
         cycle.clear();
+        Specimen data = SpecimenItem.data(plantSpecimen());
+        if (data != null) {
+            pass.credit().animalCycle(pass.level().getServer(), row.ownerRecord(), data.target(),
+                    tier().researchLevel());
+        }
     }
 
     private static void drop(LabPass pass, ObjectArrayList<ItemStack> stacks) {

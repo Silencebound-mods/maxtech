@@ -1,0 +1,39 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 8,
+          "item": "#c:ingots/gold"
+        },
+        {
+          "count": 16,
+          "item": "#c:leathers"
+        }
+      ],
+      "medium": 2000,
+      "mu": 20000,
+      "specimen": {
+        "stability": 2
+      },
+      "ticks": 1200
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:enriched_medium_bucket",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:animals/output_1",
+    "maxtech_farms:animals/milestone_2"
+  ],
+  "tab": "animals",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:animal_batch_1",
+    "maxtech_farms:animal_batch_2",
+    "maxtech_farms:animal_rate_boost",
+    "maxtech_farms:animal_rate_auto",
+    "maxtech_farms:animal_enriched"
+  ]
+}

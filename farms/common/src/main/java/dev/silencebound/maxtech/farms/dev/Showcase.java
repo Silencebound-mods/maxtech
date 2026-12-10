@@ -442,7 +442,11 @@ public final class Showcase {
     private static final int ANIMALS_FRONT = 6;
     private static final int ANIMALS_BACK = 8;
 
-    /** A stall row of animals: the live render, a coloured sheep and the tool cards (FM6 item 3b). */
+    /**
+     * A stall row of animals: the live render, a coloured sheep and the tool cards (FM6 item 3b), owned by the player
+     * who built it, with an experiment bench for the Animals tab (FM6 item 4). Tool cards the tab has not unlocked stay
+     * locked in the controller.
+     */
     private static void animals(Pad pad) {
         pad.lab(WEST, 4, 3, MediumTier.ADVANCED, 16_000);
         pad.place(3, 5, LabTubes.TUBE.block().get());
@@ -465,6 +469,17 @@ public final class Showcase {
         pad.chest(12, ANIMALS_FRONT, new ItemStack(Items.BUCKET, 16), new ItemStack(Items.GLASS_BOTTLE, 16),
                 new ItemStack(Items.BOWL, 16));
         pad.sign(12, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_CHEST);
+        ExperimentBenchBlockEntity bench = pad.entity(pad.place(13, ANIMALS_FRONT, FarmsContent.EXPERIMENT_BENCH.get()),
+                ExperimentBenchBlockEntity.class);
+        pad.sign(13, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_BENCH);
+        if (pad.owner != null) {
+            if (bench != null) {
+                bench.setOwner(pad.owner.getUUID());
+            }
+            if (row != null) {
+                row.setOwner(GelVat.ownedBy(pad.owner.getUUID()));
+            }
+        }
         if (row == null || !row.ensureFormed()) {
             pad.warnings.add(
                     "the stall row did not form: " + (row == null ? "no controller" : row.statusLine().getString()));
