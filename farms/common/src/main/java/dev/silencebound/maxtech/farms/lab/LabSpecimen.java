@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+
 /**
  * A specimen block a lab takes beside its tubes and rolls in its one batched pass ({@link LabRolls}): the gel vat and
  * the mineral vat. A single-block kind is its own block entity, which the tubes find by type. The lab keeps every kind
@@ -17,6 +19,27 @@ public interface LabSpecimen {
      */
     default boolean isPlot() {
         return false;
+    }
+
+    /** The limit group of gel and mineral vats: {@code limits.maxVatsPerLab}. */
+    int VATS = 0;
+    /** The limit group of soil rack plots: {@code limits.maxPlotsPerLab}. */
+    int PLOTS = 1;
+    /** The limit group of stalls: {@code limits.maxStallsPerLab}. */
+    int STALLS = 2;
+
+    /** Which server limit the block counts against: {@link #VATS}, {@link #PLOTS} or {@link #STALLS}. */
+    default int limitGroup() {
+        return isPlot() ? PLOTS : VATS;
+    }
+
+    /** The server limit of {@code group}, read now; 0 is no limit. */
+    static int limitOf(int group) {
+        return switch (group) {
+            case PLOTS -> FarmsServerConfig.limitsMaxPlotsPerLab();
+            case STALLS -> FarmsServerConfig.limitsMaxStallsPerLab();
+            default -> FarmsServerConfig.limitsMaxVatsPerLab();
+        };
     }
 
     /** Whether the block still exists; a gone one is skipped until the lab's tubes look again. */

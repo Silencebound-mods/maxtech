@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "G": {
+      "item": "maxtech_farms:lab_glass"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "S": {
+      "item": "maxtech_farms:stall"
+    }
+  },
+  "pattern": [
+    "BGB",
+    "GSG",
+    "BRB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:stall_row_controller"
+  }
+}

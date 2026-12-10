@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.specimen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
@@ -20,7 +21,27 @@ public final class Animals {
     public static final TagKey<EntityType<?>> NOT_ANIMALS = TagKey.create(Registries.ENTITY_TYPE,
             MaxtechFarms.id("not_animals"));
 
+    /** Animals that need enriched medium in a stall (the Nether's, a strider); else basic. */
+    public static final TagKey<EntityType<?>> NETHER_ANIMALS = TagKey.create(Registries.ENTITY_TYPE,
+            MaxtechFarms.id("nether_animals"));
+    /**
+     * Animals that need advanced medium in a stall (the End's; none in vanilla), winning over {@link #NETHER_ANIMALS}.
+     */
+    public static final TagKey<EntityType<?>> END_ANIMALS = TagKey.create(Registries.ENTITY_TYPE,
+            MaxtechFarms.id("end_animals"));
+
     private Animals() {
+    }
+
+    /**
+     * The medium tier a stall needs for {@code type}, by its dimension's tag as for plants: End animals advanced,
+     * Nether animals enriched, else basic ("at least" that tier).
+     */
+    public static MediumTier mediumOf(EntityType<?> type) {
+        if (type.is(END_ANIMALS)) {
+            return MediumTier.ADVANCED;
+        }
+        return type.is(NETHER_ANIMALS) ? MediumTier.ENRICHED : MediumTier.BASIC;
     }
 
     /** Whether {@code type} is an animal: not excluded, and either tagged or of an animal category. */

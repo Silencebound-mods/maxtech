@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
@@ -78,6 +79,8 @@ public final class FarmsCreativeTab {
                         output.accept(SoilRackContent.RACK_CATWALK_ITEM.get());
                         output.accept(SoilRackContent.RACK_LADDER_ITEM.get());
                         output.accept(SoilRackContent.ZONE_TOOL.get());
+                        output.accept(StallContent.STALL_ITEM.get());
+                        output.accept(StallContent.CONTROLLER_ITEM.get());
                         for (RegistryEntry<Item, Item> crystal : CrystalContent.items()) {
                             output.accept(crystal.get());
                         }

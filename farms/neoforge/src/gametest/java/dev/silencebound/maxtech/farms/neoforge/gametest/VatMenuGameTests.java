@@ -125,9 +125,9 @@ public final class VatMenuGameTests {
         withMenu(helper, vat, (player, session) -> {
             AbstractContainerMenu menu = session.menu();
             helper.assertValueEqual(menu.slots.size(), MENU_SLOTS, "slots");
-            player.getInventory().setItem(0, RollGameTests.specimen("cow").copyWithCount(2));
+            player.getInventory().setItem(0, RollGameTests.specimen("silverfish").copyWithCount(2));
             session.shiftClickPlayerSlot(27);
-            helper.assertTrue(ItemStack.isSameItemSameComponents(vat.specimen(), RollGameTests.specimen("cow")),
+            helper.assertTrue(ItemStack.isSameItemSameComponents(vat.specimen(), RollGameTests.specimen("silverfish")),
                     "shift-clicked specimen in the vat");
             helper.assertValueEqual(vat.specimen().getCount(), 1, "one specimen");
             helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 1, "one left");

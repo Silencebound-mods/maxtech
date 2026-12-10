@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "lamp=full": {
+      "model": "maxtech_farms:block/stall_row_controller"
+    },
+    "lamp=idle": {
+      "model": "maxtech_farms:block/stall_row_controller"
+    },
+    "lamp=off": {
+      "model": "maxtech_farms:block/stall_row_controller"
+    },
+    "lamp=run": {
+      "model": "maxtech_farms:block/stall_row_controller"
+    }
+  }
+}

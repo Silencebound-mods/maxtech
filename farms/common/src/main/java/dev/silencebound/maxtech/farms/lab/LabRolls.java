@@ -73,6 +73,8 @@ public final class LabRolls extends ScheduledTask {
     private int maxVats;
     /** The server limit on soil rack plots per lab, read once per pass. */
     private int maxPlots;
+    /** The server limit on stalls per lab, read once per pass. */
+    private int maxStalls;
     private long xpAwarded;
     private long slicesSpent;
     private boolean paused;
@@ -271,6 +273,7 @@ public final class LabRolls extends ScheduledTask {
     private void readLimits() {
         maxVats = FarmsServerConfig.limitsMaxVatsPerLab();
         maxPlots = FarmsServerConfig.limitsMaxPlotsPerLab();
+        maxStalls = FarmsServerConfig.limitsMaxStallsPerLab();
         pass.floorTicks = FarmsServerConfig.limitsMinCycleTicks();
         pass.baseYield = CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier());
         pass.xpDrops = FarmsServerConfig.limitsXpDrops();
@@ -279,16 +282,23 @@ public final class LabRolls extends ScheduledTask {
 
     /**
      * Fills {@link #rolling} with the lab's specimen blocks that are ready to roll, the first
-     * {@code limits.maxVatsPerLab} vats whatever their kind and the first {@code limits.maxPlotsPerLab} soil rack
-     * plots; whether there is any.
+     * {@code limits.maxVatsPerLab} vats whatever their kind, the first {@code limits.maxPlotsPerLab} soil rack plots
+     * and the first {@code limits.maxStallsPerLab} stalls; whether there is any.
      */
     private boolean collectSpecimens() {
         ObjectArrayList<LabSpecimen> specimens = lab.specimens();
         int vats = 0;
         int plots = 0;
+        int stalls = 0;
         for (int i = 0; i < specimens.size(); i++) {
             LabSpecimen specimen = specimens.get(i);
-            if (specimen.isPlot() ? maxPlots > 0 && plots++ >= maxPlots : maxVats > 0 && vats++ >= maxVats) {
+            int group = specimen.limitGroup();
+            boolean over = group == LabSpecimen.PLOTS
+                    ? maxPlots > 0 && plots++ >= maxPlots
+                    : group == LabSpecimen.STALLS
+                            ? maxStalls > 0 && stalls++ >= maxStalls
+                            : maxVats > 0 && vats++ >= maxVats;
+            if (over) {
                 continue;
             }
             if (specimen.isAlive() && specimen.readyToRoll(pass)) {

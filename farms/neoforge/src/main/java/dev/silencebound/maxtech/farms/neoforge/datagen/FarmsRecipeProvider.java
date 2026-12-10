@@ -60,6 +60,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
         MineralVatData.recipes(output);
         SoilRackData.recipes(output);
         AnimalData.recipes(output);
+        StallData.recipes(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FarmsContent.SAMPLER.get()).pattern(" B ").pattern("IRI")
                 .pattern(" C ").define('B', Items.GLASS_BOTTLE).define('I', Tags.Items.INGOTS_IRON)
                 .define('R', Tags.Items.DUSTS_REDSTONE).define('C', Tags.Items.INGOTS_COPPER)

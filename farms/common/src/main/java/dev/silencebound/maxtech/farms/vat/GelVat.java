@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.farms.lab.MobRolls;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.specimen.Animals;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
@@ -593,11 +594,13 @@ public final class GelVat implements Owned, LabSpecimen {
     }
 
     /**
-     * Whether {@code stack} can go into a vat: a specimen item of a mob that exists and is not a boss
-     * ({@code c:bosses}), as the sampler takes them.
+     * Whether {@code stack} can go into a vat: a specimen item of a mob that exists, is not a boss ({@code c:bosses})
+     * and is not an animal ({@link Animals}; animals belong in stalls, owner 2026-12-10). An animal's mob specimen
+     * sampled before stalls came keeps running in the vat it is in; only putting one in is refused.
      */
     public static boolean accepts(ItemStack stack) {
-        return mobType(stack).isPresent();
+        EntityType<?> type = mobType(stack).orElse(null);
+        return type != null && !Animals.isAnimal(type);
     }
 
     /** Puts one of {@code stack} in when the vat is empty and takes it; returns whether it went in. */

@@ -21,5 +21,6 @@ final class FarmsEntityTypeTagsProvider extends EntityTypeTagsProvider {
     protected void addTags(HolderLookup.Provider registries) {
         tag(Animals.ANIMALS);
         tag(Animals.NOT_ANIMALS).add(EntityType.WANDERING_TRADER, EntityType.ALLAY);
+        StallData.entityTags(this::tag);
     }
 }
