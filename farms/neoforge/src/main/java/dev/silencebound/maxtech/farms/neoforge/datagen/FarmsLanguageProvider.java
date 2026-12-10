@@ -342,6 +342,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
                 "Show scan information on the sampler's screen while it targets a mob.");
         add("maxtech_farms.configuration.sampler.muPerSample", "Cost per sample (MU)");
         add("maxtech_farms.configuration.sampler.muPerSample.tooltip", "MU the sampler spends on one sample.");
+        add("maxtech_farms.configuration.stalls", "Stalls");
+        add("maxtech_farms.configuration.stalls.animalDistance", "Animal draw distance (blocks)");
+        add("maxtech_farms.configuration.stalls.animalDistance.tooltip",
+                "How far in blocks a stall draws its live animal; further stalls show none.");
+        add("maxtech_farms.configuration.stalls.animalsPerRow", "Animals drawn per row");
+        add("maxtech_farms.configuration.stalls.animalsPerRow.tooltip",
+                "Most live animals drawn per stall row, the nearest to the camera; 0 draws none.");
         add("maxtech_farms.configuration.rolls", "Rolls");
         add("maxtech_farms.configuration.rolls.cycleTicksI", "Cycle, class I (ticks)");
         add("maxtech_farms.configuration.rolls.cycleTicksI.tooltip", "Ticks between two rolls of a class I specimen.");

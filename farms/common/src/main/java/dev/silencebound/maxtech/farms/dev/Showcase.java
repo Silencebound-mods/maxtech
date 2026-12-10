@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.farms.dev;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
+import dev.silencebound.maxtech.farms.animal.AnimalContent;
+import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -25,6 +27,10 @@ import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.stall.StallBlock;
+import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
+import dev.silencebound.maxtech.farms.stall.StallContent;
+import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
@@ -50,6 +56,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -180,6 +187,7 @@ public final class Showcase {
                 case RESEARCH -> research(pad);
                 case MINERALS -> minerals(pad);
                 case CROPS -> crops(pad);
+                case ANIMALS -> animals(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -425,6 +433,48 @@ public final class Showcase {
                 controller.getBlockPos(), wheat, first == null ? "" : first.name()));
         pad.chest(12, 11, tool);
         pad.sign(12, 10, ShowcaseLabel.CROPS_TOOL);
+    }
+
+    /** The animals station's rows: stalls from {@link #ANIMALS_FIRST} to {@link #ANIMALS_LAST} along x. */
+    private static final int ANIMALS_FIRST = 4;
+    private static final int ANIMALS_LAST = 8;
+    /** The front row faces south onto the aisle at z 7, the back row north; the controller ends the front row. */
+    private static final int ANIMALS_FRONT = 6;
+    private static final int ANIMALS_BACK = 8;
+
+    /** A stall row of animals: the live render, a coloured sheep and the tool cards (FM6 item 3b). */
+    private static void animals(Pad pad) {
+        pad.lab(WEST, 4, 3, MediumTier.ADVANCED, 16_000);
+        pad.place(3, 5, LabTubes.TUBE.block().get());
+        pad.sign(WEST, 3, ShowcaseLabel.ANIMALS_HUB);
+        StallRowControllerBlockEntity row = pad.entity(pad.place(3, ANIMALS_FRONT, StallContent.CONTROLLER.get()),
+                StallRowControllerBlockEntity.class);
+        pad.sign(2, ANIMALS_FRONT, ShowcaseLabel.ANIMALS_CONTROLLER);
+        EntityType<?>[] front = {EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.HORSE, null};
+        EntityType<?>[] back = {EntityType.SHEEP, EntityType.PIG, EntityType.GOAT, EntityType.MOOSHROOM, null};
+        for (int i = 0; i <= ANIMALS_LAST - ANIMALS_FIRST; i++) {
+            DyeColor red = i == 1 ? DyeColor.RED : null; // the front row's second stall is the sheep
+            pad.stall(ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
+            pad.stall(ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
+        }
+        pad.sign(ANIMALS_FIRST, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_COW);
+        pad.sign(ANIMALS_FIRST + 1, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_SHEEP);
+        pad.sign(ANIMALS_FIRST + 2, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_CHICKEN);
+        pad.sign(ANIMALS_FIRST + 3, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_HORSE);
+        pad.sign(ANIMALS_LAST + 2, ANIMALS_BACK, ShowcaseLabel.ANIMALS_BACK);
+        pad.chest(12, ANIMALS_FRONT, new ItemStack(Items.BUCKET, 16), new ItemStack(Items.GLASS_BOTTLE, 16),
+                new ItemStack(Items.BOWL, 16));
+        pad.sign(12, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_CHEST);
+        if (row == null || !row.ensureFormed()) {
+            pad.warnings.add(
+                    "the stall row did not form: " + (row == null ? "no controller" : row.statusLine().getString()));
+            return;
+        }
+        for (ToolCardItem.Kind kind : ToolCardItem.Kind.values()) {
+            if (!row.insertToolCard(new ItemStack(AnimalContent.card(kind).get()))) {
+                pad.warnings.add("no room for the " + kind + " card");
+            }
+        }
     }
 
     /** The crops station's rack: shelf rows along x from {@link #CROPS_FIRST} to {@link #CROPS_LAST}. */
@@ -702,6 +752,21 @@ public final class Showcase {
                 }
             }
             return id;
+        }
+
+        /**
+         * A stall at ({@code x}, {@code z}) open towards {@code open}, holding a fresh {@code animal} (none if null).
+         */
+        void stall(int x, int z, Direction open, @Nullable EntityType<?> animal, @Nullable DyeColor colour) {
+            BlockPos at = pos(x, 0, z);
+            level.setBlockAndUpdate(at, StallContent.STALL.get().defaultBlockState().setValue(StallBlock.FACING, open));
+            StallBlock.placeRoof(level, at, level.getBlockState(at));
+            StallBlockEntity stall = entity(at, StallBlockEntity.class);
+            if (stall != null && animal != null) {
+                Specimen specimen = Specimen.fresh(SpecimenKind.ANIMAL, BuiltInRegistries.ENTITY_TYPE.getKey(animal))
+                        .withColour(colour);
+                stall.setSpecimen(SpecimenItem.of(specimen));
+            }
         }
 
         void chest(int x, int z, ItemStack... stacks) {
