@@ -1,0 +1,21 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 3000
+    }
+  ],
+  "branch": "products",
+  "icon": "maxtech_farms:bottle_card",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:animals/products_2",
+    "maxtech_farms:animals/milestone_3"
+  ],
+  "tab": "animals",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:animal_card_bottle",
+    "maxtech_farms:animal_card_brush"
+  ]
+}

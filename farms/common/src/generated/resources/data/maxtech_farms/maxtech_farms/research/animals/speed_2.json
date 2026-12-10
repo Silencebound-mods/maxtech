@@ -1,0 +1,21 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 1000
+    }
+  ],
+  "branch": "speed",
+  "icon": "maxtech_farms:vat_speed_upgrade_3",
+  "order": 2,
+  "requires": [
+    "maxtech_farms:animals/speed_1",
+    "maxtech_farms:animals/milestone_2"
+  ],
+  "tab": "animals",
+  "tier": 2,
+  "unlocks": [
+    "maxtech_farms:animal_speed_3",
+    "maxtech_farms:animal_speed_4"
+  ]
+}

@@ -129,7 +129,9 @@ public final class SamplerUpgrades {
         /** A living mineral bed: the Minerals tab's {@code bed_scan_speed_*} (owner 2026-12-07). */
         BED,
         /** A planted crop or sapling: the Crops tab's {@code plant_scan_speed_*} (FM5 item 4). */
-        PLANT
+        PLANT,
+        /** An animal: the Animals tab's {@code animal_scan_speed_*} (FM6 item 4). */
+        ANIMAL
     }
 
     /**
@@ -145,6 +147,7 @@ public final class SamplerUpgrades {
                 case MOB -> FarmsGates.ofScanSpeed(candidate);
                 case BED -> FarmsGates.ofBedScanSpeed(candidate);
                 case PLANT -> FarmsGates.ofPlantScanSpeed(candidate);
+                case ANIMAL -> FarmsGates.ofAnimalScanSpeed(candidate);
             };
             if (gate == null || gate.test(player)) {
                 return candidate;

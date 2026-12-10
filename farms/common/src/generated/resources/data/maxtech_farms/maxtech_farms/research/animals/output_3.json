@@ -1,0 +1,37 @@
+{
+  "any_of": [
+    {
+      "type": "experiment",
+      "inputs": [
+        {
+          "count": 4,
+          "item": "#c:gems/diamond"
+        },
+        {
+          "count": 32,
+          "item": "#c:eggs"
+        }
+      ],
+      "medium": 8000,
+      "mu": 100000,
+      "specimen": {
+        "stability": 4
+      },
+      "ticks": 2400
+    }
+  ],
+  "branch": "output",
+  "icon": "maxtech_farms:advanced_medium_bucket",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:animals/output_2",
+    "maxtech_farms:animals/milestone_3"
+  ],
+  "tab": "animals",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:animal_batch_3",
+    "maxtech_farms:animal_batch_4",
+    "maxtech_farms:animal_advanced"
+  ]
+}

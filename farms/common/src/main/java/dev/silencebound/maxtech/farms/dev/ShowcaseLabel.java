@@ -66,8 +66,9 @@ enum ShowcaseLabel {
             "are inside;", "use it"), ANIMALS_COW("Cow", "Scaled down", "to fit the", "stall"), ANIMALS_SHEEP(
                     "Red sheep", "Keeps its", "wool colour"), ANIMALS_CHICKEN("Chicken", "Small animals", "keep their",
                             "size"), ANIMALS_HORSE("Horse", "The biggest", "scale-down"), ANIMALS_BACK("Back row",
-                                    "White sheep,", "pig, goat,",
-                                    "mooshroom"), ANIMALS_CHEST("Chest", "Empty buckets,", "bottles", "and bowls");
+                                    "White sheep,", "pig, goat,", "mooshroom"), ANIMALS_CHEST("Chest", "Empty buckets,",
+                                            "bottles",
+                                            "and bowls"), ANIMALS_BENCH("Experiment bench", "Research tab:", "Animals");
 
     private final List<String> lines;
 

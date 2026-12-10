@@ -113,6 +113,8 @@
   "research.minerals.firstCultureBonus": 180,
   "research.crops.pointsPerCycle": 1,
   "research.crops.firstCultureBonus": 60,
+  "research.animals.pointsPerCycle": 1,
+  "research.animals.firstCultureBonus": 90,
   "worldgen.zinc.veinsPerChunk": 8,
   "worldgen.zinc.veinSize": 9,
   "worldgen.zinc.minY": -16,

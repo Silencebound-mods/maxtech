@@ -535,6 +535,27 @@ final class FarmsLanguageProvider extends LanguageProvider {
         for (String[] description : crops) {
             add("research.maxtech_farms.crops/" + description[0] + ".desc", description[1]);
         }
+        String[][] animalColumns = {{"speed", "Speed"}, {"output", "Output"}, {"products", "Products"},
+                {"sampling", "Sampling"}};
+        for (int row = 1; row <= numerals.length; row++) {
+            for (String[] column : animalColumns) {
+                add("research.maxtech_farms.animals/" + column[0] + "_" + row, column[1] + " " + numerals[row - 1]);
+            }
+            if (row > 1) {
+                add("research.maxtech_farms.animals/milestone_" + row, "Husbandry tier " + numerals[row - 1]);
+            }
+        }
+        String[][] animals = {{"speed_1", "Speed upgrades I and II on stall rows"},
+                {"speed_2", "Speed upgrades III and IV on stall rows"}, {"speed_3", "Speed upgrade V on stall rows"},
+                {"output_1", "Stall row, Normal rate"},
+                {"output_2", "Batch I and II, Boost and Auto on stall rows; Nether animals (enriched medium)"},
+                {"output_3", "Batch III and IV on stall rows; End animals (advanced medium)"},
+                {"products_1", "Shears card; eggs need no card"}, {"products_2", "Bucket and bowl cards"},
+                {"products_3", "Bottle and brush cards"}, {"sampling_1", "Sampler husbandry upgrade"},
+                {"sampling_2", "Scan speed I and II on animals"}, {"sampling_3", "Scan speed III on animals"}};
+        for (String[] description : animals) {
+            add("research.maxtech_farms.animals/" + description[0] + ".desc", description[1]);
+        }
         add("gui.maxtech_farms.research.tab.mobs", "Mobs");
         add("gui.maxtech_farms.research.tab.minerals", "Minerals");
         add("gui.maxtech_farms.research.tab.crops", "Crops");
@@ -549,6 +570,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.research.column.speed", "Speed");
         add("gui.maxtech_farms.research.column.output", "Output");
         add("gui.maxtech_farms.research.column.containment", "Contain.");
+        add("gui.maxtech_farms.research.column.products", "Products");
         add("gui.maxtech_farms.research.column.sampling", "Sampling");
         add("gui.maxtech_farms.research.hint", "Click a cell to use it");
         add("gui.maxtech_farms.research.toggle.simple", "Simple view");
@@ -564,6 +586,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.research.mobs", "Different mobs: %s / %s");
         add("gui.maxtech_farms.research.minerals", "Different minerals: %s / %s");
         add("gui.maxtech_farms.research.plants", "Different plants: %s / %s");
+        add("gui.maxtech_farms.research.animals", "Different animals: %s / %s");
         add("gui.maxtech_farms.research.bench", "Bench");
         add("gui.maxtech_farms.research.bench.experiment", "Experiment at the bench");
         add("gui.maxtech_farms.research.bench.click", "Click to set it up");

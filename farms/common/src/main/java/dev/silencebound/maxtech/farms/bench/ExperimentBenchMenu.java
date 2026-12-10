@@ -75,7 +75,12 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     public static final int DATA_CROP_CYCLES_HIGH = 15;
     /** Data slot: the different crops and saplings the owner's team cultured, at most {@link Short#MAX_VALUE}. */
     public static final int DATA_PLANTS = 16;
-    private static final int DATA = 17;
+    /** Data slots: the owner's team's Animals cycles, low and high 15 bits. */
+    public static final int DATA_ANIMAL_CYCLES_LOW = 17;
+    public static final int DATA_ANIMAL_CYCLES_HIGH = 18;
+    /** Data slot: the different animals the owner's team cultured, at most {@link Short#MAX_VALUE}. */
+    public static final int DATA_ANIMALS = 19;
+    private static final int DATA = 20;
     /** The button id that clears the selection. */
     public static final int CLEAR = -2;
     private static final int PIECE_BITS = 15;
@@ -188,6 +193,17 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
     /** The different crops and saplings the owner's team cultured, as last synced. */
     public int plants() {
         return data.get(DATA_PLANTS) & Short.MAX_VALUE;
+    }
+
+    /** The owner's team's successful cycles in the Animals tab, as last synced. */
+    public long animalCycles() {
+        return (data.get(DATA_ANIMAL_CYCLES_LOW) & PIECE)
+                | (long) (data.get(DATA_ANIMAL_CYCLES_HIGH) & PIECE) << PIECE_BITS;
+    }
+
+    /** The different animals the owner's team cultured, as last synced. */
+    public int animals() {
+        return data.get(DATA_ANIMALS) & Short.MAX_VALUE;
     }
 
     /** mB of medium in the lab hub's tank, as last synced; 0 without a hub. */
@@ -402,6 +418,9 @@ public final class ExperimentBenchMenu extends AbstractContainerMenu implements 
                 case DATA_CROP_CYCLES_LOW -> (int) (cycles(TabCounters.CROPS) & PIECE);
                 case DATA_CROP_CYCLES_HIGH -> (int) (cycles(TabCounters.CROPS) >>> PIECE_BITS & PIECE);
                 case DATA_PLANTS -> kinds(TabCounters.CROPS);
+                case DATA_ANIMAL_CYCLES_LOW -> (int) (cycles(TabCounters.ANIMALS) & PIECE);
+                case DATA_ANIMAL_CYCLES_HIGH -> (int) (cycles(TabCounters.ANIMALS) >>> PIECE_BITS & PIECE);
+                case DATA_ANIMALS -> kinds(TabCounters.ANIMALS);
                 case DATA_SETTING -> switch (FarmsResearch.setting()) {
                     case TREE -> 0;
                     case MILESTONES -> 1;

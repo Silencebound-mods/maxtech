@@ -609,7 +609,7 @@ public final class ResearchGameTests {
         Registry<ResearchEntry> registry = helper.getLevel().registryAccess()
                 .registryOrThrow(FarmsResearch.TREE.registryKey());
         Map<ResourceLocation, ResearchEntry> shipped = ResearchEntries.all();
-        helper.assertValueEqual(shipped.size(), 42, "shipped entries, Mobs, Minerals and Crops");
+        helper.assertValueEqual(shipped.size(), 56, "shipped entries, Mobs, Minerals, Crops and Animals");
         for (Map.Entry<ResourceLocation, ResearchEntry> entry : shipped.entrySet()) {
             helper.assertValueEqual(registry.get(entry.getKey()), entry.getValue(), "entry " + entry.getKey());
         }

@@ -249,8 +249,9 @@ public class SamplerItem extends Item {
                 }
             }
             int speedTier = SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.SPEED);
-            useTicks = SamplerUpgrades.useTicks(sampler,
-                    SamplerUpgrades.researchedTier(player, SamplerUpgrades.Kind.SPEED, speedTier));
+            useTicks = SamplerUpgrades.useTicks(sampler, SamplerUpgrades.researchedTier(player,
+                    SamplerUpgrades.Kind.SPEED, speedTier,
+                    Animals.isAnimal(target.getType()) ? SamplerUpgrades.Subject.ANIMAL : SamplerUpgrades.Subject.MOB));
         }
         targets(player.level()).put(player.getUUID(), new Target(target.getId(), target.getUUID(), null, useTicks));
         player.startUsingItem(hand);

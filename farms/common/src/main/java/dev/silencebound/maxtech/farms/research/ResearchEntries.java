@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
  * the branches {@link #COLUMNS} and whose rows are the tiers {@link FarmsResearch#FIRST_ROW} to
  * {@link FarmsResearch#LAST_ROW}. A cell is {@code maxtech_farms:<tab>/<column>_<row>} and requires the cell above it
  * and its row's milestone, {@code maxtech_farms:<tab>/milestone_<row>} in the branch {@link #MILESTONES}; a milestone
- * requires the one before it. The first row has no options, so it is complete from the start. The Mobs, Minerals and
- * Crops tabs have entries so far.
+ * requires the one before it. The first row has no options, so it is complete from the start. The Mobs, Minerals, Crops
+ * and Animals tabs have entries.
  * <p>
  * Which unlock sits in which cell, and every cost (bench cells: inputs, time, MU, medium and the specimen), is a first
  * proposal (FM3 page, 2026-12-05; the Minerals tab from FM4 mockup 7A and owner 2026-12-07; the Crops tab mirrors
@@ -32,12 +32,21 @@ public final class ResearchEntries {
     public static final String MINERALS = "minerals";
     /** The Crops tab (FM5 item 4). */
     public static final String CROPS = "crops";
-    /** The grid's columns, the same in every tab. */
+    /** The Animals tab (FM6 item 4). */
+    public static final String ANIMALS = "animals";
+    /** The grid's columns; every tab has them but Animals. */
     public static final List<String> COLUMNS = List.of("speed", "output", "containment", "sampling");
+    /** The Animals tab's columns: Products takes the place of Containment (FM6, owner 2026-12-10). */
+    public static final List<String> ANIMAL_COLUMNS = List.of("speed", "output", "products", "sampling");
     /** The branch of the entries that open rows. */
     public static final String MILESTONES = "milestone";
 
     private ResearchEntries() {
+    }
+
+    /** The columns of {@code tab}, in grid order. */
+    public static List<String> columns(String tab) {
+        return tab.equals(ANIMALS) ? ANIMAL_COLUMNS : COLUMNS;
     }
 
     /** Every shipped entry by id, in grid order. */
@@ -132,6 +141,36 @@ public final class ResearchEntries {
         cell(entries, CROPS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(2000), "plant_scan_speed_1",
                 "plant_scan_speed_2");
         cell(entries, CROPS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(4500), "plant_scan_speed_3");
+
+        // Animals: a stall is one animal at a time, so rows ask for between the vats' and the racks' numbers. The
+        // enriched and advanced medium tiers unlock in Output (no Containment column); Products unlocks the tool
+        // cards (shears are free, as is the egg).
+        milestone(entries, ANIMALS, 2, new MilestoneOption(1000, 3));
+        milestone(entries, ANIMALS, 3, new MilestoneOption(10_000, 8));
+
+        cell(entries, ANIMALS, "speed", 1, "vat_speed_upgrade_1", null);
+        cell(entries, ANIMALS, "speed", 2, "vat_speed_upgrade_3", new PointsOption(1000), "animal_speed_3",
+                "animal_speed_4");
+        cell(entries, ANIMALS, "speed", 3, "vat_speed_upgrade_5", new PointsOption(4000), "animal_speed_5");
+
+        cell(entries, ANIMALS, "output", 1, "stall_row_controller", null);
+        cell(entries, ANIMALS, "output", 2, "enriched_medium_bucket",
+                experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:leathers", 16)),
+                "animal_batch_1", "animal_batch_2", "animal_rate_boost", "animal_rate_auto", "animal_enriched");
+        cell(entries, ANIMALS, "output", 3, "advanced_medium_bucket",
+                experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:eggs", 32)),
+                "animal_batch_3", "animal_batch_4", "animal_advanced");
+
+        cell(entries, ANIMALS, "products", 1, "shears_card", null);
+        cell(entries, ANIMALS, "products", 2, "bucket_card", new PointsOption(1000), "animal_card_bucket",
+                "animal_card_bowl");
+        cell(entries, ANIMALS, "products", 3, "bottle_card", new PointsOption(3000), "animal_card_bottle",
+                "animal_card_brush");
+
+        cell(entries, ANIMALS, "sampling", 1, "sampler_husbandry_upgrade_1", null);
+        cell(entries, ANIMALS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(1500), "animal_scan_speed_1",
+                "animal_scan_speed_2");
+        cell(entries, ANIMALS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(3500), "animal_scan_speed_3");
         return entries;
     }
 

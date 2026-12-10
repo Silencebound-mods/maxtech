@@ -21,8 +21,10 @@ import org.jspecify.annotations.Nullable;
  * times its culture's medium tier (1 for a crystal seed), plus {@code research.minerals.firstCultureBonus} for a new
  * mineral, and moves the Minerals tab's counters (FM4 item 10). A soil rack plot earns
  * {@code research.crops.pointsPerCycle} times its plant's medium tier, plus {@code research.crops.firstCultureBonus}
- * for a new crop or sapling, and moves the Crops tab's counters (FM5 item 4). A batch upgrade does not multiply
- * anything. Vats without an owner earn nothing, nor does anything while research is off.
+ * for a new crop or sapling, and moves the Crops tab's counters (FM5 item 4). A stall earns
+ * {@code research.animals.pointsPerCycle} times its animal's medium tier, plus
+ * {@code research.animals.firstCultureBonus} for a new animal, on the Animals tab (FM6 item 4). A batch upgrade does
+ * not multiply anything. Vats without an owner earn nothing, nor does anything while research is off.
  * <p>
  * One instance per lab, used during its pass and {@link #endPass ended} after it: the tree's data, the config and the
  * last owner's team are looked up once per pass, so a pass of one owner's vats allocates nothing. Server thread only.
@@ -37,6 +39,8 @@ public final class CultureCredit {
     private long mineralBonus;
     private long perCropTier;
     private long cropBonus;
+    private long perAnimalTier;
+    private long animalBonus;
 
     /** The points one successful cycle of a {@code danger} specimen earns, with the bonus when it is the first. */
     public static long points(long perClassLevel, DangerClass danger, boolean firstCulture, long bonus) {
@@ -90,6 +94,19 @@ public final class CultureCredit {
         Research.addPoints(team, mineralPoints(perCropTier, tier, first, cropBonus));
     }
 
+    /**
+     * Credits one successful cycle of the animal {@code animal} (a specimen's target) that needs medium tier level
+     * {@code tier} (1 basic to 3 advanced), in a stall of a row owned by {@code owner}.
+     */
+    public void animalCycle(MinecraftServer server, OwnerRecord owner, ResourceLocation animal, int tier) {
+        ResearchState team = team(server, owner);
+        if (team == null) {
+            return;
+        }
+        boolean first = TabCounters.ANIMALS.cultured(team, animal);
+        Research.addPoints(team, mineralPoints(perAnimalTier, tier, first, animalBonus));
+    }
+
     /** The team of {@code owner}, looked up once per pass and owner; null when unowned or research is off. */
     private @Nullable ResearchState team(MinecraftServer server, OwnerRecord owner) {
         if (!owner.isOwned()) {
@@ -108,6 +125,8 @@ public final class CultureCredit {
             mineralBonus = FarmsServerConfig.researchMineralsFirstCultureBonus();
             perCropTier = FarmsServerConfig.researchCropsPointsPerCycle();
             cropBonus = FarmsServerConfig.researchCropsFirstCultureBonus();
+            perAnimalTier = FarmsServerConfig.researchAnimalsPointsPerCycle();
+            animalBonus = FarmsServerConfig.researchAnimalsFirstCultureBonus();
         }
         UUID player = owner.owner();
         ResearchState team = lastTeam;

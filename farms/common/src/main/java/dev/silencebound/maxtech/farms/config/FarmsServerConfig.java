@@ -133,6 +133,8 @@ public final class FarmsServerConfig {
     private static final LongSupplier RESEARCH_MINERALS_FIRST_CULTURE_BONUS;
     private static final LongSupplier RESEARCH_CROPS_POINTS_PER_CYCLE;
     private static final LongSupplier RESEARCH_CROPS_FIRST_CULTURE_BONUS;
+    private static final LongSupplier RESEARCH_ANIMALS_POINTS_PER_CYCLE;
+    private static final LongSupplier RESEARCH_ANIMALS_FIRST_CULTURE_BONUS;
     /** Per ore by {@link FarmsOre#index()}: veins per chunk, vein size, lowest and highest vein centre. */
     private static final IntSupplier[][] WORLDGEN = new IntSupplier[FarmsOre.values().length][4];
     private static final String[][] WORLDGEN_PATHS = new String[FarmsOre.values().length][4];
@@ -477,6 +479,18 @@ public final class FarmsServerConfig {
                 .comment("Research points a team gets once per crop or sapling, for its first successful cycle of it."
                         + " 0 turns the bonus off.")
                 .defineInRange("firstCultureBonus", CONFIG.longDefault("research.crops.firstCultureBonus"), 0L,
+                        1_000_000_000L);
+        BUILDER.pop();
+        BUILDER.push("animals");
+        RESEARCH_ANIMALS_POINTS_PER_CYCLE = BUILDER
+                .comment("Research points a stall's successful cycle gives the row owner's team, per medium tier its"
+                        + " animal needs (basic 1, enriched 2, advanced 3). A batch upgrade does not multiply them."
+                        + " 0 turns the income off.")
+                .defineInRange("pointsPerCycle", CONFIG.longDefault("research.animals.pointsPerCycle"), 0L, 1_000_000L);
+        RESEARCH_ANIMALS_FIRST_CULTURE_BONUS = BUILDER
+                .comment("Research points a team gets once per animal, for its first successful cycle of it."
+                        + " 0 turns the bonus off.")
+                .defineInRange("firstCultureBonus", CONFIG.longDefault("research.animals.firstCultureBonus"), 0L,
                         1_000_000_000L);
         BUILDER.pop();
         BUILDER.pop();
@@ -996,6 +1010,22 @@ public final class FarmsServerConfig {
      */
     public static long researchCropsFirstCultureBonus() {
         return loadedOr(RESEARCH_CROPS_FIRST_CULTURE_BONUS, "research.crops.firstCultureBonus");
+    }
+
+    /**
+     * Research points per successful stall cycle and medium tier ({@code research.animals.pointsPerCycle}); the preset
+     * default while none is loaded.
+     */
+    public static long researchAnimalsPointsPerCycle() {
+        return loadedOr(RESEARCH_ANIMALS_POINTS_PER_CYCLE, "research.animals.pointsPerCycle");
+    }
+
+    /**
+     * Research points for a team's first successful cycle of an animal ({@code research.animals.firstCultureBonus});
+     * the preset default while none is loaded.
+     */
+    public static long researchAnimalsFirstCultureBonus() {
+        return loadedOr(RESEARCH_ANIMALS_FIRST_CULTURE_BONUS, "research.animals.firstCultureBonus");
     }
 
     /**

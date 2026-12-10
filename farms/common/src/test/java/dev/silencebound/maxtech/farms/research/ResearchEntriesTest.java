@@ -38,11 +38,12 @@ class ResearchEntriesTest {
 
     @Test
     void gridIsCompleteAndEachCellNeedsTheCellAbove() {
-        // Per tab (Mobs, Minerals, Crops) four columns by three rows, and the milestones of rows II and III.
-        List<String> tabs = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS, ResearchEntries.CROPS);
+        // Per tab (Mobs, Minerals, Crops, Animals) four columns by three rows, and the milestones of rows II and III.
+        List<String> tabs = List.of(ResearchEntries.MOBS, ResearchEntries.MINERALS, ResearchEntries.CROPS,
+                ResearchEntries.ANIMALS);
         assertEquals(tabs.size() * (4 * 3 + 2), ENTRIES.size());
         for (String tab : tabs) {
-            for (String column : ResearchEntries.COLUMNS) {
+            for (String column : ResearchEntries.columns(tab)) {
                 for (int row = FarmsResearch.FIRST_ROW; row <= FarmsResearch.LAST_ROW; row++) {
                     ResourceLocation id = MaxtechFarms.id(tab + "/" + column + "_" + row);
                     ResearchEntry cell = entry(tab + "/" + column + "_" + row);
@@ -79,6 +80,7 @@ class ResearchEntriesTest {
     @Test
     void benchCellsAreExperimentsAndTheOthersPoints() {
         Set<String> bench = Set.of("output", "containment");
+        Set<String> animalPoints = Set.of("speed", "products", "sampling");
         for (Map.Entry<ResourceLocation, ResearchEntry> entry : ENTRIES.entrySet()) {
             ResearchEntry cell = entry.getValue();
             if (cell.anyOf().isEmpty()) {
@@ -87,6 +89,8 @@ class ResearchEntriesTest {
             ResearchOption option = cell.anyOf().get(0);
             if (cell.branch().equals(ResearchEntries.MILESTONES)) {
                 assertTrue(option instanceof MilestoneOption, entry.getKey() + " is a milestone");
+            } else if (cell.tab().equals(ResearchEntries.ANIMALS) && animalPoints.contains(cell.branch())) {
+                assertTrue(option instanceof PointsOption, entry.getKey() + " is bought with points");
             } else if (bench.contains(cell.branch())) {
                 assertTrue(option instanceof ExperimentOption, entry.getKey() + " is a bench cell");
             } else {
@@ -106,9 +110,23 @@ class ResearchEntriesTest {
         for (String unlock : List.of("class_3", "class_4", "class_5", "batch_1", "batch_2", "batch_3", "batch_4",
                 "speed_3", "speed_4", "speed_5", "player_kill", "crop_speed_3", "crop_speed_5", "crop_batch_1",
                 "crop_batch_4", "crop_rate_boost", "crop_rate_auto", "crop_enriched", "crop_advanced",
-                "plant_scan_speed_1", "plant_scan_speed_3")) {
+                "plant_scan_speed_1", "plant_scan_speed_3", "animal_speed_3", "animal_speed_5", "animal_batch_1",
+                "animal_batch_4", "animal_rate_boost", "animal_rate_auto", "animal_enriched", "animal_advanced",
+                "animal_card_bucket", "animal_card_bowl", "animal_card_bottle", "animal_card_brush",
+                "animal_scan_speed_1", "animal_scan_speed_3")) {
             assertTrue(seen.contains(MaxtechFarms.id(unlock)), unlock + " is granted by a cell");
         }
+    }
+
+    @Test
+    void animalToolCardsAreTieredAndShearsStayFree() {
+        assertEquals(List.of(MaxtechFarms.id("animal_card_bucket"), MaxtechFarms.id("animal_card_bowl")),
+                entry("animals/products_2").unlocks());
+        assertEquals(List.of(MaxtechFarms.id("animal_card_bottle"), MaxtechFarms.id("animal_card_brush")),
+                entry("animals/products_3").unlocks());
+        assertTrue(!ResearchEntries.all().values().stream()
+                .anyMatch(e -> e.unlocks().contains(MaxtechFarms.id("animal_card_shears"))), "shears are open");
+        assertEquals(List.of("speed", "output", "products", "sampling"), ResearchEntries.columns("animals"));
     }
 
     @Test

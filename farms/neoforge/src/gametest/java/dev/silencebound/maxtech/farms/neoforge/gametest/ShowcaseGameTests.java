@@ -191,6 +191,12 @@ public final class ShowcaseGameTests {
             cards += row.slots().stack(slot).getItem() instanceof ToolCardItem ? 1 : 0;
         }
         helper.assertValueEqual(cards, ToolCardItem.Kind.values().length, "tool cards in the controller");
+        helper.assertValueEqual(row.ownerRecord().owner(), player.getUUID(), "the player owns the row");
+        helper.assertValueEqual(entity(helper, origin.offset(13, 0, 6), ExperimentBenchBlockEntity.class).owner(),
+                java.util.Optional.of(player.getUUID()), "and the bench");
+        row.refreshResearch(level);
+        helper.assertValueEqual(Integer.bitCount(row.lockedToolCards()), 4,
+                "bucket, bowl, bottle and brush wait for the Products cells; shears are free");
         StallBlockEntity sheep = entity(helper, origin.offset(5, 0, 6), StallBlockEntity.class);
         sheep.refreshLook();
         CompoundTag tag = sheep.getUpdateTag(level.registryAccess());

@@ -1,0 +1,20 @@
+{
+  "any_of": [
+    {
+      "type": "points",
+      "cost": 3500
+    }
+  ],
+  "branch": "sampling",
+  "icon": "maxtech_farms:sampler_speed_upgrade_3",
+  "order": 3,
+  "requires": [
+    "maxtech_farms:animals/sampling_2",
+    "maxtech_farms:animals/milestone_3"
+  ],
+  "tab": "animals",
+  "tier": 3,
+  "unlocks": [
+    "maxtech_farms:animal_scan_speed_3"
+  ]
+}
