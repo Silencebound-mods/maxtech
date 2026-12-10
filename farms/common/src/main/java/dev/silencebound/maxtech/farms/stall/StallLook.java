@@ -30,8 +30,6 @@ public final class StallLook {
     public static final float RIM_DROP = 2F;
     public static final float RIM_DEPTH = 1.5F;
 
-    /** The longest an animal may be, in blocks: its head behind the gate, its tail about a pixel past the back. */
-    public static final float MAX_LENGTH = 0.9F;
     /** The widest an animal may be, in blocks: the cell between the walls. */
     public static final float MAX_WIDTH = 0.9F;
     /** The tallest an animal may be, in blocks: from the floor to under the beam. */
@@ -61,16 +59,45 @@ public final class StallLook {
         return (FRONT - 8F) / 16F + scale * length / 2F;
     }
 
+    /** Models up to this long (blocks) are small animals (chicken, rabbit) and are drawn at {@link #SMALL_SCALE}. */
+    public static final float SMALL_LENGTH = 0.85F;
+    public static final float SMALL_SCALE = 0.72F;
+    /** From {@code SMALL_LENGTH} to this length the drawn length grows to {@code MEDIUM_DRAWN} (pig, goat). */
+    public static final float MEDIUM_LENGTH = 1.25F;
+    public static final float MEDIUM_DRAWN = 0.95F;
+    /**
+     * Beyond {@code MEDIUM_LENGTH} each block of life size adds this much drawn length: big animals (cow, horse) are
+     * shrunk to the cell but keep their order, a horse reads bigger than a cow. A horse's rump may stand past the back
+     * wall; its head stays behind the gate.
+     */
+    public static final float LARGE_SLOPE = 0.45F;
+
+    /**
+     * The length a model of {@code length} blocks is drawn at: small animals at {@link #SMALL_SCALE} of life, a rising
+     * line through the medium ones, then {@link #LARGE_SLOPE}. Strictly increasing, so a bigger animal always draws
+     * longer than a smaller one.
+     */
+    public static float drawnLength(float length) {
+        if (length <= SMALL_LENGTH) {
+            return length * SMALL_SCALE;
+        }
+        float smallDrawn = SMALL_LENGTH * SMALL_SCALE;
+        if (length <= MEDIUM_LENGTH) {
+            return smallDrawn + (MEDIUM_DRAWN - smallDrawn) * (length - SMALL_LENGTH) / (MEDIUM_LENGTH - SMALL_LENGTH);
+        }
+        return MEDIUM_DRAWN + LARGE_SLOPE * (length - MEDIUM_LENGTH);
+    }
+
     /**
      * The scale that fits a model of {@code width} by {@code length} by {@code height} blocks (its footprint across and
-     * along the stall, facing the aisle) into the stall: its length in {@link #MAX_LENGTH}, its width in
-     * {@link #MAX_WIDTH} and its height in {@link #MAX_HEIGHT}; never bigger than life. Small and medium animals stay
-     * near full size, a cow comes to about three quarters.
+     * along the stall, facing the aisle) into the stall: its length by {@link #drawnLength}, then its width in
+     * {@link #MAX_WIDTH} and its height in {@link #MAX_HEIGHT}; never bigger than life. A chicken comes to about 0.72,
+     * a pig to 0.76, a cow to 0.7 and a horse to 0.63, drawn longer than the cow.
      */
     public static float fit(float width, float length, float height) {
         float scale = 1F;
-        if (length > MAX_LENGTH) {
-            scale = MAX_LENGTH / length;
+        if (length > 0F) {
+            scale = Math.min(1F, drawnLength(length) / length);
         }
         if (width * scale > MAX_WIDTH) {
             scale = MAX_WIDTH / width;

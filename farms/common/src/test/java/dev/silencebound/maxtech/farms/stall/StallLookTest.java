@@ -13,47 +13,86 @@ class StallLookTest {
         return StallLook.fit(width * PIXEL, length * PIXEL, height * PIXEL);
     }
 
-    private static void assertFits(float width, float length, float height, float scale) {
-        assertTrue(length * PIXEL * scale <= StallLook.MAX_LENGTH + 1e-4, "length");
+    private static void assertFits(float width, float height, float scale) {
         assertTrue(width * PIXEL * scale <= StallLook.MAX_WIDTH + 1e-4, "width");
         assertTrue(height * PIXEL * scale <= StallLook.MAX_HEIGHT + 1e-4, "height");
         assertTrue(scale <= 1F, "never bigger than life");
     }
 
+    // Model sizes in pixels (width, length, height) as measured from the vanilla models.
+    private static final float[] CHICKEN = {8, 13, 18};
+    private static final float[] RABBIT = {6, 8, 6};
+    private static final float[] PIG = {10, 20, 16};
+    private static final float[] GOAT = {10, 20, 22};
+    private static final float[] SHEEP = {10, 24, 24};
+    private static final float[] COW = {12, 24, 26};
+    private static final float[] HORSE = {10, 34, 32};
+
+    private static float scale(float[] size) {
+        return scale(size[0], size[1], size[2]);
+    }
+
+    /** The drawn length, in blocks. */
+    private static float length(float[] size) {
+        return size[1] * PIXEL * scale(size);
+    }
+
+    private static float height(float[] size) {
+        return size[2] * PIXEL * scale(size);
+    }
+
     @Test
-    void smallAnimalsStayLifeSize() {
-        assertEquals(1F, scale(8, 13, 18), "chicken");
-        assertEquals(1F, scale(6, 8, 6), "rabbit");
+    void smallAnimalsAreCappedBelowTheMediumOnes() {
+        assertEquals(StallLook.SMALL_SCALE, scale(CHICKEN), 1e-4, "chicken");
+        assertEquals(StallLook.SMALL_SCALE, scale(RABBIT), 1e-4, "rabbit");
+        assertTrue(length(CHICKEN) < length(PIG), "a chicken is drawn shorter than a pig");
+        assertTrue(height(CHICKEN) < height(PIG) + 0.3F);
+        assertTrue(length(RABBIT) < length(CHICKEN));
     }
 
     @Test
     void mediumAnimalsStayNearLifeSize() {
-        float pig = scale(10, 20, 16);
-        assertTrue(pig > 0.65F && pig < 0.8F, "pig " + pig);
-        assertFits(10, 20, 16, pig);
+        float pig = scale(PIG);
+        assertTrue(pig > 0.7F && pig < 0.85F, "pig " + pig);
+        assertFits(10, 16, pig);
+        float goat = scale(GOAT);
+        assertTrue(goat > 0.7F && goat < 0.85F, "goat " + goat);
     }
 
     @Test
-    void cowComesToAboutTwoThirds() {
-        float cow = scale(12, 24, 26);
-        assertTrue(cow > 0.55F && cow < 0.65F, "cow " + cow);
-        assertFits(12, 24, 26, cow);
+    void cowComesToAboutSevenTenths() {
+        float cow = scale(COW);
+        assertTrue(cow > 0.65F && cow < 0.75F, "cow " + cow);
+        assertFits(12, 26, cow);
+        assertEquals(cow, scale(SHEEP), 1e-4, "a sheep is as long as a cow");
     }
 
     @Test
-    void horseFitsTheCell() {
-        float horse = scale(10, 34, 32);
-        assertTrue(horse > 0.38F && horse < 0.5F, "horse " + horse);
-        assertFits(10, 34, 32, horse);
+    void horseIsDrawnBiggerThanTheCow() {
+        float horse = scale(HORSE);
+        assertTrue(horse > 0.55F && horse < 0.7F, "horse " + horse);
+        assertFits(10, 32, horse);
+        assertTrue(length(HORSE) > length(COW) * 1.15F, "longer than a cow");
+        assertTrue(height(HORSE) > height(COW) * 1.05F, "taller than a cow");
+    }
+
+    @Test
+    void drawnSizeNeverShrinksWithLifeSize() {
+        float previous = 0;
+        for (float length = 0.1F; length < 4F; length += 0.05F) {
+            float drawn = StallLook.drawnLength(length);
+            assertTrue(drawn > previous, "at " + length);
+            previous = drawn;
+        }
     }
 
     @Test
     void tallAndWideModelsAreHeldInTheRoom() {
         float tall = scale(8, 8, 80);
-        assertFits(8, 8, 80, tall);
+        assertFits(8, 80, tall);
         assertEquals(StallLook.MAX_HEIGHT, 80 * PIXEL * tall, 1e-4);
         float wide = scale(40, 10, 10);
-        assertFits(40, 10, 10, wide);
+        assertFits(40, 10, wide);
     }
 
     @Test
@@ -77,7 +116,7 @@ class StallLookTest {
             assertEquals(StallLook.FRONT, frontPixels, 1e-3, "the front stands behind the gate's rail");
             assertTrue(frontPixels > StallLook.GATE_RAIL_DEPTH, "the head stays behind the gate");
             float backPixels = (centre + scale * length / 2F) * 16F + 8F;
-            assertTrue(backPixels <= 16F + 1.5F, "the tail ends about at the back wall");
+            assertTrue(backPixels <= 16F + 9F, "the rump stays near the back wall");
         }
     }
 }
