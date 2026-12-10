@@ -200,11 +200,13 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         return FarmsClientConfig.stallAnimalDistance();
     }
 
-    /** The animal stands in the lower half; the box is the stall's two blocks. */
+    /** The animal stands in the lower blocks; the box is the stall's four, the front and the back behind it. */
     @Override
     public AABB getRenderBoundingBox(StallBlockEntity stall) {
         BlockPos pos = stall.getBlockPos();
-        return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
+        BlockPos back = pos.relative(stall.getBlockState().getValue(StallBlock.FACING).getOpposite());
+        return new AABB(Math.min(pos.getX(), back.getX()), pos.getY(), Math.min(pos.getZ(), back.getZ()),
+                Math.max(pos.getX(), back.getX()) + 1, pos.getY() + 2, Math.max(pos.getZ(), back.getZ()) + 1);
     }
 
     /** Registers the renderer and counts frames for the row cap. Client only. */

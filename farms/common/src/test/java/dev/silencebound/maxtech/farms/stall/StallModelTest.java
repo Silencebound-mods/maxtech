@@ -40,14 +40,21 @@ class StallModelTest {
     }
 
     private static void assertInside(String name, double top, double relief) throws IOException {
+        assertInside(name, top, 0, 16, relief);
+    }
+
+    /** Every element within x 0 to 16, y 0 to {@code top} and z {@code zMin} to {@code zMax}, plus {@code relief}. */
+    private static void assertInside(String name, double top, double zMin, double zMax, double relief)
+            throws IOException {
         JsonArray elements = model(name).getAsJsonArray("elements");
         assertTrue(elements.size() > 0, name + " has elements");
         for (JsonElement element : elements) {
             double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
             double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
             for (int axis = 0; axis < 3; axis++) {
-                double max = axis == 1 ? top : 16;
-                assertTrue(from[axis] >= -relief && to[axis] <= max + relief,
+                double max = axis == 1 ? top : axis == 2 ? zMax : 16;
+                double min = axis == 2 ? zMin : 0;
+                assertTrue(from[axis] >= min - relief && to[axis] <= max + relief,
                         name + " axis " + axis + ": " + from[axis] + ".." + to[axis]);
             }
         }
@@ -57,11 +64,13 @@ class StallModelTest {
     void partsStayInsideTheirBlocks() throws IOException {
         assertInside("stall_lower", 16, 0);
         assertInside("stall_roof", 16, 0);
+        assertInside("stall_back_lower", 16, 0);
+        assertInside("stall_back_roof", 16, 0);
         for (String lamp : LAMPS) {
             assertInside("stall_lower_" + lamp, 16, RELIEF);
             assertInside("stall_row_controller_lamp_" + lamp, 16, RELIEF);
         }
-        assertInside("stall", 32, RELIEF);
+        assertInside("stall", 32, -8, 24, RELIEF);
         assertInside("stall_row_controller", 16, RELIEF);
     }
 
@@ -121,7 +130,7 @@ class StallModelTest {
 
     @Test
     void postsAreSlimAndEndUnderTheRoofPanel() throws IOException {
-        for (String name : new String[]{"stall_lower", "stall_roof"}) {
+        for (String name : new String[]{"stall_lower", "stall_roof", "stall_back_lower", "stall_back_roof"}) {
             for (JsonElement element : model(name).getAsJsonArray("elements")) {
                 double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
                 double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
@@ -158,7 +167,8 @@ class StallModelTest {
 
     @Test
     void everyFaceStaysInsideItsSprite() throws IOException {
-        for (String name : new String[]{"stall_lower", "stall_roof", "stall", "stall_row_controller"}) {
+        for (String name : new String[]{"stall_lower", "stall_roof", "stall_back_lower", "stall_back_roof", "stall",
+                "stall_row_controller"}) {
             for (JsonElement element : model(name).getAsJsonArray("elements")) {
                 JsonObject box = element.getAsJsonObject();
                 double[] from = vector(box.getAsJsonArray("from"));
@@ -188,6 +198,64 @@ class StallModelTest {
     }
 
     @Test
+    void backBlockHasTheBackWallAndNoGate() throws IOException {
+        boolean backWall = false;
+        for (JsonElement element : model("stall_back_lower").getAsJsonArray("elements")) {
+            double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+            double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+            backWall |= from[2] == 16 - StallLook.WALL && to[2] == 16 && to[0] - from[0] == 14
+                    && to[1] == StallLook.WALL_TOP;
+            assertTrue(from[2] > 0 || to[2] > StallLook.GATE_RAIL_DEPTH || to[1] <= StallLook.FLOOR + 1,
+                    "no gate in the back block");
+            assertTrue(to[1] <= 16, "inside the block");
+        }
+        assertTrue(backWall, "a half wall closes the back");
+        double top = 0;
+        for (JsonElement element : model("stall_back_lower").getAsJsonArray("elements")) {
+            if (element.getAsJsonObject().getAsJsonObject("faces").has("up")
+                    && vector(element.getAsJsonObject().getAsJsonArray("to"))[1] == StallLook.FEET) {
+                top = StallLook.FEET;
+            }
+        }
+        assertEquals(StallLook.FEET, top, "the bedding goes on under the back block too");
+    }
+
+    @Test
+    void backRoofIsAPanelWithPostsAtTheBackOnly() throws IOException {
+        boolean panel = false;
+        for (JsonElement element : model("stall_back_roof").getAsJsonArray("elements")) {
+            JsonObject box = element.getAsJsonObject();
+            double[] from = vector(box.getAsJsonArray("from"));
+            double[] to = vector(box.getAsJsonArray("to"));
+            if (to[0] - from[0] == 16 && to[2] - from[2] == 16 && from[1] == StallLook.ROOF_BOTTOM) {
+                panel = true;
+            } else if (to[1] - from[1] > 8) {
+                assertEquals(16, to[2], "a post stands at the back wall");
+                assertTrue(to[1] <= StallLook.ROOF_BOTTOM, "and ends under the panel");
+            }
+        }
+        assertTrue(panel, "the back block's roof panel");
+    }
+
+    @Test
+    void itemHoldsTheWholeStallTwoLong() throws IOException {
+        double minZ = 99;
+        double maxZ = -99;
+        boolean backWall = false;
+        for (JsonElement element : model("stall").getAsJsonArray("elements")) {
+            double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+            double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+            if (to[2] - from[2] > 0.5) {
+                minZ = Math.min(minZ, from[2]);
+                maxZ = Math.max(maxZ, to[2]);
+            }
+            backWall |= to[2] == 24 && from[2] == 23 && to[1] == StallLook.WALL_TOP;
+        }
+        assertEquals(StallLook.LENGTH_BLOCKS * 16, maxZ - minZ, "two blocks long, centred on the model's middle");
+        assertTrue(backWall, "the item has the back wall");
+    }
+
+    @Test
     void itemHoldsBothHalves() throws IOException {
         JsonObject item = model("stall");
         boolean roofSlab = false;
@@ -207,7 +275,8 @@ class StallModelTest {
 
     @Test
     void nothingIsTranslucentAndLampsGlow() throws IOException {
-        for (String name : new String[]{"stall", "stall_lower", "stall_roof", "stall_row_controller"}) {
+        for (String name : new String[]{"stall", "stall_lower", "stall_roof", "stall_back_lower", "stall_back_roof",
+                "stall_row_controller"}) {
             assertFalse(model(name).has("render_type"), name + " stays in the default solid layer");
         }
         for (String lamp : LAMPS) {

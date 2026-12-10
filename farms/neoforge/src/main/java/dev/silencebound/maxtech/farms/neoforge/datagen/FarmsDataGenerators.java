@@ -133,14 +133,16 @@ final class FarmsDataGenerators {
                                                     .hasProperty(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER))))));
             add(SoilRackContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.CONTROLLER.get()))));
-            // As the tray: the stall's lower half drops the stall, its getDrops adds the specimen; the controller
+            // As the tray: the stall's lower front block drops the stall, its getDrops adds the specimen; the
+            // controller
             // adds its cards, empties and fluids.
             add(StallContent.STALL.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1))
                     .add(LootItem.lootTableItem(StallContent.STALL.get())
                             .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(StallContent.STALL.get())
                                     .setProperties(StatePropertiesPredicate.Builder.properties()
-                                            .hasProperty(StallBlock.HALF, DoubleBlockHalf.LOWER))))));
+                                            .hasProperty(StallBlock.HALF, DoubleBlockHalf.LOWER)
+                                            .hasProperty(StallBlock.BACK, false))))));
             add(StallContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(StallContent.CONTROLLER.get()))));
             dropSelf(SoilRackContent.RACK_CATWALK.get());

@@ -438,9 +438,13 @@ public final class Showcase {
     /** The animals station's rows: stalls from {@link #ANIMALS_FIRST} to {@link #ANIMALS_LAST} along x. */
     private static final int ANIMALS_FIRST = 4;
     private static final int ANIMALS_LAST = 8;
-    /** The front row faces south onto the aisle at z 7, the back row north; the controller ends the front row. */
+    /**
+     * The front row's stalls face south onto the aisle at z 7 and stand two long, their backs at z 5; the back row
+     * faces north, its backs at z 9. The controller ends the front row; the signs stand behind the front row's backs.
+     */
     private static final int ANIMALS_FRONT = 6;
     private static final int ANIMALS_BACK = 8;
+    private static final int ANIMALS_SIGNS = 4;
 
     /**
      * A stall row of animals: the live render, a coloured sheep and the tool cards (FM6 item 3b), owned by the player
@@ -461,10 +465,10 @@ public final class Showcase {
             pad.stall(ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
             pad.stall(ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
         }
-        pad.sign(ANIMALS_FIRST, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_COW);
-        pad.sign(ANIMALS_FIRST + 1, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_SHEEP);
-        pad.sign(ANIMALS_FIRST + 2, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_CHICKEN);
-        pad.sign(ANIMALS_FIRST + 3, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_HORSE);
+        pad.sign(ANIMALS_FIRST, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_COW);
+        pad.sign(ANIMALS_FIRST + 1, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_SHEEP);
+        pad.sign(ANIMALS_FIRST + 2, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_CHICKEN);
+        pad.sign(ANIMALS_FIRST + 3, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_HORSE);
         pad.sign(ANIMALS_LAST + 2, ANIMALS_BACK, ShowcaseLabel.ANIMALS_BACK);
         pad.chest(12, ANIMALS_FRONT, new ItemStack(Items.BUCKET, 16), new ItemStack(Items.GLASS_BOTTLE, 16),
                 new ItemStack(Items.BOWL, 16));
@@ -775,7 +779,7 @@ public final class Showcase {
         void stall(int x, int z, Direction open, @Nullable EntityType<?> animal, @Nullable DyeColor colour) {
             BlockPos at = pos(x, 0, z);
             level.setBlockAndUpdate(at, StallContent.STALL.get().defaultBlockState().setValue(StallBlock.FACING, open));
-            StallBlock.placeRoof(level, at, level.getBlockState(at));
+            StallBlock.placeRest(level, at, level.getBlockState(at));
             StallBlockEntity stall = entity(at, StallBlockEntity.class);
             if (stall != null && animal != null) {
                 Specimen specimen = Specimen.fresh(SpecimenKind.ANIMAL, BuiltInRegistries.ENTITY_TYPE.getKey(animal))

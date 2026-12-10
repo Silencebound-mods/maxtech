@@ -46,6 +46,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
@@ -100,6 +101,9 @@ public final class StallRowGameTests {
             Map.entry("stall_row_overflow_saved_and_dropped",
                     new Test(StallRowGameTests::overflowSavedAndDropped, SMALL, FAST + ";animals.rowTankMb",
                             FAST_VALUES + ";1000")),
+            Map.entry("stall_row_four_blocks", new Test(StallRowGameTests::fourBlocks, SMALL, "", "")),
+            Map.entry("stall_row_four_blocks_need_room", new Test(StallRowGameTests::needsRoom, SMALL, "", "")),
+            Map.entry("stall_row_four_blocks_creative", new Test(StallRowGameTests::fourBlocksCreative, SMALL, "", "")),
             Map.entry("stall_row_use_survival", new Test(StallRowGameTests::useSurvival, SMALL, "", "")),
             Map.entry("stall_row_use_creative", new Test(StallRowGameTests::useCreative, SMALL, "", "")),
             Map.entry("stall_row_hopper_one_card_per_kind",
@@ -560,11 +564,103 @@ public final class StallRowGameTests {
         return again;
     }
 
-    /** A stall with its roof at {@code pos}, as a player's placing makes it. */
+    /** The stall at {@link #STALL} (facing north) has its four blocks: the lower front with the block entity. */
+    private static void assertFourBlocks(GameTestHelper helper, boolean present) {
+        BlockPos back = STALL.south();
+        BlockPos[] parts = {STALL, STALL.above(), back, back.above()};
+        for (BlockPos part : parts) {
+            helper.assertTrue(helper.getBlockState(part).is(StallContent.STALL.get()) == present,
+                    "the stall block at " + part + (present ? " is there" : " is gone"));
+        }
+        if (present) {
+            BlockPos stall = helper.absolutePos(STALL);
+            for (BlockPos part : parts) {
+                BlockState state = helper.getBlockState(part);
+                helper.assertTrue(StallBlock.stallPos(state, helper.absolutePos(part)).equals(stall),
+                        "the stall's position from " + part);
+            }
+            helper.assertTrue(StallBlock.holdsEntity(helper.getBlockState(STALL)), "the lower front holds the entity");
+            helper.assertFalse(StallBlock.holdsEntity(helper.getBlockState(back)), "not the back");
+            helper.assertTrue(helper.getBlockState(back).getValue(StallBlock.BACK), "the back block is marked");
+        }
+    }
+
+    private static long stallItems(GameTestHelper helper) {
+        AABB around = new AABB(helper.absolutePos(STALL)).inflate(4);
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
+                .filter(drop -> drop.getItem().is(StallContent.STALL_ITEM.get()))
+                .mapToInt(drop -> drop.getItem().getCount()).sum();
+    }
+
+    /**
+     * A stall is four blocks (lower and upper, front and back), breaking any one of them breaks all and drops one
+     * stall, with the row scan seeing only the front: the stall joins its row once.
+     */
+    private static void fourBlocks(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = rowWith(helper, animal(EntityType.COW, null));
+        assertFourBlocks(helper, true);
+        helper.assertTrue(row.isFormed() && stall(helper, STALL).rack() == row, "the stall is in the row");
+        helper.assertValueEqual(row.plots().size(), 1, "one plot, not one per block");
+        BlockPos[] parts = {STALL.south().above(), STALL.south(), STALL.above(), STALL};
+        for (int i = 0; i < parts.length; i++) {
+            helper.getLevel().destroyBlock(helper.absolutePos(parts[i]), true);
+            assertFourBlocks(helper, false);
+            helper.assertValueEqual(stallItems(helper), 1L, "one stall dropped, breaking " + parts[i]);
+            helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(STALL)).inflate(4))
+                    .forEach(ItemEntity::discard);
+            if (i + 1 < parts.length) {
+                place(helper, STALL);
+                stall(helper, STALL).setSpecimen(animal(EntityType.COW, null));
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A stall is not placed while a block of its four is taken, behind it too. */
+    private static void needsRoom(GameTestHelper helper) {
+        ServerPlayer player = RollGameTests.player(helper);
+        BlockPos floor = STALL.below();
+        helper.setBlock(floor, Blocks.STONE);
+        for (BlockPos beside : new BlockPos[]{STALL.north(), STALL.south(), STALL.east(), STALL.west()}) {
+            helper.setBlock(beside.above(), Blocks.STONE);
+        }
+        RollGameTests.use(helper, player, new ItemStack(StallContent.STALL_ITEM.get()), floor);
+        helper.assertBlockPresent(Blocks.AIR, STALL);
+        for (BlockPos beside : new BlockPos[]{STALL.north(), STALL.south(), STALL.east(), STALL.west()}) {
+            helper.setBlock(beside.above(), Blocks.AIR);
+        }
+        RollGameTests.use(helper, player, new ItemStack(StallContent.STALL_ITEM.get()), floor);
+        helper.assertTrue(helper.getBlockState(STALL).is(StallContent.STALL.get()), "placed with room");
+        helper.assertTrue(helper.getBlockState(STALL.above()).is(StallContent.STALL.get()), "with its roof");
+        int backs = 0;
+        for (BlockPos beside : new BlockPos[]{STALL.north(), STALL.south(), STALL.east(), STALL.west()}) {
+            BlockState state = helper.getBlockState(beside);
+            if (state.is(StallContent.STALL.get())) {
+                backs++;
+                helper.assertTrue(state.getValue(StallBlock.BACK), "the block behind is the back");
+                helper.assertTrue(helper.getBlockState(beside.above()).is(StallContent.STALL.get()), "and its roof");
+            }
+        }
+        helper.assertValueEqual(backs, 1, "one back block");
+        helper.succeed();
+    }
+
+    /** A creative player breaking the back's roof takes the whole stall without a drop. */
+    private static void fourBlocksCreative(GameTestHelper helper) {
+        rowWith(helper, animal(EntityType.PIG, null));
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        player.gameMode.destroyBlock(helper.absolutePos(STALL.south().above()));
+        assertFourBlocks(helper, false);
+        helper.assertValueEqual(stallItems(helper), 0L, "no drop in creative");
+        helper.succeed();
+    }
+
+    /** A stall with its other three blocks at {@code pos}, as a player's placing makes it. */
     static void place(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, StallContent.STALL.get());
         BlockPos at = helper.absolutePos(pos);
-        StallBlock.placeRoof(helper.getLevel(), at, helper.getLevel().getBlockState(at));
+        StallBlock.placeRest(helper.getLevel(), at, helper.getLevel().getBlockState(at));
     }
 
     /** A row of one stall at {@link #STALL} holding {@code specimen}, its controller beside the lab tube. */

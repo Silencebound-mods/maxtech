@@ -13,10 +13,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The level's side of a stall row's {@link RackScan}: a stall's lower half is a plot cell, its roof the plot's frame
- * cell and the controller the controller cell, read from block states only (never a chunk load: a cell in an unloaded
- * chunk is {@link RackScan.Cell#UNLOADED}). The forming rule is the soil rack's, with the {@code animals.*} caps.
- * Server thread only.
+ * The level's side of a stall row's {@link RackScan}: a stall's lower front block is a plot cell, the block above it
+ * the plot's frame cell, its back blocks no cell at all, and the controller the controller cell, read from block states
+ * only (never a chunk load: a cell in an unloaded chunk is {@link RackScan.Cell#UNLOADED}). The forming rule is the
+ * soil rack's, with the {@code animals.*} caps. Server thread only.
  */
 public final class StallRows {
     private StallRows() {
@@ -35,6 +35,9 @@ public final class StallRows {
             }
             BlockState state = level.getBlockState(at);
             if (state.getBlock() instanceof StallBlock) {
+                if (!StallBlock.isFront(state)) {
+                    return RackScan.Cell.NONE;
+                }
                 return StallBlock.isLower(state) ? RackScan.Cell.TRAY : RackScan.Cell.FRAME;
             }
             return state.getBlock() instanceof StallRowControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;

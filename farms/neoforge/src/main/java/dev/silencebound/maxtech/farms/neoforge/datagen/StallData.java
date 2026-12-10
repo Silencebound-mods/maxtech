@@ -159,45 +159,53 @@ final class StallData {
     }
 
     /**
-     * The stall row's look (mockup E5, FM6 item 3b), in the mineral vat's casing with mint accents. A stall is two
-     * blocks tall like a soil tray (FM6 item 3e, slim): the lower half a thin hay floor, a half wall on three sides, a
-     * feed trough at the back, four 1 pixel posts and a half gate towards its facing, the aisle, with a lamp strip on
-     * the gate's rail in the stall's state (emissive: mint running, grey idle, amber full); a hay bedding under the
-     * animal's feet; the roof half a casing panel over the posts with a frame rim on the aisle side and a mint light
-     * under it. Neighbouring stalls' walls and panels meet at the block's edge, so a row reads as one stable. The
-     * controller is a casing block with a hay feed band and a lamp strip on each side. All casing is in the solid
-     * layer.
+     * The stall row's look (mockup E5, FM6 item 3b), in the mineral vat's casing with mint accents. A stall is one
+     * block wide, two long and two tall (FM6 item 3e, slim): the lower half a thin hay floor, a half wall on three
+     * sides, a feed trough at the back, four 1 pixel posts and a half gate towards its facing, the aisle, with a lamp
+     * strip on the gate's rail in the stall's state (emissive: mint running, grey idle, amber full); a hay bedding
+     * under the animal's feet; the roof half a casing panel over the posts with a frame rim on the aisle side and a
+     * mint light under it. Neighbouring stalls' walls and panels meet at the block's edge, so a row reads as one
+     * stable. The controller is a casing block with a hay feed band and a lamp strip on each side. All casing is in the
+     * solid layer.
      */
     static void blockModels(BlockStateProvider states) {
         BlockModelBuilder roof = part(states, "stall_roof");
-        roof(roof, 0);
+        roof(roof, 0, 0);
+        BlockModelBuilder backRoof = part(states, "stall_back_roof");
+        backRoof(backRoof, 0, 0);
+        BlockModelBuilder back = part(states, "stall_back_lower");
+        backLower(back, 0, 0);
         BlockModelBuilder off = part(states, "stall_lower");
-        lower(off, 0);
+        lower(off, 0, 0);
         Map<PlotLamp, BlockModelBuilder> lit = new EnumMap<>(PlotLamp.class);
         for (PlotLamp lamp : PlotLamp.values()) {
             if (lamp != PlotLamp.OFF) {
                 BlockModelBuilder model = part(states, "stall_lower_" + lamp.getSerializedName());
-                lower(model, 0);
-                floorLamp(model, lamp);
+                lower(model, 0, 0);
+                floorLamp(model, lamp, 0);
                 lit.put(lamp, model);
             }
         }
         states.getVariantBuilder(StallContent.STALL.get()).forAllStates(state -> {
             Direction facing = state.getValue(StallBlock.FACING);
+            boolean isBack = state.getValue(StallBlock.BACK);
             BlockModelBuilder model;
             if (state.getValue(StallBlock.HALF) == DoubleBlockHalf.LOWER) {
                 PlotLamp lamp = state.getValue(StallBlock.LAMP);
-                model = lamp == PlotLamp.OFF ? off : lit.get(lamp);
+                model = isBack ? back : lamp == PlotLamp.OFF ? off : lit.get(lamp);
             } else {
-                model = roof;
+                model = isBack ? backRoof : roof;
             }
             return ConfiguredModel.builder().modelFile(model).rotationY(((int) facing.toYRot() + 180) % 360).build();
         });
-        // The item: a lone stall as placed, the roof 16 pixels higher.
+        // The item: a lone stall as placed, 2 long and 2 tall, its middle at the model's middle (the display
+        // transforms turn about it): the front and the back 8 pixels either side, the roofs 16 pixels higher.
         BlockModelBuilder item = part(states, "stall");
-        lower(item, 0);
-        floorLamp(item, PlotLamp.IDLE);
-        roof(item, 16);
+        lower(item, 0, -ITEM_SHIFT);
+        floorLamp(item, PlotLamp.IDLE, -ITEM_SHIFT);
+        backLower(item, 0, 16 - ITEM_SHIFT);
+        roof(item, 16, -ITEM_SHIFT);
+        backRoof(item, 16, 16 - ITEM_SHIFT);
         itemDisplay(item);
         states.simpleBlockItem(StallContent.STALL.get(), item);
 
@@ -219,7 +227,7 @@ final class StallData {
             if (lamp != PlotLamp.OFF) {
                 BlockModelBuilder strips = part(states, "stall_row_controller_lamp_" + lamp.getSerializedName());
                 for (Direction side : SIDES) {
-                    lampStrip(strips, side, 4, 3, 5, lamp);
+                    lampStrip(strips, side, 4, 3, 5, lamp, 0);
                 }
                 controllerStates.part().modelFile(strips).addModel().condition(StallRowControllerBlock.LAMP, lamp)
                         .end();
@@ -230,67 +238,106 @@ final class StallData {
 
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private static final float POST = StallLook.WALL;
-    private static final float[][] POSTS = {{0, 0}, {16 - POST, 0}, {0, 16 - POST}, {16 - POST, 16 - POST}};
+
+    /** The item model's shift along z, so the model's middle is the stall's. */
+    private static final float ITEM_SHIFT = 8F;
 
     /**
-     * The lower half, open to the north (mockup S2 and S3): a thin hay floor, three half walls, four slim posts, a
-     * trough at the back and the half gate on the open side, a panel with a rail on top.
+     * The lower front block, open to the north (mockup S2 and S3): a thin hay floor and bedding, two half walls, two
+     * slim posts and the half gate on the open side, a panel with a rail on top. {@code dz} moves it along the stall.
      */
-    private static void lower(BlockModelBuilder model, float dy) {
+    private static void lower(BlockModelBuilder model, float dy, float dz) {
         float f = StallLook.FLOOR;
         float wall = StallLook.WALL;
-        box(model, dy, 0, 0, 0, 16, f, 16, "#casing", "#hay");
-        box(model, dy, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
-        box(model, dy, 0, f, wall, wall, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
-        box(model, dy, 16 - wall, f, wall, 16, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
-        for (float[] post : POSTS) {
-            box(model, dy, post[0], f, post[1], post[0] + POST, 16, post[1] + POST, "#frame", "#frame");
+        box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
+        box(model, dy, dz, 0, f, wall, wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
+        box(model, dy, dz, 16 - wall, f, wall, 16, StallLook.WALL_TOP, 16, "#casing", "#casing");
+        for (float x : new float[]{0, 16 - POST}) {
+            box(model, dy, dz, x, f, 0, x + POST, 16, POST, "#frame", "#frame");
         }
-        box(model, dy, wall, f, 2, 16 - wall, f + StallLook.BEDDING, 15, "#hay", "#hay");
-        box(model, dy, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
-        box(model, dy, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
-        box(model, dy, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH, "#casing", "#casing");
-        box(model, dy, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH,
+        box(model, dy, dz, wall, f, 2, 16 - wall, f + StallLook.BEDDING, 16, "#hay", "#hay");
+        box(model, dy, dz, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH, "#casing",
+                "#casing");
+        box(model, dy, dz, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH,
                 "#frame", "#frame");
     }
 
     /**
-     * The roof half (mockup R3): the posts end under a casing panel, a frame rim hangs on the open side and a mint
-     * light strip, as the soil rack's shelf has, shines down from under the panel.
+     * The lower back block, behind the front: the same floor and bedding, two half walls, the back wall and its posts
+     * and a trough against it.
      */
-    private static void roof(BlockModelBuilder model, float dy) {
-        float bottom = StallLook.ROOF_BOTTOM;
-        for (float[] post : POSTS) {
-            box(model, dy, post[0], 0, post[1], post[0] + POST, bottom, post[1] + POST, "#frame", "#frame");
+    private static void backLower(BlockModelBuilder model, float dy, float dz) {
+        float f = StallLook.FLOOR;
+        float wall = StallLook.WALL;
+        box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
+        box(model, dy, dz, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
+        box(model, dy, dz, 0, f, 0, wall, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
+        box(model, dy, dz, 16 - wall, f, 0, 16, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
+        for (float x : new float[]{0, 16 - POST}) {
+            box(model, dy, dz, x, f, 16 - POST, x + POST, 16, 16, "#frame", "#frame");
         }
-        box(model, dy, 0, bottom, 0, 16, 16, 16, "#casing", "#casing");
-        box(model, dy, 0, bottom - StallLook.RIM_DROP, 0, 16, bottom, StallLook.RIM_DEPTH, "#frame", "#frame");
-        model.element().from(3, dy + bottom - 0.5F, 4).to(13, dy + bottom, 12).shade(false).emissivity(12, 12)
-                .face(Direction.DOWN).texture("#light").end().end();
+        box(model, dy, dz, wall, f, 0, 16 - wall, f + StallLook.BEDDING, 15, "#hay", "#hay");
+        box(model, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
+        box(model, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
+    }
+
+    /**
+     * The roof of the front block (mockup R3): the front posts end under a casing panel, a frame rim hangs on the open
+     * side and a mint light strip, as the soil rack's shelf has, shines down from under the panel.
+     */
+    private static void roof(BlockModelBuilder model, float dy, float dz) {
+        float bottom = StallLook.ROOF_BOTTOM;
+        for (float x : new float[]{0, 16 - POST}) {
+            box(model, dy, dz, x, 0, 0, x + POST, bottom, POST, "#frame", "#frame");
+        }
+        box(model, dy, dz, 0, bottom, 0, 16, 16, 16, "#casing", "#casing");
+        box(model, dy, dz, 0, bottom - StallLook.RIM_DROP, 0, 16, bottom, StallLook.RIM_DEPTH, "#frame", "#frame");
+        light(model, dy, dz);
+    }
+
+    /** The roof of the back block: the back posts under a casing panel, a light strip under it. */
+    private static void backRoof(BlockModelBuilder model, float dy, float dz) {
+        float bottom = StallLook.ROOF_BOTTOM;
+        for (float x : new float[]{0, 16 - POST}) {
+            box(model, dy, dz, x, 0, 16 - POST, x + POST, bottom, 16, "#frame", "#frame");
+        }
+        box(model, dy, dz, 0, bottom, 0, 16, 16, 16, "#casing", "#casing");
+        light(model, dy, dz);
+    }
+
+    private static void light(BlockModelBuilder model, float dy, float dz) {
+        float bottom = StallLook.ROOF_BOTTOM;
+        model.element().from(3, dy + bottom - 0.5F, dz + 4).to(13, dy + bottom, dz + 12).shade(false).emissivity(12, 12)
+                .face(Direction.DOWN).texture("#light").uvs(3, 4, 13, 12).end().end();
     }
 
     /** The lamp strip on the gate rail's front (the open side, north). */
-    private static void floorLamp(BlockModelBuilder model, PlotLamp lamp) {
-        lampStrip(model, Direction.NORTH, 3, StallLook.GATE_PANEL_TOP + 0.25F, StallLook.GATE_TOP - 0.25F, lamp);
+    private static void floorLamp(BlockModelBuilder model, PlotLamp lamp, float dz) {
+        lampStrip(model, Direction.NORTH, 3, StallLook.GATE_PANEL_TOP + 0.25F, StallLook.GATE_TOP - 0.25F, lamp, dz);
     }
 
     /** A lamp strip on {@code side}, {@code inset} pixels from its edges, between {@code y0} and {@code y1}. */
     private static void lampStrip(BlockModelBuilder model, Direction side, float inset, float y0, float y1,
-            PlotLamp lamp) {
+            PlotLamp lamp, float dz) {
         float relief = (float) RackBoxes.LAMP_RELIEF;
         float a = inset;
         float b = 16 - inset;
         int glow = lamp == PlotLamp.IDLE ? 6 : 15;
         ModelBuilder<BlockModelBuilder>.ElementBuilder element = switch (side) {
-            case NORTH -> model.element().from(a, y0, -relief).to(b, y1, 0);
-            case SOUTH -> model.element().from(a, y0, 16).to(b, y1, 16 + relief);
-            case EAST -> model.element().from(16, y0, a).to(16 + relief, y1, b);
-            default -> model.element().from(-relief, y0, a).to(0, y1, b);
+            case NORTH -> model.element().from(a, y0, dz - relief).to(b, y1, dz);
+            case SOUTH -> model.element().from(a, y0, dz + 16).to(b, y1, dz + 16 + relief);
+            case EAST -> model.element().from(16, y0, dz + a).to(16 + relief, y1, dz + b);
+            default -> model.element().from(-relief, y0, dz + a).to(0, y1, dz + b);
         };
         element.shade(false).emissivity(glow, glow);
         for (Direction face : Direction.values()) {
             if (face != side.getOpposite()) {
-                element.face(face).texture("#lamp_" + lamp.getSerializedName()).end();
+                var lampFace = element.face(face).texture("#lamp_" + lamp.getSerializedName());
+                if (dz != 0) {
+                    // A strip moved along the stall would take UVs outside the texture from its position.
+                    lampFace.uvs(0, 0, 16, 16);
+                }
+                lampFace.end();
             }
         }
         element.end();
@@ -298,18 +345,18 @@ final class StallData {
 
     /** Both blocks in the slot, as the soil tray's item shows its two. */
     private static void itemDisplay(BlockModelBuilder model) {
-        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -3.2F, 0).scale(0.4F)
+        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -3.2F, 0).scale(0.3F)
                 .end();
-        model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F, 0).scale(0.18F).end();
-        model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F, 0).scale(0.3F).end();
+        model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F, 0).scale(0.14F).end();
+        model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F, 0).scale(0.22F).end();
         model.transforms().transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0)
-                .translation(0, 1.5F, 0).scale(0.25F).end();
+                .translation(0, 1.5F, 0).scale(0.2F).end();
         model.transforms().transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 45, 0)
-                .translation(0, 1.5F, 0).scale(0.25F).end();
+                .translation(0, 1.5F, 0).scale(0.2F).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0)
-                .translation(0, -0.5F, 0).scale(0.2F).end();
+                .translation(0, -0.5F, 0).scale(0.15F).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0)
-                .translation(0, -0.5F, 0).scale(0.2F).end();
+                .translation(0, -0.5F, 0).scale(0.15F).end();
     }
 
     private static BlockModelBuilder part(BlockStateProvider states, String name) {
@@ -324,13 +371,14 @@ final class StallData {
     }
 
     /**
-     * A box with {@code side} textures and {@code up} on its top, {@code dy} pixels higher, with the UVs it would have
-     * at height 0: a box above the first block would get UVs outside the texture from its position.
+     * A box with {@code side} textures and {@code up} on its top, {@code dy} pixels higher and {@code dz} further along
+     * z, with the UVs it would have in the first block: a box in another block would get UVs outside the texture from
+     * its position.
      */
-    private static void box(BlockModelBuilder model, float dy, float x0, float y0, float z0, float x1, float y1,
-            float z1, String side, String up) {
-        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0 + dy, z0).to(x1, y1 + dy,
-                z1);
+    private static void box(BlockModelBuilder model, float dy, float dz, float x0, float y0, float z0, float x1,
+            float y1, float z1, String side, String up) {
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0 + dy, z0 + dz).to(x1,
+                y1 + dy, z1 + dz);
         for (Direction face : Direction.values()) {
             float[] uv = switch (face) {
                 case NORTH -> new float[]{16 - x1, 16 - y1, 16 - x0, 16 - y0};

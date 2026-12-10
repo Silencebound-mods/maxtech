@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -40,14 +41,16 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The stall ({@link StallBlockEntity}): one stall of a stall row (form E5, owner 2026-12-10), two blocks tall like a
- * soil tray. Placing it places both halves, like a door, and fails while the block above is taken; the lower half
- * ({@link DoubleBlockHalf#LOWER}) holds the stall's block entity and the animal, the upper half its roof. Its open side
- * faces the player who placed it, towards the aisle. Breaking either half breaks both and drops one stall carrying its
- * specimen; a creative player's break drops nothing. Registers no ticker. An animal specimen in hand goes in as the
- * stall's own, sneaking with an empty hand takes it out, and an empty hand shows the stall's status in the action bar.
- * Clients draw the animal in the lower half ({@code StallRenderer}); the outline is the whole block, the animal's room
- * is open to collisions.
+ * The stall ({@link StallBlockEntity}): one stall of a stall row (form E5, owner 2026-12-10), one block wide, two long
+ * (the aisle side, the front, and the back behind it) and two tall: four blocks, as a bed has two and a door two.
+ * Placing it places all four and fails while one of the others is taken; the lower front block
+ * ({@link DoubleBlockHalf#LOWER}, not {@link #BACK}) holds the stall's block entity and is the stall's position, the
+ * three others the animal's room, its roof and the back. Its open side faces the player who placed it, towards the
+ * aisle, and the back stands behind the front. Breaking any block breaks all and drops one stall carrying its specimen;
+ * a creative player's break drops nothing. Registers no ticker. An animal specimen in hand goes in as the stall's own,
+ * sneaking with an empty hand takes it out, and an empty hand shows the stall's status in the action bar. Clients draw
+ * the animal at the middle of the lower blocks ({@code StallRenderer}); the outline is the whole block, the animal's
+ * room is open to collisions. Only the front blocks are cells of the row's scan ({@link StallRows}).
  */
 public final class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     /** Lang key of the action bar line for a specimen that is not an animal. */
@@ -59,6 +62,9 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
     /** The stall's open side, towards the aisle. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** The back half of the stall's length, behind the front block with the gate. */
+    public static final BooleanProperty BACK = BooleanProperty.create("back");
+    private static final VoxelShape FLOOR_ONLY = Block.box(0, 0, 0, 16, StallLook.FLOOR, 16);
     private static final VoxelShape LOWER = Shapes.or(Block.box(0, 0, 0, 16, StallLook.FLOOR, 16), Block.box(
             StallLook.WALL, StallLook.FLOOR, 0, 16 - StallLook.WALL, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH));
     private static final VoxelShape UPPER = Block.box(0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16);
@@ -66,12 +72,12 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     public StallBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(HALF, DoubleBlockHalf.LOWER).setValue(LAMP, PlotLamp.OFF)
-                .setValue(FACING, Direction.NORTH));
+                .setValue(FACING, Direction.NORTH).setValue(BACK, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HALF, LAMP, FACING);
+        builder.add(HALF, LAMP, FACING, BACK);
     }
 
     /** Whether {@code state} is a stall's lower half, with the block entity. */
@@ -79,9 +85,26 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
         return state.getValue(HALF) == DoubleBlockHalf.LOWER;
     }
 
-    /** The stall's position for a block of a stall at {@code pos}: itself, or the half below a roof. */
+    /** Whether {@code state} is a block of the stall's front, the aisle side, not its back. */
+    public static boolean isFront(BlockState state) {
+        return !state.getValue(BACK);
+    }
+
+    /** Whether {@code state} is the stall's lower front block, the one with the block entity. */
+    public static boolean holdsEntity(BlockState state) {
+        return isLower(state) && isFront(state);
+    }
+
+    /**
+     * The stall's position (its lower front block) for a block of a stall at {@code pos}: itself, or the block below a
+     * roof, or the block towards the aisle for a back block.
+     */
     public static BlockPos stallPos(BlockState state, BlockPos pos) {
-        return state.getBlock() instanceof StallBlock && !isLower(state) ? pos.below() : pos;
+        if (!(state.getBlock() instanceof StallBlock)) {
+            return pos;
+        }
+        BlockPos front = isFront(state) ? pos : pos.relative(state.getValue(FACING));
+        return isLower(state) ? front : front.below();
     }
 
     @Override
@@ -93,33 +116,69 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        BlockPos back = pos.relative(facing.getOpposite());
+        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)
+                || !level.getBlockState(back).canBeReplaced(context)
+                || !level.getBlockState(back.above()).canBeReplaced(context)) {
             return null;
         }
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return defaultBlockState().setValue(FACING, facing);
     }
 
-    /** Places the roof on the stall, as a door places its upper half. */
+    /** Places the other three blocks of the stall, as a door places its upper half. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {
-        placeRoof(level, pos, state);
+        placeRest(level, pos, state);
     }
 
-    /** Sets the roof of the stall {@code stall} at {@code pos} on the block above it. */
+    /**
+     * Sets the roof, the back and the back's roof of the stall whose lower front block {@code stall} stands at
+     * {@code pos}.
+     */
     @VisibleForTesting
-    public static void placeRoof(Level level, BlockPos pos, BlockState stall) {
-        level.setBlock(pos.above(), stall.setValue(HALF, DoubleBlockHalf.UPPER).setValue(LAMP, PlotLamp.OFF),
+    public static void placeRest(Level level, BlockPos pos, BlockState stall) {
+        BlockState plain = stall.setValue(LAMP, PlotLamp.OFF);
+        BlockPos back = pos.relative(stall.getValue(FACING).getOpposite());
+        level.setBlock(pos.above(), plain.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+        level.setBlock(back, plain.setValue(BACK, true), Block.UPDATE_ALL);
+        level.setBlock(back.above(), plain.setValue(BACK, true).setValue(HALF, DoubleBlockHalf.UPPER),
                 Block.UPDATE_ALL);
     }
 
-    /** A half whose other half is gone turns to air, as a door's does. */
+    /** The direction from {@code state}'s block to its vertical partner. */
+    private static Direction verticalPartner(BlockState state) {
+        return isLower(state) ? Direction.UP : Direction.DOWN;
+    }
+
+    /** The direction from {@code state}'s block to its partner along the stall. */
+    private static Direction lengthPartner(BlockState state) {
+        Direction facing = state.getValue(FACING);
+        return isFront(state) ? facing.getOpposite() : facing;
+    }
+
+    /**
+     * Whether {@code neighbour} is the partner of {@code state} across the length ({@code vertical} false) or height.
+     */
+    private boolean partnered(BlockState state, BlockState neighbour, boolean vertical) {
+        if (!neighbour.is(this) || neighbour.getValue(FACING) != state.getValue(FACING)) {
+            return false;
+        }
+        return vertical
+                ? isLower(neighbour) != isLower(state) && isFront(neighbour) == isFront(state)
+                : isFront(neighbour) != isFront(state) && isLower(neighbour) == isLower(state);
+    }
+
+    /** A block whose partner is gone turns to air, as a door's half does. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level,
             BlockPos pos, BlockPos neighbourPos) {
-        boolean lower = isLower(state);
-        if (direction == (lower ? Direction.UP : Direction.DOWN)) {
-            return neighbour.is(this) && isLower(neighbour) != lower ? state : Blocks.AIR.defaultBlockState();
+        if (direction == verticalPartner(state)) {
+            return partnered(state, neighbour, true) ? state : Blocks.AIR.defaultBlockState();
+        }
+        if (direction == lengthPartner(state)) {
+            return partnered(state, neighbour, false) ? state : Blocks.AIR.defaultBlockState();
         }
         return state;
     }
@@ -131,7 +190,7 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
 
     @Override
     public @Nullable StallBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return isLower(state) ? new StallBlockEntity(pos, state) : null;
+        return holdsEntity(state) ? new StallBlockEntity(pos, state) : null;
     }
 
     @Override
@@ -146,7 +205,7 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
             CollisionContext context) {
-        return isLower(state) ? LOWER : UPPER;
+        return isLower(state) ? isFront(state) ? LOWER : FLOOR_ONLY : UPPER;
     }
 
     @Override
@@ -195,20 +254,19 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
         super.onPlace(state, level, pos, old, movedByPiston);
         if (!old.is(this)) {
             StallRows.blockChanged(level, pos);
-            // The lower half is placed before its roof, so the partner is checked a tick later; this catches a half
-            // set by a command or a structure, which no neighbour update validates.
+            // The lower front block is placed before the rest, so the partners are checked a tick later; this catches
+            // a block set by a command or a structure, which no neighbour update validates.
             if (!level.isClientSide()) {
                 level.scheduleTick(pos, this, 1);
             }
         }
     }
 
-    /** Removes a half whose partner is missing, without drops, as {@link #updateShape} does. */
+    /** Removes a block whose partner is missing, without drops, as {@link #updateShape} does. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        boolean lower = isLower(state);
-        BlockState other = level.getBlockState(lower ? pos.above() : pos.below());
-        if (!other.is(this) || isLower(other) == lower) {
+        if (!partnered(state, level.getBlockState(pos.relative(verticalPartner(state))), true)
+                || !partnered(state, level.getBlockState(pos.relative(lengthPartner(state))), false)) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
         }
     }
@@ -221,7 +279,7 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
         }
     }
 
-    /** The loot table's stall, carrying its specimen; the loot table gives nothing for the roof. */
+    /** The loot table's stall, carrying its specimen; the loot table gives nothing for the other blocks. */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = super.getDrops(state, params);
@@ -237,17 +295,18 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     }
 
     /**
-     * A creative player breaking the roof takes the stall with it without drops, as vanilla does for a door; breaking
-     * the stall drops nothing already.
+     * A creative player breaking any block but the lower front one takes the stall with it without drops, as vanilla
+     * does for a door; breaking the lower front block drops nothing already.
      */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.getAbilities().instabuild && !isLower(state)) {
-            BlockPos below = pos.below();
-            BlockState stall = level.getBlockState(below);
-            if (stall.is(this) && isLower(stall)) {
-                level.setBlock(below, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, below, Block.getId(stall));
+        if (!level.isClientSide() && player.getAbilities().instabuild && !holdsEntity(state)) {
+            BlockPos stallPos = stallPos(state, pos);
+            BlockState stall = level.getBlockState(stallPos);
+            if (stall.is(this) && holdsEntity(stall)) {
+                level.setBlock(stallPos, Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, stallPos, Block.getId(stall));
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
