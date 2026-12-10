@@ -19,6 +19,9 @@ class StallLookTest {
     private static final float[] COW = {0.75F, 1.5F, 1.56F};
     private static final float[] HORSE = {0.69F, 2.82F, 2.32F};
     private static final float[] SNIFFER = {1.56F, 3.75F, 2.06F};
+    private static final float[] POLAR_BEAR = {1.05F, 2.63F, 1.43F};
+    private static final float[] PANDA = {1.19F, 2.25F, 1.28F};
+    private static final float[] TURTLE = {2.25F, 2.13F, 0.63F};
 
     private static @Nullable StallSize smallest(float[] size) {
         return StallSize.smallestFor(size[0], size[1], size[2]);
@@ -33,6 +36,7 @@ class StallLookTest {
         assertEquals((16 + 14 - 2F) / 16F, StallSize.NORMAL.maxHeight(), 1e-4);
         assertEquals((32 + 14 - 2F) / 16F, StallSize.BIG.maxHeight(), 1e-4);
         assertEquals(15.5F / 16F, StallSize.NORMAL.maxWidth(), 1e-4);
+        assertEquals(31.5F / 16F, StallSize.BIG.maxWidth(), 1e-4);
     }
 
     @Test
@@ -40,7 +44,10 @@ class StallLookTest {
         assertEquals(StallSize.NORMAL, smallest(CHICKEN));
         assertEquals(StallSize.NORMAL, smallest(COW));
         assertEquals(StallSize.BIG, smallest(HORSE));
-        assertNull(smallest(SNIFFER), "too big for any stall");
+        assertNull(smallest(SNIFFER), "3.75 long: too long for any stall");
+        assertNull(smallest(TURTLE), "2.25 wide: too wide for any stall");
+        assertEquals(StallSize.BIG, smallest(POLAR_BEAR), "the polar bear is wider than a block: the two-wide stall");
+        assertEquals(StallSize.BIG, smallest(PANDA));
         assertFalse(StallSize.NORMAL.fits(HORSE[0], HORSE[1], HORSE[2]));
         assertTrue(StallSize.BIG.fits(HORSE[0], HORSE[1], HORSE[2]));
     }
@@ -59,6 +66,31 @@ class StallLookTest {
                 assertTrue(frontPixels >= StallLook.FRONT - 1e-3, "the head stays behind the gate: " + frontPixels);
                 assertTrue(backPixels <= size.length() * 16F + 1e-3, "the rump stays inside: " + backPixels);
             }
+        }
+    }
+
+    @Test
+    void aBigStallIsTwoWideAndTheNormalOneIsNot() {
+        assertEquals(1, StallSize.NORMAL.width());
+        assertEquals(2, StallSize.BIG.width());
+        assertEquals(0F, StallLook.originX(StallSize.NORMAL), 1e-6);
+        assertEquals(-0.5F, StallLook.originX(StallSize.BIG), 1e-6,
+                "a wide stall's middle is the seam between its blocks");
+    }
+
+    @Test
+    void aModelIsCentredByItsBoundsInTheStall() {
+        // Bounds as the renderer measures them (an asymmetric one too, like a mooshroom's head mushroom): the centre of
+        // the bounds, not the origin of the entity, ends up in the stall's middle.
+        float[][] bounds = {{-0.25F, 0.25F, -0.4F, 0.35F}, {-0.34F, 0.34F, -0.75F, 0.75F}, {-0.8F, 0.8F, -0.6F, 1.9F},
+                {-0.35F, 0.35F, -1.2F, 1.2F}};
+        for (float[] b : bounds) {
+            StallSize size = b[3] - b[2] > StallSize.NORMAL.maxLength() ? StallSize.BIG : StallSize.NORMAL;
+            float[] along = StallLook.alongStall(size, b[2], b[3]);
+            float[] across = StallLook.acrossStall(size, b[0], b[1]);
+            assertEquals(size.length() / 2F, (along[0] + along[1]) / 2F, 1e-3, "along");
+            assertEquals(b[3] - b[2], along[1] - along[0], 1e-4, "the size is kept");
+            assertEquals(size.width() / 2F, (across[0] + across[1]) / 2F, 1e-3, "across");
         }
     }
 

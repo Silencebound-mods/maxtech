@@ -71,7 +71,8 @@ class StallModelTest {
             assertInside("stall_row_controller_lamp_" + lamp, 16, RELIEF);
         }
         assertInside("stall", 32, -8, 24, RELIEF);
-        for (String bigCell : new String[]{"front_mid", "mid_lower", "mid_roof", "back_mid"}) {
+        for (String bigCell : new String[]{"front_mid_side0", "front_mid_side1", "mid_lower_side0", "mid_lower_side1",
+                "mid_roof_side0", "mid_roof_side1", "back_mid_side0", "back_mid_side1"}) {
             assertInside("stall_" + bigCell, 16, 0);
         }
         assertInside("stall_row_controller", 16, RELIEF);
@@ -259,26 +260,47 @@ class StallModelTest {
     }
 
     @Test
-    void theBigItemHoldsTheWholeStallThreeLongAndThreeTall() throws IOException {
-        double minZ = 99;
-        double maxZ = -99;
-        double minY = 99;
-        double maxY = -99;
+    void theBigItemHoldsTheWholeStallTwoWideThreeLongAndThreeTall() throws IOException {
+        double[] min = {99, 99, 99};
+        double[] max = {-99, -99, -99};
         for (JsonElement element : model("big_stall").getAsJsonArray("elements")) {
             double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
             double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
-            assertTrue(from[1] >= -16 && to[1] <= 32 && from[2] >= -16 && to[2] <= 32, "inside the model range");
-            if (to[2] - from[2] > 0.5) {
-                minZ = Math.min(minZ, from[2]);
-                maxZ = Math.max(maxZ, to[2]);
-            }
-            if (to[1] - from[1] > 0.5) {
-                minY = Math.min(minY, from[1]);
-                maxY = Math.max(maxY, to[1]);
+            for (int axis = 0; axis < 3; axis++) {
+                assertTrue(from[axis] >= -16 && to[axis] <= 32, "inside the model range");
+                if (to[axis] - from[axis] > 0.5) {
+                    min[axis] = Math.min(min[axis], from[axis]);
+                    max[axis] = Math.max(max[axis], to[axis]);
+                }
             }
         }
-        assertEquals(StallSize.BIG.length() * 16, maxZ - minZ, "three blocks long");
-        assertEquals(StallSize.BIG.height() * 16, maxY - minY, "three blocks tall");
+        assertEquals(StallSize.BIG.width() * 16, max[0] - min[0], "two blocks wide");
+        assertEquals(StallSize.BIG.height() * 16, max[1] - min[1], "three blocks tall");
+        assertEquals(StallSize.BIG.length() * 16, max[2] - min[2], "three blocks long");
+    }
+
+    @Test
+    void aWideStallsColumnsHaveWallsAndPostsOnTheirOuterEdgesOnly() throws IOException {
+        // Side 0 (the stall's own block, x 0 to 16 of the unturned stall) has its outer edge at x 16, side 1's is at 0.
+        for (String name : new String[]{"stall_lower_side0", "stall_lower_side1"}) {
+            boolean side0 = name.endsWith("side0");
+            for (JsonElement element : model(name).getAsJsonArray("elements")) {
+                double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+                double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+                if (to[1] > StallLook.WALL_TOP - 0.01 && to[1] <= StallLook.WALL_TOP + 0.01 && to[2] - from[2] > 2) {
+                    // A half wall: at the outer edge only.
+                    assertTrue(side0 ? from[0] >= 15 - 1e-6 : to[0] <= 1 + 1e-6, name + " wall at " + from[0]);
+                }
+            }
+        }
+        // The gate runs on across the seam: its inner end is the block's edge.
+        boolean reachesSeam = false;
+        for (JsonElement element : model("stall_lower_side0").getAsJsonArray("elements")) {
+            double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
+            double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
+            reachesSeam |= from[0] == 0 && to[1] == StallLook.GATE_TOP && from[2] == 0;
+        }
+        assertTrue(reachesSeam, "the rail of side 0 reaches the seam");
     }
 
     @Test
@@ -286,7 +308,7 @@ class StallModelTest {
         // The block between the floor and the roof, between the front and the back, has no part: the animal's room.
         assertFalse(model("stall_mid_mid").has("elements"), "nothing in the open middle");
         // The block between the front and the back at the floor has the half walls and no posts.
-        for (JsonElement element : model("stall_mid_lower").getAsJsonArray("elements")) {
+        for (JsonElement element : model("stall_mid_lower_side0").getAsJsonArray("elements")) {
             double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
             double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
             assertFalse(to[1] > 8.01 && to[2] - from[2] < 15.99, "no post in the middle: " + from[2] + ".." + to[2]);

@@ -121,7 +121,8 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             // The block's model turns clockwise by the facing's angle (north is the unturned open side).
             pose.translate(0.5F, FEET, 0.5F);
             pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
-            pose.translate(0F, 0F, view.spotZ);
+            // A wide stall's middle is the seam between its columns: the second column is at -x of the unturned stall.
+            pose.translate(StallLook.originX(stall.size()), 0F, view.spotZ);
             // The animal faces the aisle (north of the unturned stall), its front behind the gate.
             pose.mulPose(Axis.YP.rotationDegrees(180F));
             pose.translate(-view.centreX, -view.floorY, -view.centreZ);
@@ -179,16 +180,16 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         return FarmsClientConfig.stallAnimalDistance();
     }
 
-    /** The animal stands in the floor blocks; the box is the whole stall, its front column and the blocks behind. */
+    /** The animal stands in the floor blocks; the box is the whole stall: its columns, the blocks behind and above. */
     @Override
     public AABB getRenderBoundingBox(StallBlockEntity stall) {
         BlockPos pos = stall.getBlockPos();
         StallSize size = stall.size();
-        BlockPos back = pos.relative(stall.getBlockState().getValue(StallBlock.FACING).getOpposite(),
-                size.length() - 1);
-        return new AABB(Math.min(pos.getX(), back.getX()), pos.getY(), Math.min(pos.getZ(), back.getZ()),
-                Math.max(pos.getX(), back.getX()) + 1, pos.getY() + size.height(),
-                Math.max(pos.getZ(), back.getZ()) + 1);
+        Direction facing = stall.getBlockState().getValue(StallBlock.FACING);
+        BlockPos far = pos.relative(facing.getOpposite(), size.length() - 1).relative(StallBlock.sideStep(facing),
+                size.width() - 1);
+        return new AABB(Math.min(pos.getX(), far.getX()), pos.getY(), Math.min(pos.getZ(), far.getZ()),
+                Math.max(pos.getX(), far.getX()) + 1, pos.getY() + size.height(), Math.max(pos.getZ(), far.getZ()) + 1);
     }
 
     /** Registers the renderer and counts frames for the row cap. Client only. */

@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import dev.silencebound.maxtech.farms.neoforge.datagen.StallData;
+import dev.silencebound.maxtech.farms.stall.StallLook;
 import dev.silencebound.maxtech.farms.stall.StallSize;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -46,8 +48,8 @@ import org.junit.jupiter.api.Test;
 class StallModelFitTest {
     private static final float RENDER_RAISE = 1.501F;
 
-    /** A model's box in blocks: width across, length along (the way it faces) and height. */
-    record Size(String name, float width, float length, float height) {
+    /** A model's box in blocks: width across, length along (the way it faces) and height, and its bounds. */
+    record Size(String name, float width, float length, float height, float minX, float maxX, float minZ, float maxZ) {
         @Nullable
         StallSize smallest() {
             return StallSize.smallestFor(width, length, height);
@@ -89,7 +91,74 @@ class StallModelFitTest {
                 }
             });
         }
-        return new Size(name, max[0] - min[0], max[2] - min[2], max[1] - min[1]);
+        return size(name, min, max);
+    }
+
+    private static Size size(String name, float[] min, float[] max) {
+        return new Size(name, max[0] - min[0], max[2] - min[2], max[1] - min[1], min[0], max[0], min[2], max[2]);
+    }
+
+    private static void include(float[] min, float[] max, float entityScale, Vector3f corner) {
+        // The renderer mirrors x and y and lifts the model by 1.501 blocks.
+        float[] at = {-corner.x * entityScale, (RENDER_RAISE - corner.y) * entityScale, corner.z * entityScale};
+        for (int axis = 0; axis < 3; axis++) {
+            min[axis] = Math.min(min[axis], at[axis]);
+            max[axis] = Math.max(max[axis], at[axis]);
+        }
+    }
+
+    /**
+     * The mooshroom: the cow's model and the three mushrooms its layer draws (two on the back, one on the head), each
+     * the part of a cross model that shows (the lower half of a block: the mushroom texture covers its pixel rows 8 to
+     * 15), placed as {@code MushroomCowMushroomLayer} places them.
+     */
+    private static Size mooshroom() {
+        float[] min = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY};
+        float[] max = {Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+        ModelPart root = CowModel.createBodyLayer().bakeRoot();
+        root.visit(new PoseStack(), (last, path, index, cube) -> {
+            Vector3f corner = new Vector3f();
+            for (float x : new float[]{cube.minX, cube.maxX}) {
+                for (float y : new float[]{cube.minY, cube.maxY}) {
+                    for (float z : new float[]{cube.minZ, cube.maxZ}) {
+                        last.pose().transformPosition(x / 16F, y / 16F, z / 16F, corner);
+                        include(min, max, 1F, corner);
+                    }
+                }
+            }
+        });
+        for (int mushroom = 0; mushroom < 3; mushroom++) {
+            PoseStack pose = new PoseStack();
+            switch (mushroom) {
+                case 0 -> {
+                    pose.translate(0.2F, -0.35F, 0.5F);
+                    pose.mulPose(Axis.YP.rotationDegrees(-48F));
+                }
+                case 1 -> {
+                    pose.translate(0.2F, -0.35F, 0.5F);
+                    pose.mulPose(Axis.YP.rotationDegrees(42F));
+                    pose.translate(0.1F, 0F, -0.6F);
+                    pose.mulPose(Axis.YP.rotationDegrees(-48F));
+                }
+                default -> {
+                    root.getChild("head").translateAndRotate(pose);
+                    pose.translate(0F, -0.7F, -0.2F);
+                    pose.mulPose(Axis.YP.rotationDegrees(-78F));
+                }
+            }
+            pose.scale(-1F, -1F, 1F);
+            pose.translate(-0.5F, -0.5F, -0.5F);
+            Vector3f corner = new Vector3f();
+            for (float x : new float[]{0F, 1F}) {
+                for (float y : new float[]{0F, 0.5F}) {
+                    for (float z : new float[]{0F, 1F}) {
+                        pose.last().pose().transformPosition(x, y, z, corner);
+                        include(min, max, 1F, corner);
+                    }
+                }
+            }
+        }
+        return size("mooshroom", min, max);
     }
 
     private static List<Size> vanilla() {
@@ -99,7 +168,7 @@ class StallModelFitTest {
         sizes.add(measure("pig", 1F, PigModel.createBodyLayer(CubeDeformation.NONE)));
         sizes.add(measure("sheep", 1F, SheepModel.createBodyLayer(), SheepFurModel.createFurLayer()));
         sizes.add(measure("cow", 1F, CowModel.createBodyLayer()));
-        sizes.add(measure("mooshroom", 1F, CowModel.createBodyLayer()));
+        sizes.add(mooshroom());
         sizes.add(measure("goat", 1F, GoatModel.createBodyLayer()));
         sizes.add(measure("horse", 1.1F,
                 LayerDefinition.create(HorseModel.createBodyMesh(CubeDeformation.NONE), 64, 64)));
@@ -152,6 +221,47 @@ class StallModelFitTest {
             }
         }
         assertTrue(big >= 3, "the horse, the camel and the llama are measured");
+    }
+
+    @Test
+    void everyAnimalIsCentredInItsStall() {
+        for (Size size : vanilla()) {
+            StallSize stall = size.smallest();
+            if (stall == null) {
+                continue;
+            }
+            float[] along = StallLook.alongStall(stall, size.minZ(), size.maxZ());
+            float[] across = StallLook.acrossStall(stall, size.minX(), size.maxX());
+            // Dead centre, except an animal so long that centred its head would reach the gate's rail: then its head
+            // stands just behind the rail.
+            float middle = (along[0] + along[1]) / 2F;
+            if (stall.length() / 2F - size.length() / 2F >= StallLook.FRONT / 16F) {
+                assertEquals(stall.length() / 2F, middle, 0.01, "centred along the stall: " + size);
+            } else {
+                assertEquals(StallLook.FRONT / 16F, along[0], 0.01, "head just behind the rail: " + size);
+            }
+            assertEquals(stall.width() / 2F, (across[0] + across[1]) / 2F, 0.02, "centred across: " + size);
+            assertTrue(along[0] * 16F >= StallLook.FRONT - 0.01F, "head behind the gate: " + size);
+            assertTrue(along[1] <= stall.length() + 0.001F, "rump inside the back wall: " + size);
+            assertTrue(across[0] >= -0.001F && across[1] <= stall.width() + 0.001F, "inside the walls: " + size);
+        }
+    }
+
+    @Test
+    void theMooshroomsMushroomsStayUnderTheRoof() {
+        Size mooshroom = size("mooshroom");
+        assertEquals(StallSize.BIG, mooshroom.smallest(), "with its mushrooms it needs the big stall: " + mooshroom);
+        assertTrue(mooshroom.height() <= StallSize.BIG.maxHeight(), "under the big roof: " + mooshroom);
+        assertTrue(mooshroom.height() > StallSize.NORMAL.maxHeight(), "and into the normal one's: " + mooshroom);
+    }
+
+    private static Size size(String name) {
+        for (Size size : vanilla()) {
+            if (size.name().equals(name)) {
+                return size;
+            }
+        }
+        throw new AssertionError(name);
     }
 
     @Test

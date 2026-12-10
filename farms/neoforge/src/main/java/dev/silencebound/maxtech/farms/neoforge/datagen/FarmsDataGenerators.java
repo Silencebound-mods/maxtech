@@ -141,13 +141,16 @@ final class FarmsDataGenerators {
             for (StallBlock stall : List.of(StallContent.STALL.get(), StallContent.BIG_STALL.get())) {
                 IntegerProperty depth = stall instanceof BigStallBlock ? StallBlock.BIG_DEPTH : StallBlock.DEPTH;
                 IntegerProperty level = stall instanceof BigStallBlock ? StallBlock.BIG_LEVEL : StallBlock.LEVEL;
+                StatePropertiesPredicate.Builder own = StatePropertiesPredicate.Builder.properties()
+                        .hasProperty(depth, 0).hasProperty(level, 0);
+                if (stall instanceof BigStallBlock) {
+                    own.hasProperty(StallBlock.SIDE, 0);
+                }
                 add(stall,
                         LootTable.lootTable()
                                 .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                                        .add(LootItem.lootTableItem(stall)
-                                                .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(stall)
-                                                        .setProperties(StatePropertiesPredicate.Builder.properties()
-                                                                .hasProperty(depth, 0).hasProperty(level, 0))))));
+                                        .add(LootItem.lootTableItem(stall).when(LootItemBlockStatePropertyCondition
+                                                .hasBlockStateProperties(stall).setProperties(own)))));
             }
             add(StallContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(StallContent.CONTROLLER.get()))));

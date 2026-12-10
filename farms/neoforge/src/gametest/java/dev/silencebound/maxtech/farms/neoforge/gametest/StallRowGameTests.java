@@ -627,18 +627,23 @@ public final class StallRowGameTests {
         helper.succeed();
     }
 
-    /** The nine blocks of a big stall at {@link #STALL} (facing north), the front floor block first. */
+    /**
+     * The eighteen blocks of a big stall at {@link #STALL} (facing north), the front floor block first: three long,
+     * three tall, and the second column to the west.
+     */
     private static BlockPos[] bigParts() {
-        BlockPos[] parts = new BlockPos[9];
-        for (int depth = 0; depth < 3; depth++) {
-            for (int up = 0; up < 3; up++) {
-                parts[depth * 3 + up] = STALL.south(depth).above(up);
+        BlockPos[] parts = new BlockPos[18];
+        for (int side = 0; side < 2; side++) {
+            for (int depth = 0; depth < 3; depth++) {
+                for (int up = 0; up < 3; up++) {
+                    parts[side * 9 + depth * 3 + up] = STALL.south(depth).above(up).west(side);
+                }
             }
         }
         return parts;
     }
 
-    /** A big stall is nine blocks that break as one: one big stall dropped, whichever block breaks. */
+    /** A big stall is eighteen blocks (two wide) that break as one: one big stall dropped, whichever block breaks. */
     private static void bigStallBlocks(GameTestHelper helper) {
         BlockPos stall = helper.absolutePos(STALL);
         BlockPos[] parts = bigParts();
@@ -650,8 +655,11 @@ public final class StallRowGameTests {
                 helper.assertTrue(StallBlock.stallPos(state, helper.absolutePos(part)).equals(stall),
                         "the stall's position from " + part);
                 helper.assertTrue(StallBlock.holdsEntity(state) == part.equals(STALL), "only the front floor holds it");
+                helper.assertValueEqual(StallBlock.side(state), part.getX() == STALL.getX() ? 0 : 1,
+                        "the second column is to the west: " + part);
             }
             helper.assertValueEqual(StallBlock.sizeOf(helper.getBlockState(STALL)), StallSize.BIG, "its size");
+            helper.assertValueEqual(StallSize.BIG.width(), 2, "two wide");
             stall(helper, STALL).setSpecimen(animal(EntityType.HORSE, null));
             helper.getLevel().destroyBlock(helper.absolutePos(parts[round]), true);
             for (BlockPos part : parts) {
@@ -666,15 +674,15 @@ public final class StallRowGameTests {
         helper.succeed();
     }
 
-    /** A big stall is not placed while any block of its nine is taken. */
+    /** A big stall is not placed while any block of its eighteen is taken, in the second column too. */
     private static void bigStallNeedsRoom(GameTestHelper helper) {
         ServerPlayer player = RollGameTests.player(helper);
         BlockPos floor = STALL.below();
         helper.setBlock(floor, Blocks.STONE);
-        helper.setBlock(STALL.south(2).above(2), Blocks.STONE);
+        helper.setBlock(STALL.south(2).above(2).west(), Blocks.STONE);
         RollGameTests.use(helper, player, new ItemStack(StallContent.BIG_STALL_ITEM.get()), floor);
         helper.assertBlockPresent(Blocks.AIR, STALL);
-        helper.setBlock(STALL.south(2).above(2), Blocks.AIR);
+        helper.setBlock(STALL.south(2).above(2).west(), Blocks.AIR);
         RollGameTests.use(helper, player, new ItemStack(StallContent.BIG_STALL_ITEM.get()), floor);
         for (BlockPos part : bigParts()) {
             helper.assertTrue(helper.getBlockState(part).is(StallContent.BIG_STALL.get()), "placed with room: " + part);
@@ -686,7 +694,9 @@ public final class StallRowGameTests {
     private static void mixedRow(GameTestHelper helper) {
         helper.setBlock(CONTROLLER, StallContent.CONTROLLER.get());
         place(helper, STALL);
-        BlockPos big = STALL.east();
+        // The big stall's own block is two to the east; its second column, to the west of it, is next to the normal
+        // one.
+        BlockPos big = STALL.east(2);
         placeBig(helper, big);
         StallRowControllerBlockEntity row = controller(helper, CONTROLLER);
         helper.assertValueEqual(row.result(), RackScan.Result.FORMED, "formed");
@@ -715,15 +725,20 @@ public final class StallRowGameTests {
         helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(STALL)).inflate(6))
                 .forEach(ItemEntity::discard);
         placeBig(helper, STALL);
-        for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.CAMEL, EntityType.LLAMA}) {
+        for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.CAMEL, EntityType.LLAMA,
+                EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.MOOSHROOM}) {
             helper.assertTrue(StallBlockEntity.refusal(animal(big, null), StallSize.BIG) == null,
                     "the big stall takes " + big);
         }
-        RollGameTests.use(helper, player, animal(EntityType.HORSE, null), STALL);
-        helper.assertTrue(!stall(helper, STALL).specimen().isEmpty(), "the big stall takes the horse");
-        stall(helper, STALL).take();
-        for (EntityType<?> none : new EntityType<?>[]{EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.SNIFFER,
-                EntityType.TURTLE}) {
+        for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.POLAR_BEAR, EntityType.PANDA,
+                EntityType.MOOSHROOM}) {
+            RollGameTests.use(helper, player, animal(big, null), STALL);
+            helper.assertTrue(!stall(helper, STALL).specimen().isEmpty(), "the big stall takes the " + big);
+            stall(helper, STALL).take();
+            helper.assertValueEqual(StallBlockEntity.refusal(animal(big, null), StallSize.NORMAL),
+                    StallBlock.NEEDS_BIG_KEY, "the normal stall sends the " + big + " to the big one");
+        }
+        for (EntityType<?> none : new EntityType<?>[]{EntityType.SNIFFER, EntityType.TURTLE}) {
             RollGameTests.use(helper, player, animal(none, null), STALL);
             helper.assertTrue(stall(helper, STALL).specimen().isEmpty(), "the big stall refuses " + none);
             helper.assertValueEqual(StallBlockEntity.refusal(animal(none, null), StallSize.BIG), StallBlock.TOO_BIG_KEY,

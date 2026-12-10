@@ -98,6 +98,12 @@ final class StallHologramRenderer extends RackHologramRenderer<StallRowControlle
     }
 
     @Override
+    float plotShift(Level level, long pos) {
+        BlockState state = level.getBlockState(BlockPos.of(pos));
+        return state.getBlock() instanceof StallBlock ? (StallBlock.sizeOf(state).width() - 1) * 0.5F : 0F;
+    }
+
+    @Override
     float plotFront() {
         return StallLook.SIGN_FRONT;
     }

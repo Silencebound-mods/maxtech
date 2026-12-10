@@ -57,11 +57,75 @@
       "from": [
         0,
         1,
-        0
+        1
       ],
       "to": [
         1,
         8,
+        16
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        },
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        }
+      },
+      "from": [
+        0,
+        1,
+        0
+      ],
+      "to": [
+        1,
+        16,
+        1
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#hay"
+        },
+        "east": {
+          "texture": "#hay"
+        },
+        "north": {
+          "texture": "#hay"
+        },
+        "south": {
+          "texture": "#hay"
+        },
+        "up": {
+          "texture": "#hay"
+        },
+        "west": {
+          "texture": "#hay"
+        }
+      },
+      "from": [
+        1,
+        1,
+        2
+      ],
+      "to": [
+        16,
+        2,
         16
       ]
     },
@@ -87,46 +151,46 @@
         }
       },
       "from": [
-        15,
         1,
+        2,
         0
       ],
       "to": [
         16,
         8,
-        16
+        1.5
       ]
     },
     {
       "faces": {
         "down": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "east": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "north": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "south": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "up": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "west": {
-          "texture": "#hay"
+          "texture": "#frame"
         }
       },
       "from": [
         1,
-        1,
+        8,
         0
       ],
       "to": [
-        15,
-        2,
-        16
+        16,
+        9.5,
+        2
       ]
     }
   ],

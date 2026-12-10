@@ -40,17 +40,19 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The stall ({@link StallBlockEntity}): one stall of a stall row (form E5, owner 2026-12-10), one block wide and
- * {@link StallSize#length} long and tall: the normal stall four blocks (two long, two tall), the big one
- * ({@link BigStallBlock}) nine more. A block is one {@link #depthProperty depth} (0 the front, the aisle side, then the
- * blocks behind it) at one {@link #levelProperty level} (0 the floor, the highest the roof). Placing it places them all
- * and fails while one is taken; the front block at the floor holds the stall's block entity and is the stall's
- * position. Its open side faces the player who placed it, towards the aisle. Breaking any block breaks all and drops
- * one stall carrying its specimen; a creative player's break drops nothing. Registers no ticker. An animal specimen in
- * hand goes in as the stall's own, sneaking with an empty hand takes it out, and an empty hand shows the stall's status
- * in the action bar. Clients draw the animal at the middle of the floor blocks ({@code StallRenderer}); the outline is
- * the whole block, the animal's room is open to collisions. Only the blocks of the front column are cells of the row's
- * scan ({@link StallRows}).
+ * The stall ({@link StallBlockEntity}): one stall of a stall row (form E5, owner 2026-12-10), {@link StallSize#width}
+ * wide and {@link StallSize#length} long and {@link StallSize#height} tall: the normal stall four blocks (one wide, two
+ * long, two tall), the big one ({@link BigStallBlock}) eighteen (two wide). A block is one {@link #depthProperty depth}
+ * (0 the front, the aisle side, then the blocks behind it) at one {@link #levelProperty level} (0 the floor, the
+ * highest the roof) at one {@link #side} (0 the stall's position, 1 the block beside it, to the left of the aisle's
+ * view of the stall). Placing it places them all and fails while one is taken; the front block at the floor and side 0
+ * holds the stall's block entity and is the stall's position. Its open side faces the player who placed it, towards the
+ * aisle. Breaking any block breaks all and drops one stall carrying its specimen; a creative player's break drops
+ * nothing. Registers no ticker. An animal specimen in hand goes in as the stall's own, sneaking with an empty hand
+ * takes it out, and an empty hand shows the stall's status in the action bar. Clients draw the animal at the middle of
+ * the floor blocks ({@code StallRenderer}); the outline is the whole block, the animal's room is open to collisions.
+ * Only the blocks of the front column are cells of the row's scan ({@link StallRows}); a wide stall's second front
+ * column is filler cells.
  */
 public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     /** Lang key of the action bar line for a specimen that is not an animal. */
@@ -76,20 +78,71 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     public static final IntegerProperty BIG_DEPTH = IntegerProperty.create("depth", 0, 2);
     /** The block's height in the stall of {@link StallSize#BIG}: 0 the floor, 2 the roof. */
     public static final IntegerProperty BIG_LEVEL = IntegerProperty.create("level", 0, 2);
+    /** The block's place across a wide stall: 0 the stall's own block, 1 the block beside it. */
+    public static final IntegerProperty SIDE = IntegerProperty.create("side", 0, 1);
     private static final VoxelShape FLOOR_ONLY = Block.box(0, 0, 0, 16, StallLook.FLOOR, 16);
-    private static final VoxelShape LOWER = Shapes.or(Block.box(0, 0, 0, 16, StallLook.FLOOR, 16), Block.box(
-            StallLook.WALL, StallLook.FLOOR, 0, 16 - StallLook.WALL, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH));
+    /** The floor with the gate, by facing (2D data value) and place across the stall: alone, side 0, side 1. */
+    private static final VoxelShape[][] LOWER = new VoxelShape[4][3];
     private static final VoxelShape UPPER = Block.box(0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16);
+
+    static {
+        // The gate's box is made facing north (the open side at z 0), then turned clockwise to each facing. Side 0 of a
+        // wide stall has its inner end at x 0 and side 1 at x 16: the gate runs on across the seam.
+        float[][] ends = {{StallLook.WALL, 16 - StallLook.WALL}, {0, 16 - StallLook.WALL}, {StallLook.WALL, 16}};
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            int turns = (facing.get2DDataValue() + 2) % 4;
+            for (int place = 0; place < 3; place++) {
+                LOWER[facing.get2DDataValue()][place] = Shapes.or(FLOOR_ONLY, turned(ends[place][0], StallLook.FLOOR, 0,
+                        ends[place][1], StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH, turns));
+            }
+        }
+    }
+
+    /** The box turned {@code turns} quarter turns clockwise about the block's middle, seen from above. */
+    private static VoxelShape turned(float x0, float y0, float z0, float x1, float y1, float z1, int turns) {
+        float ax = x0;
+        float az = z0;
+        float bx = x1;
+        float bz = z1;
+        for (int i = 0; i < turns; i++) {
+            float nx0 = 16 - bz;
+            float nx1 = 16 - az;
+            float nz0 = ax;
+            float nz1 = bx;
+            ax = nx0;
+            bx = nx1;
+            az = nz0;
+            bz = nz1;
+        }
+        return Block.box(ax, y0, az, bx, y1, bz);
+    }
 
     public StallBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(LAMP, PlotLamp.OFF).setValue(FACING, Direction.NORTH)
-                .setValue(depthProperty(), 0).setValue(levelProperty(), 0));
+        BlockState state = stateDefinition.any().setValue(LAMP, PlotLamp.OFF).setValue(FACING, Direction.NORTH)
+                .setValue(depthProperty(), 0).setValue(levelProperty(), 0);
+        IntegerProperty side = sideProperty();
+        registerDefaultState(side == null ? state : state.setValue(side, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(LAMP, FACING, depthProperty(), levelProperty());
+        IntegerProperty side = sideProperty();
+        if (side != null) {
+            builder.add(side);
+        }
+    }
+
+    /** The property holding a block's place across a wide stall, null for a stall one block wide. */
+    protected @Nullable IntegerProperty sideProperty() {
+        return null;
+    }
+
+    /** The place of {@code state}'s block across its stall: 0 the stall's own column. */
+    public static int side(BlockState state) {
+        IntegerProperty side = ((StallBlock) state.getBlock()).sideProperty();
+        return side == null ? 0 : state.getValue(side);
     }
 
     /** The size of this stall. */
@@ -134,7 +187,12 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
 
     /** Whether {@code state} is the stall's front block at the floor, the one with the block entity. */
     public static boolean holdsEntity(BlockState state) {
-        return isLower(state) && isFront(state);
+        return isLower(state) && isFront(state) && side(state) == 0;
+    }
+
+    /** The direction from a stall's own column to the one beside it, for a stall facing {@code facing}. */
+    public static Direction sideStep(Direction facing) {
+        return facing.getCounterClockWise();
     }
 
     /**
@@ -145,7 +203,9 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
         if (!(state.getBlock() instanceof StallBlock)) {
             return pos;
         }
-        return pos.relative(state.getValue(FACING), depth(state)).below(level(state));
+        Direction facing = state.getValue(FACING);
+        return pos.relative(facing, depth(state)).relative(sideStep(facing).getOpposite(), side(state))
+                .below(level(state));
     }
 
     @Override
@@ -154,10 +214,11 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     }
 
     /**
-     * The position of the block at {@code depth} and {@code level} of the stall whose floor front block is {@code pos}.
+     * The position of the block at {@code depth}, {@code level} and {@code side} of the stall whose floor front block
+     * is {@code pos}.
      */
-    private static BlockPos partPos(BlockPos pos, Direction facing, int depth, int level) {
-        return pos.relative(facing.getOpposite(), depth).above(level);
+    private static BlockPos partPos(BlockPos pos, Direction facing, int depth, int level, int side) {
+        return pos.relative(facing.getOpposite(), depth).relative(sideStep(facing), side).above(level);
     }
 
     @Override
@@ -169,10 +230,12 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
         if (pos.getY() + size.height() > level.getMaxBuildHeight()) {
             return null;
         }
-        for (int depth = 0; depth < size.length(); depth++) {
-            for (int up = 0; up < size.height(); up++) {
-                if (!level.getBlockState(partPos(pos, facing, depth, up)).canBeReplaced(context)) {
-                    return null;
+        for (int side = 0; side < size.width(); side++) {
+            for (int depth = 0; depth < size.length(); depth++) {
+                for (int up = 0; up < size.height(); up++) {
+                    if (!level.getBlockState(partPos(pos, facing, depth, up, side)).canBeReplaced(context)) {
+                        return null;
+                    }
                 }
             }
         }
@@ -194,12 +257,16 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
         StallBlock block = (StallBlock) stall.getBlock();
         BlockState plain = stall.setValue(LAMP, PlotLamp.OFF);
         Direction facing = stall.getValue(FACING);
-        for (int depth = 0; depth < block.size().length(); depth++) {
-            for (int up = 0; up < block.size().height(); up++) {
-                if (depth > 0 || up > 0) {
-                    level.setBlock(partPos(pos, facing, depth, up),
-                            plain.setValue(block.depthProperty(), depth).setValue(block.levelProperty(), up),
-                            Block.UPDATE_ALL);
+        IntegerProperty sideProperty = block.sideProperty();
+        for (int side = 0; side < block.size().width(); side++) {
+            for (int depth = 0; depth < block.size().length(); depth++) {
+                for (int up = 0; up < block.size().height(); up++) {
+                    if (depth > 0 || up > 0 || side > 0) {
+                        BlockState part = plain.setValue(block.depthProperty(), depth).setValue(block.levelProperty(),
+                                up);
+                        level.setBlock(partPos(pos, facing, depth, up, side),
+                                sideProperty == null ? part : part.setValue(sideProperty, side), Block.UPDATE_ALL);
+                    }
                 }
             }
         }
@@ -207,17 +274,29 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
 
     /**
      * Whether the neighbour of {@code state}'s block in {@code direction} is the block it needs there: the block next
-     * towards the front, the next towards the back, above or below (of the same stall), as far as the stall goes that
-     * way. A direction the stall does not continue in needs nothing.
+     * towards the front, the next towards the back, above, below or across (of the same stall), as far as the stall
+     * goes that way. A direction the stall does not continue in needs nothing.
      */
     private boolean partnered(BlockState state, Direction direction, BlockState neighbour) {
         Direction facing = state.getValue(FACING);
         int depth = depth(state);
         int level = level(state);
         StallSize size = size();
+        int side = side(state);
         int wantDepth = depth;
         int wantLevel = level;
-        if (direction == facing) {
+        int wantSide = side;
+        if (direction == sideStep(facing)) {
+            if (side == size.width() - 1) {
+                return true;
+            }
+            wantSide = side + 1;
+        } else if (direction == sideStep(facing).getOpposite()) {
+            if (side == 0) {
+                return true;
+            }
+            wantSide = side - 1;
+        } else if (direction == facing) {
             if (depth == 0) {
                 return true;
             }
@@ -241,7 +320,7 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
             return true;
         }
         return neighbour.is(this) && neighbour.getValue(FACING) == facing && depth(neighbour) == wantDepth
-                && level(neighbour) == wantLevel;
+                && level(neighbour) == wantLevel && side(neighbour) == wantSide;
     }
 
     /** A block whose partner is gone turns to air, as a door's half does. */
@@ -267,13 +346,18 @@ public class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     }
 
     /**
-     * The floor and the gate stop a player at the floor, the roof panel at the top; the animal's room stays open.
+     * The floor and the gate (turned to the stall's facing) stop a player at the floor, the roof panel at the top; the
+     * animal's room stays open.
      */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
             CollisionContext context) {
         if (isLower(state)) {
-            return isFront(state) ? LOWER : FLOOR_ONLY;
+            if (!isFront(state)) {
+                return FLOOR_ONLY;
+            }
+            int place = size().width() == 1 ? 0 : 1 + side(state);
+            return LOWER[state.getValue(FACING).get2DDataValue()][place];
         }
         return level(state) == size().height() - 1 ? UPPER : Shapes.empty();
     }

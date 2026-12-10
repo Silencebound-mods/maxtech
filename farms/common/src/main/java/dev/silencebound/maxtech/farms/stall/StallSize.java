@@ -4,7 +4,7 @@ import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The two sizes of stall (FM6 item 3e): the normal stall, one block wide, two long and two tall, and the big one, one
+ * The two sizes of stall (FM6 item 3e): the normal stall, one block wide, two long and two tall, and the big one, two
  * wide, three long and three tall, for the animals whose vanilla model does not fit the normal one. Every animal is
  * drawn at its own size, so a stall holds an animal when its model fits the room: {@link #maxLength}, {@link #maxWidth}
  * and {@link #maxHeight} (the models are measured by the neoforge module's {@code StallModelFitTest}, which keeps the
@@ -12,19 +12,26 @@ import org.jspecify.annotations.Nullable;
  */
 public enum StallSize {
     /** One wide, two long, two tall. */
-    NORMAL(2, 2),
-    /** One wide, three long, three tall. */
-    BIG(3, 3);
+    NORMAL(1, 2, 2),
+    /** Two wide, three long, three tall. */
+    BIG(2, 3, 3);
 
-    /** The widest an animal may be: the block between the posts, a half pixel of body over each half wall. */
-    public static final float MAX_WIDTH = 15.5F / 16F;
+    /** The room an animal may overlap the half walls by, in pixels, on each side. */
+    private static final float WALL_SLACK = 0.25F;
 
+    private final int width;
     private final int length;
     private final int height;
 
-    StallSize(int length, int height) {
+    StallSize(int width, int length, int height) {
+        this.width = width;
         this.length = length;
         this.height = height;
+    }
+
+    /** The stall's width in blocks: the positions it takes in a row. */
+    public int width() {
+        return width;
     }
 
     /** The stall's length in blocks: its front block with the gate, and the blocks behind it. */
@@ -44,7 +51,7 @@ public enum StallSize {
 
     /** The widest an animal may be, in blocks. */
     public float maxWidth() {
-        return MAX_WIDTH;
+        return (width * 16F - 2 * WALL_SLACK) / 16F;
     }
 
     /** The tallest an animal may be, in blocks: from the feet to under the roof panel. */

@@ -460,15 +460,24 @@ public final class Showcase {
                 StallRowControllerBlockEntity.class);
         pad.sign(2, ANIMALS_FRONT, ShowcaseLabel.ANIMALS_CONTROLLER);
         EntityType<?>[] front = {EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.HORSE, null};
-        EntityType<?>[] back = {EntityType.SHEEP, EntityType.PIG, EntityType.GOAT, EntityType.MOOSHROOM, null};
+        EntityType<?>[] back = {EntityType.SHEEP, EntityType.PIG, EntityType.GOAT, null, EntityType.MOOSHROOM};
         for (int i = 0; i <= ANIMALS_LAST - ANIMALS_FIRST; i++) {
             DyeColor red = i == 1 ? DyeColor.RED : null; // the front row's second stall is the sheep
-            // The horse does not fit the normal stall: it stands in a big one, three long and three tall.
-            StallBlock block = EntityType.HORSE.equals(front[i])
-                    ? StallContent.BIG_STALL.get()
-                    : StallContent.STALL.get();
-            pad.stall(block, ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
-            pad.stall(ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
+            // The horse and the mooshroom (with its mushrooms) do not fit the normal stall: each stands in a big one,
+            // two
+            // wide (the next position towards the end of the row stays free), three long and three tall.
+            if (front[i] != null) {
+                StallBlock block = EntityType.HORSE.equals(front[i])
+                        ? StallContent.BIG_STALL.get()
+                        : StallContent.STALL.get();
+                pad.stall(block, ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
+            }
+            if (back[i] != null) {
+                StallBlock block = EntityType.MOOSHROOM.equals(back[i])
+                        ? StallContent.BIG_STALL.get()
+                        : StallContent.STALL.get();
+                pad.stall(block, ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
+            }
         }
         pad.sign(ANIMALS_FIRST, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_COW);
         pad.sign(ANIMALS_FIRST + 1, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_SHEEP);
@@ -779,13 +788,9 @@ public final class Showcase {
         }
 
         /**
-         * A stall at ({@code x}, {@code z}) open towards {@code open}, holding a fresh {@code animal} (none if null).
+         * A stall of {@code block} (the normal or the big one) at ({@code x}, {@code z}) open towards {@code open},
+         * holding a fresh {@code animal} (none if null).
          */
-        void stall(int x, int z, Direction open, @Nullable EntityType<?> animal, @Nullable DyeColor colour) {
-            stall(StallContent.STALL.get(), x, z, open, animal, colour);
-        }
-
-        /** The same for a stall block of any size: the big stall for the horse. */
         void stall(StallBlock block, int x, int z, Direction open, @Nullable EntityType<?> animal,
                 @Nullable DyeColor colour) {
             BlockPos at = pos(x, 0, z);

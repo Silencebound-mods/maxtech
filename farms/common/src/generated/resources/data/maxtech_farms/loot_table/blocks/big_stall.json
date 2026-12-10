@@ -12,7 +12,8 @@
               "condition": "minecraft:block_state_property",
               "properties": {
                 "depth": "0",
-                "level": "0"
+                "level": "0",
+                "side": "0"
               }
             }
           ],

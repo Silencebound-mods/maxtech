@@ -179,34 +179,26 @@ public final class StallData {
      */
     static void blockModels(BlockStateProvider states) {
         Map<String, BlockModelBuilder> cells = new HashMap<>();
-        for (Along along : Along.values()) {
-            for (Up up : Up.values()) {
-                BlockModelBuilder model = part(states, cellName(along, up));
-                cell(model, along, up, 0, 0);
-                cells.put(cellName(along, up), model);
-            }
-        }
-        Map<PlotLamp, BlockModelBuilder> lit = new EnumMap<>(PlotLamp.class);
-        for (PlotLamp lamp : PlotLamp.values()) {
-            if (lamp != PlotLamp.OFF) {
-                BlockModelBuilder model = part(states, "stall_lower_" + lamp.getSerializedName());
-                cell(model, Along.FRONT, Up.LOWER, 0, 0);
-                floorLamp(model, lamp, 0, 0);
-                lit.put(lamp, model);
-            }
-        }
         for (StallSize size : StallSize.values()) {
             StallBlock block = size == StallSize.BIG ? StallContent.BIG_STALL.get() : StallContent.STALL.get();
             states.getVariantBuilder(block).forAllStates(state -> {
                 Direction facing = state.getValue(StallBlock.FACING);
                 int depth = StallBlock.depth(state);
                 int level = StallBlock.level(state);
-                BlockModelBuilder model = Objects.requireNonNull(
-                        cells.get(cellName(Along.of(depth, size.length()), Up.of(level, size.height()))));
-                if (depth == 0 && level == 0) {
-                    PlotLamp lamp = state.getValue(StallBlock.LAMP);
-                    model = lamp == PlotLamp.OFF ? model : lit.get(lamp);
-                }
+                Along along = Along.of(depth, size.length());
+                Up up = Up.of(level, size.height());
+                Lat lat = Lat.of(StallBlock.side(state), size.width());
+                PlotLamp lamp = depth == 0 && level == 0 && lat != Lat.SIDE1
+                        ? state.getValue(StallBlock.LAMP)
+                        : PlotLamp.OFF;
+                BlockModelBuilder model = cells.computeIfAbsent(cellName(along, up, lat, lamp), name -> {
+                    BlockModelBuilder built = part(states, name);
+                    cell(built, along, up, lat, 0, 0, 0);
+                    if (lamp != PlotLamp.OFF) {
+                        floorLamp(built, lamp, 0, 0);
+                    }
+                    return built;
+                });
                 return ConfiguredModel.builder().modelFile(model).rotationY(((int) facing.toYRot() + 180) % 360)
                         .build();
             });
@@ -215,10 +207,14 @@ public final class StallData {
             BlockModelBuilder item = part(states, size == StallSize.BIG ? "big_stall" : "stall");
             float shiftZ = size.length() * 8F - 8F;
             float shiftY = size.height() == 3 ? 16F : 0F;
-            for (int depth = 0; depth < size.length(); depth++) {
-                for (int level = 0; level < size.height(); level++) {
-                    cell(item, Along.of(depth, size.length()), Up.of(level, size.height()), level * 16F - shiftY,
-                            depth * 16F - shiftZ);
+            for (int side = 0; side < size.width(); side++) {
+                // The second column is at -x of the unturned stall: the model is shifted by half the stall's width.
+                float dx = 8F * size.width() - 8F - 16F * side;
+                for (int depth = 0; depth < size.length(); depth++) {
+                    for (int level = 0; level < size.height(); level++) {
+                        cell(item, Along.of(depth, size.length()), Up.of(level, size.height()),
+                                Lat.of(side, size.width()), dx, level * 16F - shiftY, depth * 16F - shiftZ);
+                    }
                 }
             }
             if (size == StallSize.NORMAL) {
@@ -278,15 +274,31 @@ public final class StallData {
         }
     }
 
-    /** The model of a block: the names of the first stall's four are kept. */
-    private static String cellName(Along along, Up up) {
+    /** A block's place across the stall: alone, or one of the two columns of a wide stall. */
+    private enum Lat {
+        SINGLE, SIDE0, SIDE1;
+
+        static Lat of(int side, int width) {
+            return width == 1 ? SINGLE : side == 0 ? SIDE0 : SIDE1;
+        }
+    }
+
+    /**
+     * The model of a block: the names of the first stall's are kept; a lamp shows only on the stall's own block. The
+     * open block between the floor and the roof has no part and no column.
+     */
+    private static String cellName(Along along, Up up, Lat lat, PlotLamp lamp) {
+        String column = lat == Lat.SINGLE || (along == Along.MID && up == Up.MID)
+                ? ""
+                : "_" + lat.name().toLowerCase(Locale.ROOT);
+        String lit = lamp == PlotLamp.OFF ? "" : "_" + lamp.getSerializedName();
         if (along == Along.FRONT && up != Up.MID) {
-            return up == Up.LOWER ? "stall_lower" : "stall_roof";
+            return (up == Up.LOWER ? "stall_lower" : "stall_roof") + lit + column;
         }
         if (along == Along.BACK && up != Up.MID) {
-            return up == Up.LOWER ? "stall_back_lower" : "stall_back_roof";
+            return (up == Up.LOWER ? "stall_back_lower" : "stall_back_roof") + column;
         }
-        return "stall_" + along.name().toLowerCase(Locale.ROOT) + "_" + up.name().toLowerCase(Locale.ROOT);
+        return "stall_" + along.name().toLowerCase(Locale.ROOT) + "_" + up.name().toLowerCase(Locale.ROOT) + column;
     }
 
     /**
@@ -295,65 +307,78 @@ public final class StallData {
      * wall and a trough at the back. Above it: slim posts at the front and the back. At the top the posts end under a
      * casing panel with a mint light under it, a frame rim on the open side at the front.
      */
-    private static void cell(BlockModelBuilder model, Along along, Up up, float dy, float dz) {
+    private static void cell(BlockModelBuilder model, Along along, Up up, Lat lat, float dx, float dy, float dz) {
         float f = StallLook.FLOOR;
         float wall = StallLook.WALL;
         float postTop = up == Up.ROOF ? StallLook.ROOF_BOTTOM : 16;
+        // A wide stall has walls and posts on its outer edges only: its columns' inner edges are open to each other.
+        boolean outerLow = lat != Lat.SIDE0;
+        boolean outerHigh = lat != Lat.SIDE1;
+        float inLow = outerLow ? wall : 0;
+        float inHigh = outerHigh ? 16 - wall : 16;
         if (up == Up.LOWER) {
             float wallFrom = along == Along.FRONT ? wall : 0;
             float wallTo = along == Along.BACK ? 16 - wall : 16;
-            box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
+            box(model, dx, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
             if (along == Along.BACK) {
-                box(model, dy, dz, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
+                box(model, dx, dy, dz, inLow, f, 16 - wall, inHigh, StallLook.WALL_TOP, 16, "#casing", "#casing");
             }
-            box(model, dy, dz, 0, f, wallFrom, wall, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
-            box(model, dy, dz, 16 - wall, f, wallFrom, 16, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
+            if (outerLow) {
+                box(model, dx, dy, dz, 0, f, wallFrom, wall, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
+            }
+            if (outerHigh) {
+                box(model, dx, dy, dz, 16 - wall, f, wallFrom, 16, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
+            }
         }
         if (up != Up.LOWER || along != Along.MID) {
-            posts(model, dy, dz, along, up == Up.LOWER ? f : 0, postTop);
+            posts(model, dx, dy, dz, along, outerLow, outerHigh, up == Up.LOWER ? f : 0, postTop);
         }
         switch (up) {
             case LOWER -> {
-                box(model, dy, dz, wall, f, along == Along.FRONT ? 2 : 0, 16 - wall, f + StallLook.BEDDING,
+                box(model, dx, dy, dz, inLow, f, along == Along.FRONT ? 2 : 0, inHigh, f + StallLook.BEDDING,
                         along == Along.BACK ? 15 : 16, "#hay", "#hay");
                 if (along == Along.FRONT) {
-                    box(model, dy, dz, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH,
+                    box(model, dx, dy, dz, inLow, f + 1, 0, inHigh, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH,
                             "#casing", "#casing");
-                    box(model, dy, dz, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP,
+                    box(model, dx, dy, dz, inLow, StallLook.GATE_PANEL_TOP, 0, inHigh, StallLook.GATE_TOP,
                             StallLook.GATE_RAIL_DEPTH, "#frame", "#frame");
                 } else if (along == Along.BACK) {
-                    box(model, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
-                    box(model, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
+                    box(model, dx, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
+                    box(model, dx, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
                 }
             }
             case ROOF -> {
-                box(model, dy, dz, 0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16, "#casing", "#casing");
+                box(model, dx, dy, dz, 0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16, "#casing", "#casing");
                 if (along == Along.FRONT) {
-                    box(model, dy, dz, 0, StallLook.ROOF_BOTTOM - StallLook.RIM_DROP, 0, 16, StallLook.ROOF_BOTTOM,
+                    box(model, dx, dy, dz, 0, StallLook.ROOF_BOTTOM - StallLook.RIM_DROP, 0, 16, StallLook.ROOF_BOTTOM,
                             StallLook.RIM_DEPTH, "#frame", "#frame");
                 }
-                light(model, dy, dz);
+                light(model, dx, dy, dz);
             }
             default -> {
             }
         }
     }
 
-    /** The two posts at the front or the back end of a block, none in the blocks between. */
-    private static void posts(BlockModelBuilder model, float dy, float dz, Along along, float from, float to) {
+    /** The posts at the front or the back end of a block's outer edges, none in the blocks between. */
+    private static void posts(BlockModelBuilder model, float dx, float dy, float dz, Along along, boolean low,
+            boolean high, float from, float to) {
         if (along == Along.MID) {
             return;
         }
         float z = along == Along.FRONT ? 0 : 16 - POST;
-        for (float x : new float[]{0, 16 - POST}) {
-            box(model, dy, dz, x, from, z, x + POST, to, z + POST, "#frame", "#frame");
+        if (low) {
+            box(model, dx, dy, dz, 0, from, z, POST, to, z + POST, "#frame", "#frame");
+        }
+        if (high) {
+            box(model, dx, dy, dz, 16 - POST, from, z, 16, to, z + POST, "#frame", "#frame");
         }
     }
 
-    private static void light(BlockModelBuilder model, float dy, float dz) {
+    private static void light(BlockModelBuilder model, float dx, float dy, float dz) {
         float bottom = StallLook.ROOF_BOTTOM;
-        model.element().from(3, dy + bottom - 0.5F, dz + 4).to(13, dy + bottom, dz + 12).shade(false).emissivity(12, 12)
-                .face(Direction.DOWN).texture("#light").uvs(3, 4, 13, 12).end().end();
+        model.element().from(3 + dx, dy + bottom - 0.5F, dz + 4).to(13 + dx, dy + bottom, dz + 12).shade(false)
+                .emissivity(12, 12).face(Direction.DOWN).texture("#light").uvs(3, 4, 13, 12).end().end();
     }
 
     /** The lamp strip on the gate rail's front (the open side, north). */
@@ -426,10 +451,10 @@ public final class StallData {
      * z, with the UVs it would have in the first block: a box in another block would get UVs outside the texture from
      * its position.
      */
-    private static void box(BlockModelBuilder model, float dy, float dz, float x0, float y0, float z0, float x1,
-            float y1, float z1, String side, String up) {
-        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0, y0 + dy, z0 + dz).to(x1,
-                y1 + dy, z1 + dz);
+    private static void box(BlockModelBuilder model, float dx, float dy, float dz, float x0, float y0, float z0,
+            float x1, float y1, float z1, String side, String up) {
+        ModelBuilder<BlockModelBuilder>.ElementBuilder element = model.element().from(x0 + dx, y0 + dy, z0 + dz)
+                .to(x1 + dx, y1 + dy, z1 + dz);
         for (Direction face : Direction.values()) {
             float[] uv = switch (face) {
                 case NORTH -> new float[]{16 - x1, 16 - y1, 16 - x0, 16 - y0};
@@ -455,15 +480,15 @@ public final class StallData {
     }
 
     /**
-     * The vanilla animals whose model does not fit the normal stall (the horse family, the camel, the llamas): they
-     * need the big stall. {@code StallModelFitTest} measures the models and keeps these lists true.
+     * The vanilla animals whose model does not fit the normal stall (the horse family, the camel, the llamas, the polar
+     * bear, the panda and the mooshroom with its mushrooms): they need the big stall. {@code StallModelFitTest}
+     * measures the models and keeps these lists true.
      */
     public static final List<EntityType<?>> BIG_ANIMALS = List.of(EntityType.HORSE, EntityType.DONKEY, EntityType.MULE,
             EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE, EntityType.CAMEL, EntityType.LLAMA,
-            EntityType.TRADER_LLAMA);
-    /** The vanilla animals too big even for the big stall: the polar bear, the panda, the sniffer and the turtle. */
-    public static final List<EntityType<?>> NO_STALL_ANIMALS = List.of(EntityType.POLAR_BEAR, EntityType.PANDA,
-            EntityType.SNIFFER, EntityType.TURTLE);
+            EntityType.TRADER_LLAMA, EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.MOOSHROOM);
+    /** The vanilla animals too big even for the big stall: the sniffer (3.75 long) and the turtle (2.25 wide). */
+    public static final List<EntityType<?>> NO_STALL_ANIMALS = List.of(EntityType.SNIFFER, EntityType.TURTLE);
 
     /** The strider is the vanilla Nether animal; the End has none, so its tag is left to packs. */
     static void entityTags(Function<TagKey<EntityType<?>>, IntrinsicTagAppender<EntityType<?>>> tag) {

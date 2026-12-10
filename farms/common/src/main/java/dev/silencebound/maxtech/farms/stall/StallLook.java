@@ -60,4 +60,33 @@ public final class StallLook {
         float farthest = (size.length() * 16F - 8F) / 16F - half;
         return Math.max(nearest, Math.min(middle, farthest));
     }
+
+    /**
+     * Where the stall's own block's pose stands across the stall, in blocks from the middle of that block towards the
+     * stall's other column (the unturned stall's -x): a wide stall's middle is the seam between its columns.
+     */
+    public static float originX(StallSize size) {
+        return -0.5F * (size.width() - 1);
+    }
+
+    /**
+     * Where a model whose measured bounds run from {@code minZ} to {@code maxZ} (blocks, its front at the larger z, as
+     * the renderer draws it, layers and all) ends up along a stall of {@code size}: its front and its back edge, in
+     * blocks from the stall's front edge. The renderer centres the bounds at {@link #standZ}.
+     */
+    public static float[] alongStall(StallSize size, float minZ, float maxZ) {
+        float length = maxZ - minZ;
+        float centre = standZ(size, length) + 0.5F;
+        return new float[]{centre - length / 2F, centre + length / 2F};
+    }
+
+    /**
+     * Where a model whose measured bounds run from {@code minX} to {@code maxX} ends up across a stall of {@code size}:
+     * the near and the far edge, in blocks from one side of the stall. The renderer centres the bounds across the
+     * stall.
+     */
+    public static float[] acrossStall(StallSize size, float minX, float maxX) {
+        float half = (maxX - minX) / 2F;
+        return new float[]{size.width() / 2F - half, size.width() / 2F + half};
+    }
 }

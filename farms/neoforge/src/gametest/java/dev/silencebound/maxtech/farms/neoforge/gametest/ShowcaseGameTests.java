@@ -172,9 +172,9 @@ public final class ShowcaseGameTests {
     }
 
     /**
-     * The animals station builds without warnings: its stall row forms with ten stalls, eight of them holding an
-     * animal, the front row's sheep keeps its red wool in the update tag clients draw from, and the five tool cards
-     * stand in the controller.
+     * The animals station builds without warnings: its stall row forms with eight stalls (the horse and the mooshroom
+     * in big ones), each holding an animal, the front row's sheep keeps its red wool in the update tag clients draw
+     * from, and the five tool cards stand in the controller.
      */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void animalsStation(GameTestHelper helper) {
@@ -186,7 +186,7 @@ public final class ShowcaseGameTests {
         helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
         StallRowControllerBlockEntity row = entity(helper, origin.offset(3, 0, 6), StallRowControllerBlockEntity.class);
         helper.assertTrue(row.ensureFormed(), "the row forms: " + row.statusLine().getString());
-        helper.assertValueEqual(row.plots().size(), 10, "stalls");
+        helper.assertValueEqual(row.plots().size(), 8, "stalls: the big ones count once");
         int cards = 0;
         for (int slot = StallRowControllerBlockEntity.CARD_FIRST; slot < StallRowControllerBlockEntity.CARD_FIRST
                 + ToolCardItem.Kind.values().length; slot++) {
@@ -211,6 +211,8 @@ public final class ShowcaseGameTests {
                 "the front row opens onto the aisle");
         StallBlockEntity horse = entity(helper, origin.offset(7, 0, 6), StallBlockEntity.class);
         helper.assertValueEqual(horse.size(), StallSize.BIG, "the horse stands in a big stall");
+        StallBlockEntity mooshroom = entity(helper, origin.offset(8, 0, 8), StallBlockEntity.class);
+        helper.assertValueEqual(mooshroom.size(), StallSize.BIG, "and the mooshroom, with its mushrooms, in another");
         helper.assertTrue(EntityType.HORSE.equals(horse.animalType()), "and it is the horse");
         int animals = 0;
         for (var stall : row.plots()) {

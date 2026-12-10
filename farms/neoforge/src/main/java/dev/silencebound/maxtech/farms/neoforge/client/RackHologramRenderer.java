@@ -98,6 +98,7 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
         /** Per plot, the side its panels stand on and face (null: they turn to the player), made with the panel. */
         @Nullable
         Direction[] facings = new Direction[0];
+        float[] shifts = new float[0];
         long hitPos = NO_POS;
         int hitIndex = -1;
         boolean hitController;
@@ -132,6 +133,14 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
     @Nullable
     Direction plotFacing(Level level, long pos) {
         return null;
+    }
+
+    /**
+     * How far along its side, towards the facing's counter-clockwise neighbour, a plot's panels stand off the middle of
+     * the plot's block, in blocks: a wide plot centres them on its width. Asked once when a panel arrives.
+     */
+    float plotShift(Level level, long pos) {
+        return 0F;
     }
 
     /** How far in front of a plot's side its panels stand when {@link #plotFacing} gives one, in blocks. */
@@ -217,8 +226,10 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
         }
         makeMarkers();
         view.facings = new Direction[plots.count()];
+        view.shifts = new float[plots.count()];
         for (int i = 0; i < plots.count(); i++) {
             view.facings[i] = plotFacing(level, plots.pos(i));
+            view.shifts[i] = plotShift(level, plots.pos(i));
         }
         float width = MARKER_WIDTH_PIXELS * VatHologram.PIXEL;
         for (int i = 0; i < plots.count(); i++) {
@@ -233,7 +244,7 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             }
             long at = plots.pos(i);
             marked.colour(marker == RackPanel.Marker.FULL ? AMBER : GREY);
-            place(marked, view.facings[i], pos, at, markerRise());
+            place(marked, view.facings[i], view.shifts[i], pos, at, markerRise());
             marked.size(width, (marker == RackPanel.Marker.FULL ? full : idle).layout.height());
         }
     }
@@ -242,7 +253,8 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
      * Anchors {@code panel} {@code rise} blocks above the plot at {@code at}: over its middle turning to the player, or
      * {@link #plotFront} in front of its {@code facing} side and facing out, like a sign.
      */
-    private void place(HologramPanel panel, @Nullable Direction facing, BlockPos controller, long at, float rise) {
+    private void place(HologramPanel panel, @Nullable Direction facing, float shift, BlockPos controller, long at,
+            float rise) {
         float x = BlockPos.getX(at) - controller.getX() + 0.5F;
         float y = BlockPos.getY(at) - controller.getY() + rise;
         float z = BlockPos.getZ(at) - controller.getZ() + 0.5F;
@@ -251,8 +263,10 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             return;
         }
         float out = 0.5F + plotFront();
-        panel.facePlayer(false).angles(PanelSide.yaw(facing), 0F).anchor(x + facing.getStepX() * out, y,
-                z + facing.getStepZ() * out);
+        Direction along = facing.getCounterClockWise();
+        panel.facePlayer(false).angles(PanelSide.yaw(facing), 0F).anchor(
+                x + facing.getStepX() * out + along.getStepX() * shift, y,
+                z + facing.getStepZ() * out + along.getStepZ() * shift);
     }
 
     private void makeMarkers() {
@@ -299,7 +313,7 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             layoutPlot(panel, index, view.plot, plotWidthPixels());
         }
         long at = panel.plots().pos(index);
-        place(view.plotPanel, view.facings[index], pos, at, plotPanelRise());
+        place(view.plotPanel, view.facings[index], view.shifts[index], pos, at, plotPanelRise());
         view.plotPanel.size(plotWidthPixels() * VatHologram.PIXEL, view.plot.layout.height()).power(shown, gameTime);
         Holograms.draw(pose, buffers, view.plotPanel, cx, cy, cz, chunkOf(at), now, this, view.plot);
     }
