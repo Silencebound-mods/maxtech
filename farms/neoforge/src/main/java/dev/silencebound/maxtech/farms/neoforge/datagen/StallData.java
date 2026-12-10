@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.specimen.Animals;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallContent;
+import dev.silencebound.maxtech.farms.stall.StallLook;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlock;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallRowMenu;
@@ -159,12 +160,12 @@ final class StallData {
 
     /**
      * The stall row's look (mockup E5, FM6 item 3b), in the mineral vat's casing with mint accents. A stall is two
-     * blocks tall like a soil tray: the lower half a hay floor, a half wall on three sides (open towards its facing,
-     * the aisle), a feed trough at the back and the frame's four posts, with a lamp strip on the floor's front in the
-     * stall's state (emissive: mint running, grey idle, amber full); the roof half a slab, a ridge beam along the row
-     * and a mint light under it. Neighbouring stalls' walls and beams meet at the block's edge, so a row reads as one
-     * stable. The controller is a casing block with a hay feed band and a lamp strip on each side. All casing is in the
-     * solid layer.
+     * blocks tall like a soil tray (FM6 item 3e, slim): the lower half a thin hay floor, a half wall on three sides, a
+     * feed trough at the back, four 1 pixel posts and a half gate towards its facing, the aisle, with a lamp strip on
+     * the gate's rail in the stall's state (emissive: mint running, grey idle, amber full); the roof half the posts,
+     * one beam along the row and a mint light under it. Neighbouring stalls' walls and beams meet at the block's edge,
+     * so a row reads as one stable. The controller is a casing block with a hay feed band and a lamp strip on each
+     * side. All casing is in the solid layer.
      */
     static void blockModels(BlockStateProvider states) {
         BlockModelBuilder roof = part(states, "stall_roof");
@@ -227,35 +228,43 @@ final class StallData {
     }
 
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-    private static final float[][] POSTS = {{0, 0}, {14, 0}, {0, 14}, {14, 14}};
+    private static final float POST = StallLook.WALL;
+    private static final float[][] POSTS = {{0, 0}, {16 - POST, 0}, {0, 16 - POST}, {16 - POST, 16 - POST}};
 
-    /** The lower half, open to the north: hay floor, three half walls, four posts and a trough at the back. */
+    /**
+     * The lower half, open to the north (mockup S2 and S3): a thin hay floor, three half walls, four slim posts, a
+     * trough at the back and the half gate on the open side, a panel with a rail on top.
+     */
     private static void lower(BlockModelBuilder model, float dy) {
-        box(model, dy, 0, 0, 0, 16, 3, 16, "#casing", "#hay");
-        box(model, dy, 2, 3, 14, 14, 10, 16, "#casing", "#casing");
-        box(model, dy, 0, 3, 2, 2, 10, 14, "#casing", "#casing");
-        box(model, dy, 14, 3, 2, 16, 10, 14, "#casing", "#casing");
+        float f = StallLook.FLOOR;
+        float wall = StallLook.WALL;
+        box(model, dy, 0, 0, 0, 16, f, 16, "#casing", "#hay");
+        box(model, dy, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
+        box(model, dy, 0, f, wall, wall, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
+        box(model, dy, 16 - wall, f, wall, 16, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
         for (float[] post : POSTS) {
-            box(model, dy, post[0], 3, post[1], post[0] + 2, 16, post[1] + 2, "#frame", "#frame");
+            box(model, dy, post[0], f, post[1], post[0] + POST, 16, post[1] + POST, "#frame", "#frame");
         }
-        box(model, dy, 3, 3, 10, 13, 7, 14, "#casing", "#casing");
-        box(model, dy, 4, 6, 11, 12, 7.2F, 13, "#hay", "#hay");
+        box(model, dy, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
+        box(model, dy, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
+        box(model, dy, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH, "#casing", "#casing");
+        box(model, dy, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH,
+                "#frame", "#frame");
     }
 
-    /** The roof half: the posts' tops, a slab, a ridge beam along the row (the x axis) and a mint light under it. */
+    /** The roof half: the posts and one beam along the row (the x axis) on the open side, a mint light under it. */
     private static void roof(BlockModelBuilder model, float dy) {
         for (float[] post : POSTS) {
-            box(model, dy, post[0], 0, post[1], post[0] + 2, 13, post[1] + 2, "#frame", "#frame");
+            box(model, dy, post[0], 0, post[1], post[0] + POST, StallLook.BEAM_TOP, post[1] + POST, "#frame", "#frame");
         }
-        box(model, dy, 0, 13, 0, 16, 15, 16, "#casing", "#casing");
-        box(model, dy, 0, 15, 4, 16, 16, 12, "#frame", "#frame");
-        model.element().from(3, dy + 12.5F, 6).to(13, dy + 13, 10).shade(false).emissivity(12, 12).face(Direction.DOWN)
-                .texture("#light").end().end();
+        box(model, dy, 0, StallLook.BEAM_BOTTOM, 0, 16, StallLook.BEAM_TOP, StallLook.BEAM_DEPTH, "#frame", "#frame");
+        model.element().from(3, dy + StallLook.BEAM_BOTTOM - 0.5F, 1).to(13, dy + StallLook.BEAM_BOTTOM, 3).shade(false)
+                .emissivity(12, 12).face(Direction.DOWN).texture("#light").end().end();
     }
 
-    /** The lamp strip on the floor's front (the open side, north). */
+    /** The lamp strip on the gate rail's front (the open side, north). */
     private static void floorLamp(BlockModelBuilder model, PlotLamp lamp) {
-        lampStrip(model, Direction.NORTH, 3, 0.75F, 2.25F, lamp);
+        lampStrip(model, Direction.NORTH, 3, StallLook.GATE_PANEL_TOP + 0.25F, StallLook.GATE_TOP - 0.25F, lamp);
     }
 
     /** A lamp strip on {@code side}, {@code inset} pixels from its edges, between {@code y0} and {@code y1}. */

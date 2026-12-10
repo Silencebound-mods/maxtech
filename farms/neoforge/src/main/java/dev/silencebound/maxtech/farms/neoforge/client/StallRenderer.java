@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallCrowd;
+import dev.silencebound.maxtech.farms.stall.StallLook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,20 +37,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a stall's animal (mockup V1, FM6 item 3b): a client-only copy of the specimen's animal, made once per specimen
- * and never added to the level, standing in the stall facing its trough, turned to fit the stall (a big animal is
- * scaled down by the circle its model fits, so it can sway without leaving the stall) and idling: it sways to both
- * sides and bobs. A sheep is drawn in its specimen's colour. Stalls further than {@code stalls.animalDistance} draw
- * nothing, and a row draws at most {@code stalls.animalsPerRow} animals, the nearest ({@link StallCrowd}). Nothing is
- * ticked and nothing allocates per frame. Client render thread only.
+ * and never added to the level, standing in the stall facing the aisle, its head over the gate, scaled to the cell by
+ * {@link StallLook#fit} (it may overlap the half walls a little) and idling: it sways a little and bobs. A sheep is
+ * drawn in its specimen's colour. Stalls further than {@code stalls.animalDistance} draw nothing, and a row draws at
+ * most {@code stalls.animalsPerRow} animals, the nearest ({@link StallCrowd}). Nothing is ticked and nothing allocates
+ * per frame. Client render thread only.
  */
 final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
-    /** The stall's room: the circle a model's footprint must fit (pixels 5 of 16) and its height above the floor. */
-    private static final float ROOM_RADIUS = 5F / 16F;
-    private static final float ROOM_HEIGHT = 0.58F;
-    /** Where the animal's middle stands: the stall's middle across, 5.5 pixels in from the open side. */
-    private static final float SPOT_Z = (5.5F - 8F) / 16F;
-    private static final float FLOOR = 3F / 16F;
-    private static final float SWAY_DEGREES = 22F;
+    /** Where the animal's middle stands: the stall's middle across, a little towards the open side. */
+    private static final float SPOT_Z = (StallLook.SPOT - 8F) / 16F;
+    private static final float FLOOR = StallLook.FLOOR / 16F;
+    private static final float SWAY_DEGREES = 9F;
     private static final float BOB = 0.025F;
     private static final int MIN_LIGHT = 10;
 
@@ -124,8 +122,8 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             pose.translate(0.5F, FLOOR + Math.abs(bob), 0.5F);
             pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
             pose.translate(0F, 0F, SPOT_Z);
-            // The animal faces the back (south of the unturned stall), swaying about its middle.
-            pose.mulPose(Axis.YP.rotationDegrees(-swing * SWAY_DEGREES));
+            // The animal faces the aisle (north of the unturned stall), swaying a little about its middle.
+            pose.mulPose(Axis.YP.rotationDegrees(180F - swing * SWAY_DEGREES));
             pose.scale(view.scale, view.scale, view.scale);
             pose.translate(-view.centreX, -view.floorY, -view.centreZ);
             renderer.render(animal, 0F, partialTick, pose, buffers, light);
@@ -178,23 +176,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             length = width;
             height = animal.getBbHeight();
         }
-        view.scale = fit(width, length, height);
-    }
-
-    /**
-     * The scale that fits a model of {@code width} by {@code length} by {@code height} blocks in the stall's room: its
-     * footprint's circle in {@link #ROOM_RADIUS}, its height in {@link #ROOM_HEIGHT}; never bigger than life.
-     */
-    static float fit(float width, float length, float height) {
-        float radius = (float) Math.sqrt(width * width + length * length) / 2F;
-        float scale = 1F;
-        if (radius > ROOM_RADIUS) {
-            scale = ROOM_RADIUS / radius;
-        }
-        if (height * scale > ROOM_HEIGHT) {
-            scale = ROOM_HEIGHT / height;
-        }
-        return scale;
+        view.scale = StallLook.fit(width, length, height);
     }
 
     @Override

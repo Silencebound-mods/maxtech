@@ -59,8 +59,10 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     public static final EnumProperty<PlotLamp> LAMP = EnumProperty.create("lamp", PlotLamp.class);
     /** The stall's open side, towards the aisle. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final VoxelShape FLOOR = Block.box(0, 0, 0, 16, 3, 16);
-    private static final VoxelShape ROOF = Block.box(0, 13, 0, 16, 16, 16);
+    private static final VoxelShape LOWER = Shapes.or(Block.box(0, 0, 0, 16, StallLook.FLOOR, 16), Block.box(
+            StallLook.WALL, StallLook.FLOOR, 0, 16 - StallLook.WALL, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH));
+    private static final VoxelShape UPPER = Block.box(0, StallLook.BEAM_BOTTOM, 0, 16, StallLook.BEAM_TOP,
+            StallLook.BEAM_DEPTH);
 
     public StallBlock(Properties properties) {
         super(properties);
@@ -138,11 +140,11 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
         return Shapes.block();
     }
 
-    /** Only the floor and the roof stop a player; the animal's room stays open. */
+    /** The floor and the gate stop a player in the lower half, the beam in the upper; the animal's room stays open. */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
             CollisionContext context) {
-        return isLower(state) ? FLOOR : ROOF;
+        return isLower(state) ? LOWER : UPPER;
     }
 
     @Override

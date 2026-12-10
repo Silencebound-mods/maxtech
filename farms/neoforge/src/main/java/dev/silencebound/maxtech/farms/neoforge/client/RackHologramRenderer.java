@@ -95,6 +95,9 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
         int plotLaidOut = -1;
         long plotSeen = Long.MIN_VALUE / 2;
         HologramPanel[] markers = new HologramPanel[0];
+        /** Per plot, the side its panels stand on and face (null: they turn to the player), made with the panel. */
+        @Nullable
+        Direction[] facings = new Direction[0];
         long hitPos = NO_POS;
         int hitIndex = -1;
         boolean hitController;
@@ -122,6 +125,25 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
     /** Where a plot's marker stands above the plot's block, in blocks. */
     abstract float markerRise();
 
+    /**
+     * The side of the plot at {@code pos} its panel and marker stand on and face, or null for panels that turn to the
+     * player. Asked once when a panel arrives, not per frame.
+     */
+    @Nullable
+    Direction plotFacing(Level level, long pos) {
+        return null;
+    }
+
+    /** How far in front of a plot's side its panels stand when {@link #plotFacing} gives one, in blocks. */
+    float plotFront() {
+        return 0F;
+    }
+
+    /** The width of a plot's panel in font pixels. */
+    int plotWidthPixels() {
+        return PLOT_WIDTH_PIXELS;
+    }
+
     /** Paints what a kind adds to {@code part}'s layout (icons); the pose is as for {@link #paint}. */
     void paintExtras(Part<P> part, PoseStack pose, MultiBufferSource buffers, float height) {
     }
@@ -146,7 +168,7 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
         look.setRenderData(view);
         BlockPos pos = controller.getBlockPos();
         if (panel != view.source) {
-            changed(view, panel, pos);
+            changed(view, panel, pos, level);
         }
         long gameTime = level.getGameTime();
         long controllerPos = pos.asLong();
@@ -179,7 +201,7 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
     }
 
     /** A new panel arrived: what was made from the last is dropped, and a panel is made for each marker. */
-    private void changed(HologramView<P> view, P panel, BlockPos pos) {
+    private void changed(HologramView<P> view, P panel, BlockPos pos, Level level) {
         RackPlots plots = panel.plots();
         view.source = panel;
         view.box = null;
@@ -194,6 +216,10 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             view.markers = new HologramPanel[plots.count()];
         }
         makeMarkers();
+        view.facings = new Direction[plots.count()];
+        for (int i = 0; i < plots.count(); i++) {
+            view.facings[i] = plotFacing(level, plots.pos(i));
+        }
         float width = MARKER_WIDTH_PIXELS * VatHologram.PIXEL;
         for (int i = 0; i < plots.count(); i++) {
             RackPanel.Marker marker = panel.marker(i);
@@ -202,15 +228,31 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             }
             HologramPanel marked = view.markers[i];
             if (marked == null) {
-                marked = new HologramPanel().scanlines(false).facePlayer(true);
+                marked = new HologramPanel().scanlines(false);
                 view.markers[i] = marked;
             }
             long at = plots.pos(i);
-            marked.colour(marker == RackPanel.Marker.FULL ? AMBER : GREY)
-                    .anchor(BlockPos.getX(at) - pos.getX() + 0.5F, BlockPos.getY(at) - pos.getY() + markerRise(),
-                            BlockPos.getZ(at) - pos.getZ() + 0.5F)
-                    .size(width, (marker == RackPanel.Marker.FULL ? full : idle).layout.height());
+            marked.colour(marker == RackPanel.Marker.FULL ? AMBER : GREY);
+            place(marked, view.facings[i], pos, at, markerRise());
+            marked.size(width, (marker == RackPanel.Marker.FULL ? full : idle).layout.height());
         }
+    }
+
+    /**
+     * Anchors {@code panel} {@code rise} blocks above the plot at {@code at}: over its middle turning to the player, or
+     * {@link #plotFront} in front of its {@code facing} side and facing out, like a sign.
+     */
+    private void place(HologramPanel panel, @Nullable Direction facing, BlockPos controller, long at, float rise) {
+        float x = BlockPos.getX(at) - controller.getX() + 0.5F;
+        float y = BlockPos.getY(at) - controller.getY() + rise;
+        float z = BlockPos.getZ(at) - controller.getZ() + 0.5F;
+        if (facing == null) {
+            panel.facePlayer(true).anchor(x, y, z);
+            return;
+        }
+        float out = 0.5F + plotFront();
+        panel.facePlayer(false).angles(PanelSide.yaw(facing), 0F).anchor(x + facing.getStepX() * out, y,
+                z + facing.getStepZ() * out);
     }
 
     private void makeMarkers() {
@@ -254,13 +296,11 @@ abstract class RackHologramRenderer<B extends BlockEntity, P extends RackHologra
             view.plot.source = panel;
             view.plot.plot = index;
             view.plot.icons = NO_ICONS;
-            layoutPlot(panel, index, view.plot, PLOT_WIDTH_PIXELS);
+            layoutPlot(panel, index, view.plot, plotWidthPixels());
         }
         long at = panel.plots().pos(index);
-        view.plotPanel
-                .anchor(BlockPos.getX(at) - pos.getX() + 0.5F, BlockPos.getY(at) - pos.getY() + plotPanelRise(),
-                        BlockPos.getZ(at) - pos.getZ() + 0.5F)
-                .size(PLOT_WIDTH_PIXELS * VatHologram.PIXEL, view.plot.layout.height()).power(shown, gameTime);
+        place(view.plotPanel, view.facings[index], pos, at, plotPanelRise());
+        view.plotPanel.size(plotWidthPixels() * VatHologram.PIXEL, view.plot.layout.height()).power(shown, gameTime);
         Holograms.draw(pose, buffers, view.plotPanel, cx, cy, cz, chunkOf(at), now, this, view.plot);
     }
 
