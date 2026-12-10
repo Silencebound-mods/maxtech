@@ -38,7 +38,8 @@ public final class StallRows {
                 if (!StallBlock.isFront(state)) {
                     return RackScan.Cell.NONE;
                 }
-                return StallBlock.isLower(state) ? RackScan.Cell.TRAY : RackScan.Cell.FRAME;
+                int height = StallBlock.level(state);
+                return height == 0 ? RackScan.Cell.TRAY : height == 1 ? RackScan.Cell.FRAME : RackScan.Cell.NONE;
             }
             return state.getBlock() instanceof StallRowControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };

@@ -1,0 +1,544 @@
+{
+  "variants": {
+    "depth=0,facing=east,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_lower_full",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 90
+    },
+    "depth=0,facing=east,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "depth=0,facing=north,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_lower_full"
+    },
+    "depth=0,facing=north,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid"
+    },
+    "depth=0,facing=north,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "depth=0,facing=north,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_lower_idle"
+    },
+    "depth=0,facing=north,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid"
+    },
+    "depth=0,facing=north,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "depth=0,facing=north,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_lower"
+    },
+    "depth=0,facing=north,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid"
+    },
+    "depth=0,facing=north,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "depth=0,facing=north,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_lower_run"
+    },
+    "depth=0,facing=north,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid"
+    },
+    "depth=0,facing=north,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "depth=0,facing=south,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_lower_full",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 180
+    },
+    "depth=0,facing=south,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "depth=0,facing=west,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_lower_full",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_front_mid",
+      "y": 270
+    },
+    "depth=0,facing=west,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "depth=1,facing=east,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 90
+    },
+    "depth=1,facing=east,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 90
+    },
+    "depth=1,facing=north,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower"
+    },
+    "depth=1,facing=north,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid"
+    },
+    "depth=1,facing=north,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof"
+    },
+    "depth=1,facing=north,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower"
+    },
+    "depth=1,facing=north,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid"
+    },
+    "depth=1,facing=north,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof"
+    },
+    "depth=1,facing=north,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower"
+    },
+    "depth=1,facing=north,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid"
+    },
+    "depth=1,facing=north,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof"
+    },
+    "depth=1,facing=north,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower"
+    },
+    "depth=1,facing=north,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid"
+    },
+    "depth=1,facing=north,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof"
+    },
+    "depth=1,facing=south,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 180
+    },
+    "depth=1,facing=south,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 180
+    },
+    "depth=1,facing=west,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_mid_lower",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_mid_mid",
+      "y": 270
+    },
+    "depth=1,facing=west,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_mid_roof",
+      "y": 270
+    },
+    "depth=2,facing=east,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 90
+    },
+    "depth=2,facing=east,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 90
+    },
+    "depth=2,facing=north,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower"
+    },
+    "depth=2,facing=north,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid"
+    },
+    "depth=2,facing=north,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof"
+    },
+    "depth=2,facing=north,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower"
+    },
+    "depth=2,facing=north,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid"
+    },
+    "depth=2,facing=north,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof"
+    },
+    "depth=2,facing=north,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower"
+    },
+    "depth=2,facing=north,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid"
+    },
+    "depth=2,facing=north,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof"
+    },
+    "depth=2,facing=north,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower"
+    },
+    "depth=2,facing=north,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid"
+    },
+    "depth=2,facing=north,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof"
+    },
+    "depth=2,facing=south,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 180
+    },
+    "depth=2,facing=south,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 180
+    },
+    "depth=2,facing=west,lamp=full,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=full,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=full,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=idle,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=idle,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=idle,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=off,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=off,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=off,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=run,level=0": {
+      "model": "maxtech_farms:block/stall_back_lower",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=run,level=1": {
+      "model": "maxtech_farms:block/stall_back_mid",
+      "y": 270
+    },
+    "depth=2,facing=west,lamp=run,level=2": {
+      "model": "maxtech_farms:block/stall_back_roof",
+      "y": 270
+    }
+  }
+}

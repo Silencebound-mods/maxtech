@@ -1,12 +1,17 @@
 package dev.silencebound.maxtech.farms.neoforge.stall;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.silencebound.maxtech.farms.stall.StallLook;
+import dev.silencebound.maxtech.farms.neoforge.datagen.StallData;
+import dev.silencebound.maxtech.farms.stall.StallSize;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.model.ArmadilloModel;
 import net.minecraft.client.model.CamelModel;
 import net.minecraft.client.model.ChickenModel;
@@ -26,22 +31,26 @@ import net.minecraft.client.model.TurtleModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import org.jspecify.annotations.Nullable;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
  * The real vanilla animal models against the stall's room (FM6 item 3e): each model is baked from its own layer
  * definition (no renderer or window needed) and every cube's corners are measured in blocks as the renderer draws them
- * (mirrored, scaled by the renderer's own entity scale), in the pose the model rests in. A model that fits the room is
- * drawn at scale 1; the others are the oversized ones {@link StallLook#fit} scales.
+ * (mirrored, scaled by the renderer's own entity scale), in the pose the model rests in. A model is drawn at its own
+ * size in the smallest stall it fits ({@link StallSize}).
  */
 class StallModelFitTest {
     private static final float RENDER_RAISE = 1.501F;
 
     /** A model's box in blocks: width across, length along (the way it faces) and height. */
     record Size(String name, float width, float length, float height) {
-        float scale() {
-            return StallLook.fit(width, length, height);
+        @Nullable
+        StallSize smallest() {
+            return StallSize.smallestFor(width, length, height);
         }
     }
 
@@ -105,57 +114,52 @@ class StallModelFitTest {
         return sizes;
     }
 
-    private static Size size(String name) {
-        return vanilla().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
-    }
+    /** The vanilla animals the data generator tags as needing the big stall, by entity id path. */
+    private static final Set<String> BIG = names(StallData.BIG_ANIMALS);
+    /** The vanilla animals tagged as fitting no stall. */
+    private static final Set<String> NONE = names(StallData.NO_STALL_ANIMALS);
 
-    /** The scale at which {@code size} just fits the room, whatever the shared scale. */
-    private static float roomScale(Size size) {
-        return Math.min(StallLook.MAX_LENGTH / size.length(),
-                Math.min(StallLook.MAX_WIDTH / size.width(), StallLook.MAX_HEIGHT / size.height()));
-    }
-
-    @Test
-    void theSharedScaleIsTheLargestAtWhichTheHorseFits() {
-        Size horse = size("horse");
-        float fits = roomScale(horse);
-        assertTrue(fits >= StallLook.SHARED_SCALE, "the horse fits at the shared scale: " + fits);
-        assertTrue(fits < StallLook.SHARED_SCALE + 0.01F, "and no larger by a hundredth: " + fits);
+    private static Set<String> names(List<EntityType<?>> types) {
+        Set<String> names = new HashSet<>();
+        for (EntityType<?> type : types) {
+            names.add(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
+        }
+        return names;
     }
 
     @Test
-    void everyAnimalSharesTheScaleButTheTwoBiggest() {
+    void everyMeasuredAnimalIsInTheStallItFitsAtItsOwnSize() {
         for (Size size : vanilla()) {
-            if (size.name().equals("sniffer") || size.name().equals("turtle")) {
-                assertTrue(size.scale() < StallLook.SHARED_SCALE, "own smaller scale: " + size);
+            StallSize smallest = size.smallest();
+            if (NONE.contains(size.name())) {
+                assertNull(smallest, "fits no stall, so it is tagged none: " + size);
+            } else if (BIG.contains(size.name())) {
+                assertEquals(StallSize.BIG, smallest, "needs the big stall: " + size);
             } else {
-                assertEquals(StallLook.SHARED_SCALE, size.scale(), 1e-6, size.toString());
+                assertEquals(StallSize.NORMAL, smallest, "fits the normal stall: " + size);
             }
         }
     }
 
     @Test
-    void oversizedAnimalsAreScaledToFitOnly() {
-        boolean any = false;
+    void theBigStallHoldsEveryTaggedBigAnimalAndTheNormalOneNone() {
+        int big = 0;
         for (Size size : vanilla()) {
-            float scale = size.scale();
-            assertTrue(size.width() * scale <= StallLook.MAX_WIDTH + 1e-3, size.toString());
-            assertTrue(size.length() * scale <= StallLook.MAX_LENGTH + 1e-3, size.toString());
-            assertTrue(size.height() * scale <= StallLook.MAX_HEIGHT + 1e-3, size.toString());
-            any |= scale < StallLook.SHARED_SCALE;
-            if (scale < StallLook.SHARED_SCALE) {
-                assertTrue(scale > 0.3F, "scaled but not tiny: " + size);
+            if (BIG.contains(size.name())) {
+                big++;
+                assertTrue(StallSize.BIG.fits(size.width(), size.length(), size.height()), size.toString());
+                assertFalse(StallSize.NORMAL.fits(size.width(), size.length(), size.height()), size.toString());
             }
         }
-        assertTrue(any, "some model is bigger than the room, or the check measures nothing");
+        assertTrue(big >= 3, "the horse, the camel and the llama are measured");
     }
 
     @Test
     void printsTheTable() {
-        StringBuilder table = new StringBuilder("stall fit (blocks: width x length x height -> scale)\n");
+        StringBuilder table = new StringBuilder("stall fit (blocks: width x length x height -> smallest stall)\n");
         for (Size size : vanilla()) {
-            table.append(String.format("%-11s %.2f x %.2f x %.2f -> %.2f%n", size.name(), size.width(), size.length(),
-                    size.height(), size.scale()));
+            table.append(String.format("%-11s %.2f x %.2f x %.2f -> %s%n", size.name(), size.width(), size.length(),
+                    size.height(), size.smallest()));
         }
         System.out.println(table);
         assertTrue(table.length() > 0);

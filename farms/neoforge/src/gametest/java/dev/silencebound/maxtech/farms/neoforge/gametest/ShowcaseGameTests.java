@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
+import dev.silencebound.maxtech.farms.stall.StallSize;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
@@ -48,6 +49,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -207,6 +209,9 @@ public final class ShowcaseGameTests {
         helper.assertValueEqual(client.shownColour(), DyeColor.RED, "a client reads the colour back");
         helper.assertTrue(sheep.getBlockState().getValue(StallBlock.FACING) == Direction.SOUTH,
                 "the front row opens onto the aisle");
+        StallBlockEntity horse = entity(helper, origin.offset(7, 0, 6), StallBlockEntity.class);
+        helper.assertValueEqual(horse.size(), StallSize.BIG, "the horse stands in a big stall");
+        helper.assertTrue(EntityType.HORSE.equals(horse.animalType()), "and it is the horse");
         int animals = 0;
         for (var stall : row.plots()) {
             animals += stall.hasPlant() ? 1 : 0;

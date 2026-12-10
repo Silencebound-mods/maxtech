@@ -35,6 +35,7 @@
     "maxtech_farms:rack_catwalk",
     "maxtech_farms:rack_ladder",
     "maxtech_farms:stall",
+    "maxtech_farms:big_stall",
     "maxtech_farms:stall_row_controller"
   ]
 }

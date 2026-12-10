@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.rack.PlotLamp;
 import dev.silencebound.maxtech.farms.rack.RackStatus;
 import java.util.Locale;
+import net.minecraft.world.entity.EntityType;
 
 /** The status line of one stall: the first state that applies, in declaration order. */
 public enum StallStatus implements RackStatus {
@@ -15,6 +16,10 @@ public enum StallStatus implements RackStatus {
     NO_ROW(Tone.WARN),
     /** The specimen names an animal this game does not have. */
     UNKNOWN_ANIMAL(Tone.ERROR),
+    /** The animal's model does not fit this stall: it needs the big stall. */
+    NEEDS_BIG_STALL(Tone.ERROR),
+    /** The animal's model fits no stall. */
+    TOO_BIG(Tone.ERROR),
     /** The row is not joined to a lab with a hub. */
     NO_LAB(Tone.WARN),
     /** The lab already has the server's most stalls ({@code limits.maxStallsPerLab}). */
@@ -50,8 +55,12 @@ public enum StallStatus implements RackStatus {
         if (row == null) {
             return NO_ROW;
         }
-        if (stall.animalType() == null) {
+        EntityType<?> animal = stall.animalType();
+        if (animal == null) {
             return UNKNOWN_ANIMAL;
+        }
+        if (!stall.size().accepts(animal)) {
+            return animal.is(StallContent.NO_STALL_ANIMALS) ? TOO_BIG : NEEDS_BIG_STALL;
         }
         LabNetwork lab = stall.lab().orElse(null);
         LabHubBlockEntity hub = lab == null ? null : lab.hubOrNull();

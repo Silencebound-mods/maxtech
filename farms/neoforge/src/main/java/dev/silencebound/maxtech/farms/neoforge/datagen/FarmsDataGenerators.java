@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.stall.BigStallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
@@ -39,6 +40,7 @@ import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 import net.minecraft.advancements.critereon.StatePropertiesPredicate;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -136,13 +138,17 @@ final class FarmsDataGenerators {
             // As the tray: the stall's lower front block drops the stall, its getDrops adds the specimen; the
             // controller
             // adds its cards, empties and fluids.
-            add(StallContent.STALL.get(), LootTable.lootTable().withPool(LootPool.lootPool()
-                    .setRolls(ConstantValue.exactly(1))
-                    .add(LootItem.lootTableItem(StallContent.STALL.get())
-                            .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(StallContent.STALL.get())
-                                    .setProperties(StatePropertiesPredicate.Builder.properties()
-                                            .hasProperty(StallBlock.HALF, DoubleBlockHalf.LOWER)
-                                            .hasProperty(StallBlock.BACK, false))))));
+            for (StallBlock stall : List.of(StallContent.STALL.get(), StallContent.BIG_STALL.get())) {
+                IntegerProperty depth = stall instanceof BigStallBlock ? StallBlock.BIG_DEPTH : StallBlock.DEPTH;
+                IntegerProperty level = stall instanceof BigStallBlock ? StallBlock.BIG_LEVEL : StallBlock.LEVEL;
+                add(stall,
+                        LootTable.lootTable()
+                                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                                        .add(LootItem.lootTableItem(stall)
+                                                .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(stall)
+                                                        .setProperties(StatePropertiesPredicate.Builder.properties()
+                                                                .hasProperty(depth, 0).hasProperty(level, 0))))));
+            }
             add(StallContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(StallContent.CONTROLLER.get()))));
             dropSelf(SoilRackContent.RACK_CATWALK.get());
@@ -213,7 +219,8 @@ final class FarmsDataGenerators {
                     FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(), BioForgeContent.LAB_GLASS.get(),
                     MineralVatContent.MINERAL_VAT.get(), SoilRackContent.SOIL_TRAY.get(),
                     SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
-                    SoilRackContent.RACK_LADDER.get(), StallContent.STALL.get(), StallContent.CONTROLLER.get()));
+                    SoilRackContent.RACK_LADDER.get(), StallContent.STALL.get(), StallContent.BIG_STALL.get(),
+                    StallContent.CONTROLLER.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

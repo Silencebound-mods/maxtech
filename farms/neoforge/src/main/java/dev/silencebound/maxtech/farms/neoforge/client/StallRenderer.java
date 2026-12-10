@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallCrowd;
 import dev.silencebound.maxtech.farms.stall.StallIdle;
 import dev.silencebound.maxtech.farms.stall.StallLook;
+import dev.silencebound.maxtech.farms.stall.StallSize;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -38,11 +39,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a stall's animal (mockup V1, FM6 item 3b): a client-only copy of the specimen's animal, made once per specimen
- * and never added to the level, standing in the stall facing the aisle, its front behind the gate, scaled to the cell
- * by {@link StallLook#fit} (it may overlap the half walls a little) and idling: now and then it turns its head or
- * lowers it ({@link StallIdle}); it never sways or bobs. A sheep is drawn in its specimen's colour. Stalls further than
- * {@code stalls.animalDistance} draw nothing, and a row draws at most {@code stalls.animalsPerRow} animals, the nearest
- * ({@link StallCrowd}). Nothing is ticked and nothing allocates per frame. Client render thread only.
+ * and never added to the level, standing in the stall facing the aisle, its front behind the gate, at its own size (a
+ * big animal stands in the big stall, {@link StallSize}), in the middle of the stall and idling: now and then it turns
+ * its head or lowers it ({@link StallIdle}); it never sways or bobs. A sheep is drawn in its specimen's colour. Stalls
+ * further than {@code stalls.animalDistance} draw nothing, and a row draws at most {@code stalls.animalsPerRow}
+ * animals, the nearest ({@link StallCrowd}). Nothing is ticked and nothing allocates per frame. Client render thread
+ * only.
  */
 final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
     /** The animal's feet stand on the hay bedding. */
@@ -68,7 +70,6 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         @Nullable
         Entity animal;
         boolean failed;
-        float scale = 1F;
         float centreX;
         float centreZ;
         float floorY;
@@ -103,7 +104,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         stall.setRenderData(view);
         DyeColor colour = stall.shownColour();
         if (!id.equals(view.id) || colour != view.colour) {
-            made(view, id, colour, level, pos);
+            made(view, id, colour, level, pos, stall.size());
         }
         Entity animal = view.animal;
         if (animal == null || view.failed) {
@@ -123,7 +124,6 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             pose.translate(0F, 0F, view.spotZ);
             // The animal faces the aisle (north of the unturned stall), its front behind the gate.
             pose.mulPose(Axis.YP.rotationDegrees(180F));
-            pose.scale(view.scale, view.scale, view.scale);
             pose.translate(-view.centreX, -view.floorY, -view.centreZ);
             renderer.render(animal, 0F, partialTick, pose, buffers, light);
         } catch (RuntimeException e) {
@@ -134,8 +134,9 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         }
     }
 
-    /** Makes the animal copy for {@code id}, measures its model and fits it to the stall. */
-    private void made(View view, ResourceLocation id, @Nullable DyeColor colour, Level level, BlockPos pos) {
+    /** Makes the animal copy for {@code id}, measures its model and places it in the stall of {@code size}. */
+    private void made(View view, ResourceLocation id, @Nullable DyeColor colour, Level level, BlockPos pos,
+            StallSize size) {
         view.id = id;
         view.colour = colour;
         view.failed = false;
@@ -158,26 +159,19 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             living.yHeadRot = 0F;
             living.yHeadRotO = 0F;
         }
-        float width;
         float length;
-        float height;
         if (bounds.measure(entities, animal, 0F)) {
             view.centreX = (bounds.minX() + bounds.maxX()) / 2;
             view.centreZ = (bounds.minZ() + bounds.maxZ()) / 2;
             view.floorY = bounds.minY();
-            width = bounds.maxX() - bounds.minX();
             length = bounds.maxZ() - bounds.minZ();
-            height = bounds.maxY() - bounds.minY();
         } else {
             view.centreX = 0F;
             view.centreZ = 0F;
             view.floorY = 0F;
-            width = animal.getBbWidth();
-            length = width;
-            height = animal.getBbHeight();
+            length = animal.getBbWidth();
         }
-        view.scale = StallLook.fit(width, length, height);
-        view.spotZ = StallLook.standZ(view.scale, length);
+        view.spotZ = StallLook.standZ(size, length);
     }
 
     @Override
@@ -185,13 +179,16 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         return FarmsClientConfig.stallAnimalDistance();
     }
 
-    /** The animal stands in the lower blocks; the box is the stall's four, the front and the back behind it. */
+    /** The animal stands in the floor blocks; the box is the whole stall, its front column and the blocks behind. */
     @Override
     public AABB getRenderBoundingBox(StallBlockEntity stall) {
         BlockPos pos = stall.getBlockPos();
-        BlockPos back = pos.relative(stall.getBlockState().getValue(StallBlock.FACING).getOpposite());
+        StallSize size = stall.size();
+        BlockPos back = pos.relative(stall.getBlockState().getValue(StallBlock.FACING).getOpposite(),
+                size.length() - 1);
         return new AABB(Math.min(pos.getX(), back.getX()), pos.getY(), Math.min(pos.getZ(), back.getZ()),
-                Math.max(pos.getX(), back.getX()) + 1, pos.getY() + 2, Math.max(pos.getZ(), back.getZ()) + 1);
+                Math.max(pos.getX(), back.getX()) + 1, pos.getY() + size.height(),
+                Math.max(pos.getZ(), back.getZ()) + 1);
     }
 
     /** Registers the renderer and counts frames for the row cap. Client only. */

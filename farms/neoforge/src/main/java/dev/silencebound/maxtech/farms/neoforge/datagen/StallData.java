@@ -10,13 +10,17 @@ import dev.silencebound.maxtech.farms.specimen.Animals;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallLook;
+import dev.silencebound.maxtech.farms.stall.StallSize;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlock;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallRowMenu;
 import dev.silencebound.maxtech.farms.stall.StallStatus;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.advancements.Criterion;
@@ -46,12 +50,15 @@ import net.neoforged.neoforge.common.Tags;
  * The stall row's data (FM6 item 3a): models (item 3b), names and status lines, tags (the containers the row fills, the
  * animals' medium tiers) and placeholder recipes.
  */
-final class StallData {
+public final class StallData {
     private StallData() {
     }
 
     static void translations(BiConsumer<String, String> add) {
         add.accept("block.maxtech_farms.stall", "Stall");
+        add.accept("block.maxtech_farms.big_stall", "Big Stall");
+        add.accept(StallBlock.NEEDS_BIG_KEY, "This animal needs a big stall");
+        add.accept(StallBlock.TOO_BIG_KEY, "This animal is too big for any stall");
         add.accept("block.maxtech_farms.stall_row_controller", "Stall Row Controller");
         add.accept(StallBlock.REFUSED_KEY, "The stall takes animal specimens only");
         add.accept(StallRowControllerBlockEntity.ZONE_NAME_KEY, "Zone");
@@ -60,6 +67,8 @@ final class StallData {
                 case EMPTY -> "No animal";
                 case NO_ROW -> "Not part of a formed stall row";
                 case UNKNOWN_ANIMAL -> "This animal is not in the game";
+                case NEEDS_BIG_STALL -> "This animal needs a big stall";
+                case TOO_BIG -> "This animal is too big for any stall";
                 case NO_LAB -> "Not connected to a lab hub";
                 case LAB_FULL -> "Lab full: over the server's stall limit";
                 case NEEDS_RESEARCH -> "Needs research for this animal's medium";
@@ -169,45 +178,57 @@ final class StallData {
      * solid layer.
      */
     static void blockModels(BlockStateProvider states) {
-        BlockModelBuilder roof = part(states, "stall_roof");
-        roof(roof, 0, 0);
-        BlockModelBuilder backRoof = part(states, "stall_back_roof");
-        backRoof(backRoof, 0, 0);
-        BlockModelBuilder back = part(states, "stall_back_lower");
-        backLower(back, 0, 0);
-        BlockModelBuilder off = part(states, "stall_lower");
-        lower(off, 0, 0);
+        Map<String, BlockModelBuilder> cells = new HashMap<>();
+        for (Along along : Along.values()) {
+            for (Up up : Up.values()) {
+                BlockModelBuilder model = part(states, cellName(along, up));
+                cell(model, along, up, 0, 0);
+                cells.put(cellName(along, up), model);
+            }
+        }
         Map<PlotLamp, BlockModelBuilder> lit = new EnumMap<>(PlotLamp.class);
         for (PlotLamp lamp : PlotLamp.values()) {
             if (lamp != PlotLamp.OFF) {
                 BlockModelBuilder model = part(states, "stall_lower_" + lamp.getSerializedName());
-                lower(model, 0, 0);
-                floorLamp(model, lamp, 0);
+                cell(model, Along.FRONT, Up.LOWER, 0, 0);
+                floorLamp(model, lamp, 0, 0);
                 lit.put(lamp, model);
             }
         }
-        states.getVariantBuilder(StallContent.STALL.get()).forAllStates(state -> {
-            Direction facing = state.getValue(StallBlock.FACING);
-            boolean isBack = state.getValue(StallBlock.BACK);
-            BlockModelBuilder model;
-            if (state.getValue(StallBlock.HALF) == DoubleBlockHalf.LOWER) {
-                PlotLamp lamp = state.getValue(StallBlock.LAMP);
-                model = isBack ? back : lamp == PlotLamp.OFF ? off : lit.get(lamp);
-            } else {
-                model = isBack ? backRoof : roof;
+        for (StallSize size : StallSize.values()) {
+            StallBlock block = size == StallSize.BIG ? StallContent.BIG_STALL.get() : StallContent.STALL.get();
+            states.getVariantBuilder(block).forAllStates(state -> {
+                Direction facing = state.getValue(StallBlock.FACING);
+                int depth = StallBlock.depth(state);
+                int level = StallBlock.level(state);
+                BlockModelBuilder model = Objects.requireNonNull(
+                        cells.get(cellName(Along.of(depth, size.length()), Up.of(level, size.height()))));
+                if (depth == 0 && level == 0) {
+                    PlotLamp lamp = state.getValue(StallBlock.LAMP);
+                    model = lamp == PlotLamp.OFF ? model : lit.get(lamp);
+                }
+                return ConfiguredModel.builder().modelFile(model).rotationY(((int) facing.toYRot() + 180) % 360)
+                        .build();
+            });
+            // The item: a lone stall as placed, its middle at the model's middle (the display transforms turn about
+            // it); the elements stay inside the -16 to 32 pixels a model may use.
+            BlockModelBuilder item = part(states, size == StallSize.BIG ? "big_stall" : "stall");
+            float shiftZ = size.length() * 8F - 8F;
+            float shiftY = size.height() == 3 ? 16F : 0F;
+            for (int depth = 0; depth < size.length(); depth++) {
+                for (int level = 0; level < size.height(); level++) {
+                    cell(item, Along.of(depth, size.length()), Up.of(level, size.height()), level * 16F - shiftY,
+                            depth * 16F - shiftZ);
+                }
             }
-            return ConfiguredModel.builder().modelFile(model).rotationY(((int) facing.toYRot() + 180) % 360).build();
-        });
-        // The item: a lone stall as placed, 2 long and 2 tall, its middle at the model's middle (the display
-        // transforms turn about it): the front and the back 8 pixels either side, the roofs 16 pixels higher.
-        BlockModelBuilder item = part(states, "stall");
-        lower(item, 0, -ITEM_SHIFT);
-        floorLamp(item, PlotLamp.IDLE, -ITEM_SHIFT);
-        backLower(item, 0, 16 - ITEM_SHIFT);
-        roof(item, 16, -ITEM_SHIFT);
-        backRoof(item, 16, 16 - ITEM_SHIFT);
-        itemDisplay(item);
-        states.simpleBlockItem(StallContent.STALL.get(), item);
+            if (size == StallSize.NORMAL) {
+                // The big item fills the model range to the pixel; its lamp strip would leave it.
+                floorLamp(item, PlotLamp.IDLE, -shiftY, -shiftZ);
+            }
+            itemDisplay(item, size == StallSize.BIG);
+            states.simpleBlockItem(size == StallSize.BIG ? StallContent.BIG_STALL.get() : StallContent.STALL.get(),
+                    item);
+        }
 
         BlockModelBuilder controller = part(states, "stall_row_controller");
         controller.texture("top", states.modLoc("block/mineral_vat_top"));
@@ -239,70 +260,94 @@ final class StallData {
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private static final float POST = StallLook.WALL;
 
-    /** The item model's shift along z, so the model's middle is the stall's. */
-    private static final float ITEM_SHIFT = 8F;
+    /** A block's place along the stall: the front with the gate, the back with the back wall, the blocks between. */
+    private enum Along {
+        FRONT, MID, BACK;
+
+        static Along of(int depth, int length) {
+            return depth == 0 ? FRONT : depth == length - 1 ? BACK : MID;
+        }
+    }
+
+    /** A block's height in the stall: the floor, the air between, the roof. */
+    private enum Up {
+        LOWER, MID, ROOF;
+
+        static Up of(int level, int height) {
+            return level == 0 ? LOWER : level == height - 1 ? ROOF : MID;
+        }
+    }
+
+    /** The model of a block: the names of the first stall's four are kept. */
+    private static String cellName(Along along, Up up) {
+        if (along == Along.FRONT && up != Up.MID) {
+            return up == Up.LOWER ? "stall_lower" : "stall_roof";
+        }
+        if (along == Along.BACK && up != Up.MID) {
+            return up == Up.LOWER ? "stall_back_lower" : "stall_back_roof";
+        }
+        return "stall_" + along.name().toLowerCase(Locale.ROOT) + "_" + up.name().toLowerCase(Locale.ROOT);
+    }
 
     /**
-     * The lower front block, open to the north (mockup S2 and S3): a thin hay floor and bedding, two half walls, two
-     * slim posts and the half gate on the open side, a panel with a rail on top. {@code dz} moves it along the stall.
+     * One block of a stall, open to the north (mockups S2, S3 and R3), {@code dy} higher and {@code dz} further along.
+     * At the floor: a thin hay floor and bedding, two half walls, the half gate with its rail at the front, the back
+     * wall and a trough at the back. Above it: slim posts at the front and the back. At the top the posts end under a
+     * casing panel with a mint light under it, a frame rim on the open side at the front.
      */
-    private static void lower(BlockModelBuilder model, float dy, float dz) {
+    private static void cell(BlockModelBuilder model, Along along, Up up, float dy, float dz) {
         float f = StallLook.FLOOR;
         float wall = StallLook.WALL;
-        box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
-        box(model, dy, dz, 0, f, wall, wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
-        box(model, dy, dz, 16 - wall, f, wall, 16, StallLook.WALL_TOP, 16, "#casing", "#casing");
-        for (float x : new float[]{0, 16 - POST}) {
-            box(model, dy, dz, x, f, 0, x + POST, 16, POST, "#frame", "#frame");
+        float postTop = up == Up.ROOF ? StallLook.ROOF_BOTTOM : 16;
+        if (up == Up.LOWER) {
+            float wallFrom = along == Along.FRONT ? wall : 0;
+            float wallTo = along == Along.BACK ? 16 - wall : 16;
+            box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
+            if (along == Along.BACK) {
+                box(model, dy, dz, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
+            }
+            box(model, dy, dz, 0, f, wallFrom, wall, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
+            box(model, dy, dz, 16 - wall, f, wallFrom, 16, StallLook.WALL_TOP, wallTo, "#casing", "#casing");
         }
-        box(model, dy, dz, wall, f, 2, 16 - wall, f + StallLook.BEDDING, 16, "#hay", "#hay");
-        box(model, dy, dz, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH, "#casing",
-                "#casing");
-        box(model, dy, dz, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH,
-                "#frame", "#frame");
+        if (up != Up.LOWER || along != Along.MID) {
+            posts(model, dy, dz, along, up == Up.LOWER ? f : 0, postTop);
+        }
+        switch (up) {
+            case LOWER -> {
+                box(model, dy, dz, wall, f, along == Along.FRONT ? 2 : 0, 16 - wall, f + StallLook.BEDDING,
+                        along == Along.BACK ? 15 : 16, "#hay", "#hay");
+                if (along == Along.FRONT) {
+                    box(model, dy, dz, wall, f + 1, 0, 16 - wall, StallLook.GATE_PANEL_TOP, StallLook.GATE_DEPTH,
+                            "#casing", "#casing");
+                    box(model, dy, dz, wall, StallLook.GATE_PANEL_TOP, 0, 16 - wall, StallLook.GATE_TOP,
+                            StallLook.GATE_RAIL_DEPTH, "#frame", "#frame");
+                } else if (along == Along.BACK) {
+                    box(model, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
+                    box(model, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
+                }
+            }
+            case ROOF -> {
+                box(model, dy, dz, 0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16, "#casing", "#casing");
+                if (along == Along.FRONT) {
+                    box(model, dy, dz, 0, StallLook.ROOF_BOTTOM - StallLook.RIM_DROP, 0, 16, StallLook.ROOF_BOTTOM,
+                            StallLook.RIM_DEPTH, "#frame", "#frame");
+                }
+                light(model, dy, dz);
+            }
+            default -> {
+            }
+        }
     }
 
-    /**
-     * The lower back block, behind the front: the same floor and bedding, two half walls, the back wall and its posts
-     * and a trough against it.
-     */
-    private static void backLower(BlockModelBuilder model, float dy, float dz) {
-        float f = StallLook.FLOOR;
-        float wall = StallLook.WALL;
-        box(model, dy, dz, 0, 0, 0, 16, f, 16, "#casing", "#hay");
-        box(model, dy, dz, wall, f, 16 - wall, 16 - wall, StallLook.WALL_TOP, 16, "#casing", "#casing");
-        box(model, dy, dz, 0, f, 0, wall, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
-        box(model, dy, dz, 16 - wall, f, 0, 16, StallLook.WALL_TOP, 16 - wall, "#casing", "#casing");
-        for (float x : new float[]{0, 16 - POST}) {
-            box(model, dy, dz, x, f, 16 - POST, x + POST, 16, 16, "#frame", "#frame");
+    /** The two posts at the front or the back end of a block, none in the blocks between. */
+    private static void posts(BlockModelBuilder model, float dy, float dz, Along along, float from, float to) {
+        if (along == Along.MID) {
+            return;
         }
-        box(model, dy, dz, wall, f, 0, 16 - wall, f + StallLook.BEDDING, 15, "#hay", "#hay");
-        box(model, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
-        box(model, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
-    }
-
-    /**
-     * The roof of the front block (mockup R3): the front posts end under a casing panel, a frame rim hangs on the open
-     * side and a mint light strip, as the soil rack's shelf has, shines down from under the panel.
-     */
-    private static void roof(BlockModelBuilder model, float dy, float dz) {
-        float bottom = StallLook.ROOF_BOTTOM;
+        float z = along == Along.FRONT ? 0 : 16 - POST;
         for (float x : new float[]{0, 16 - POST}) {
-            box(model, dy, dz, x, 0, 0, x + POST, bottom, POST, "#frame", "#frame");
+            box(model, dy, dz, x, from, z, x + POST, to, z + POST, "#frame", "#frame");
         }
-        box(model, dy, dz, 0, bottom, 0, 16, 16, 16, "#casing", "#casing");
-        box(model, dy, dz, 0, bottom - StallLook.RIM_DROP, 0, 16, bottom, StallLook.RIM_DEPTH, "#frame", "#frame");
-        light(model, dy, dz);
-    }
-
-    /** The roof of the back block: the back posts under a casing panel, a light strip under it. */
-    private static void backRoof(BlockModelBuilder model, float dy, float dz) {
-        float bottom = StallLook.ROOF_BOTTOM;
-        for (float x : new float[]{0, 16 - POST}) {
-            box(model, dy, dz, x, 0, 16 - POST, x + POST, bottom, 16, "#frame", "#frame");
-        }
-        box(model, dy, dz, 0, bottom, 0, 16, 16, 16, "#casing", "#casing");
-        light(model, dy, dz);
     }
 
     private static void light(BlockModelBuilder model, float dy, float dz) {
@@ -312,8 +357,9 @@ final class StallData {
     }
 
     /** The lamp strip on the gate rail's front (the open side, north). */
-    private static void floorLamp(BlockModelBuilder model, PlotLamp lamp, float dz) {
-        lampStrip(model, Direction.NORTH, 3, StallLook.GATE_PANEL_TOP + 0.25F, StallLook.GATE_TOP - 0.25F, lamp, dz);
+    private static void floorLamp(BlockModelBuilder model, PlotLamp lamp, float dy, float dz) {
+        lampStrip(model, Direction.NORTH, 3, dy + StallLook.GATE_PANEL_TOP + 0.25F, dy + StallLook.GATE_TOP - 0.25F,
+                lamp, dz);
     }
 
     /** A lamp strip on {@code side}, {@code inset} pixels from its edges, between {@code y0} and {@code y1}. */
@@ -343,20 +389,25 @@ final class StallData {
         element.end();
     }
 
-    /** Both blocks in the slot, as the soil tray's item shows its two. */
-    private static void itemDisplay(BlockModelBuilder model) {
-        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -3.2F, 0).scale(0.3F)
-                .end();
-        model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F, 0).scale(0.14F).end();
-        model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F, 0).scale(0.22F).end();
+    /**
+     * The stall in the slot, as the soil tray's item shows its two blocks. The big stall is a third as large again each
+     * way and its model's middle is the pivot, so it is drawn two thirds as large and not lifted.
+     */
+    private static void itemDisplay(BlockModelBuilder model, boolean big) {
+        float k = big ? 2F / 3F : 1F;
+        float lift = big ? 0F : 1F;
+        model.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -3.2F * lift, 0)
+                .scale(0.3F * k).end();
+        model.transforms().transform(ItemDisplayContext.GROUND).translation(0, 1.6F * lift, 0).scale(0.14F * k).end();
+        model.transforms().transform(ItemDisplayContext.FIXED).translation(0, -2.4F * lift, 0).scale(0.22F * k).end();
         model.transforms().transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0)
-                .translation(0, 1.5F, 0).scale(0.2F).end();
+                .translation(0, 1.5F * lift, 0).scale(0.2F * k).end();
         model.transforms().transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 45, 0)
-                .translation(0, 1.5F, 0).scale(0.2F).end();
+                .translation(0, 1.5F * lift, 0).scale(0.2F * k).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0)
-                .translation(0, -0.5F, 0).scale(0.15F).end();
+                .translation(0, -0.5F * lift, 0).scale(0.15F * k).end();
         model.transforms().transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0)
-                .translation(0, -0.5F, 0).scale(0.15F).end();
+                .translation(0, -0.5F * lift, 0).scale(0.15F * k).end();
     }
 
     private static BlockModelBuilder part(BlockStateProvider states, String name) {
@@ -394,7 +445,8 @@ final class StallData {
     }
 
     static void blockTags(Function<TagKey<Block>, IntrinsicTagAppender<Block>> tag) {
-        tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(StallContent.STALL.get(), StallContent.CONTROLLER.get());
+        tag.apply(BlockTags.MINEABLE_WITH_PICKAXE).add(StallContent.STALL.get(), StallContent.BIG_STALL.get(),
+                StallContent.CONTROLLER.get());
     }
 
     /** The empties a stall row fills: buckets, glass bottles and bowls; packs add their own containers. */
@@ -402,9 +454,26 @@ final class StallData {
         tag.apply(StallContent.CONTAINERS).add(Items.BUCKET, Items.GLASS_BOTTLE, Items.BOWL);
     }
 
+    /**
+     * The vanilla animals whose model does not fit the normal stall (the horse family, the camel, the llamas): they
+     * need the big stall. {@code StallModelFitTest} measures the models and keeps these lists true.
+     */
+    public static final List<EntityType<?>> BIG_ANIMALS = List.of(EntityType.HORSE, EntityType.DONKEY, EntityType.MULE,
+            EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE, EntityType.CAMEL, EntityType.LLAMA,
+            EntityType.TRADER_LLAMA);
+    /** The vanilla animals too big even for the big stall: the polar bear, the panda, the sniffer and the turtle. */
+    public static final List<EntityType<?>> NO_STALL_ANIMALS = List.of(EntityType.POLAR_BEAR, EntityType.PANDA,
+            EntityType.SNIFFER, EntityType.TURTLE);
+
     /** The strider is the vanilla Nether animal; the End has none, so its tag is left to packs. */
     static void entityTags(Function<TagKey<EntityType<?>>, IntrinsicTagAppender<EntityType<?>>> tag) {
         tag.apply(Animals.NETHER_ANIMALS).add(EntityType.STRIDER);
+        for (EntityType<?> type : BIG_ANIMALS) {
+            tag.apply(StallContent.BIG_ANIMALS).add(type);
+        }
+        for (EntityType<?> type : NO_STALL_ANIMALS) {
+            tag.apply(StallContent.NO_STALL_ANIMALS).add(type);
+        }
     }
 
     /**
@@ -418,6 +487,10 @@ final class StallData {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, StallContent.STALL_ITEM.get(), 2).pattern("B B").pattern("BHB")
                 .define('H', Tags.Items.STORAGE_BLOCKS_WHEAT).define('B', MaterialIngredient.of(bronze))
                 .unlockedBy("has_lab_glass", glass).save(output, MaxtechFarms.id("stall"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, StallContent.BIG_STALL_ITEM.get()).pattern("BHB").pattern("HSH")
+                .pattern("BHB").define('H', Tags.Items.STORAGE_BLOCKS_WHEAT).define('B', MaterialIngredient.of(bronze))
+                .define('S', StallContent.STALL_ITEM.get()).unlockedBy("has_lab_glass", glass)
+                .save(output, MaxtechFarms.id("big_stall"));
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, StallContent.CONTROLLER_ITEM.get()).pattern("BGB")
                 .pattern("GSG").pattern("BRB").define('B', MaterialIngredient.of(bronze))
                 .define('G', BioForgeContent.LAB_GLASS_ITEM.get()).define('S', StallContent.STALL_ITEM.get())

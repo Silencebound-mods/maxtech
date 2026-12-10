@@ -1,76 +1,64 @@
 package dev.silencebound.maxtech.farms.stall;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * The room of an animal in a stall and how it stands in it (FM6 item 3e): every animal is drawn at one shared scale,
- * the largest at which the horse fits; only a model that does not fit even then gets a smaller own scale.
+ * The room of an animal in the two stalls and how it stands in it (FM6 item 3e): every animal is drawn at its own size;
+ * one that does not fit the normal stall goes in the big one.
  */
 class StallLookTest {
     // Model sizes in blocks (width, length, height), measured from the vanilla models by StallModelFitTest in the
     // neoforge module (the parts an adult, unsaddled animal draws, at the renderer's scale).
     private static final float[] CHICKEN = {0.5F, 0.75F, 0.94F};
-    private static final float[] PIG = {0.63F, 1.5F, 1F};
     private static final float[] COW = {0.75F, 1.5F, 1.56F};
-    private static final float[] GOAT = {0.69F, 1.55F, 1.63F};
     private static final float[] HORSE = {0.69F, 2.82F, 2.32F};
     private static final float[] SNIFFER = {1.56F, 3.75F, 2.06F};
 
-    private static float scale(float[] size) {
-        return StallLook.fit(size[0], size[1], size[2]);
+    private static @Nullable StallSize smallest(float[] size) {
+        return StallSize.smallestFor(size[0], size[1], size[2]);
     }
 
     @Test
-    void theRoomMatchesTheStall() {
-        // 32 px long, minus the back wall and the gate's rail margin; 14 px between the walls; floor and bedding to the
-        // roof panel.
-        assertEquals((32 - 1 - 2.5F) / 16F, StallLook.MAX_LENGTH, 1e-4);
-        assertEquals(14F / 16F, StallLook.MAX_WIDTH, 1e-4);
-        assertEquals((16 + 14 - 2F) / 16F, StallLook.MAX_HEIGHT, 1e-4);
+    void theRoomsMatchTheStalls() {
+        // Two or three blocks long, minus the gate's rail margin; between the posts; floor and bedding to the roof
+        // panel.
+        assertEquals((32 - 2.5F) / 16F, StallSize.NORMAL.maxLength(), 1e-4);
+        assertEquals((48 - 2.5F) / 16F, StallSize.BIG.maxLength(), 1e-4);
+        assertEquals((16 + 14 - 2F) / 16F, StallSize.NORMAL.maxHeight(), 1e-4);
+        assertEquals((32 + 14 - 2F) / 16F, StallSize.BIG.maxHeight(), 1e-4);
+        assertEquals(15.5F / 16F, StallSize.NORMAL.maxWidth(), 1e-4);
     }
 
     @Test
-    void everyFittingAnimalSharesOneScale() {
-        for (float[] size : new float[][]{CHICKEN, PIG, COW, GOAT, HORSE}) {
-            assertEquals(StallLook.SHARED_SCALE, scale(size), 1e-6);
-        }
-    }
-
-    @Test
-    void theSharedScaleIsTheLargestAtWhichTheHorseFits() {
-        float shared = StallLook.SHARED_SCALE;
-        assertTrue(HORSE[1] * shared <= StallLook.MAX_LENGTH + 1e-4, "length");
-        assertTrue(HORSE[0] * shared <= StallLook.MAX_WIDTH + 1e-4, "width");
-        assertTrue(HORSE[2] * shared <= StallLook.MAX_HEIGHT + 1e-4, "height");
-        // One more hundredth and the horse's length goes through the back wall.
-        assertTrue(HORSE[1] * (shared + 0.01F) > StallLook.MAX_LENGTH, "no larger scale fits the horse");
-    }
-
-    @Test
-    void aModelThatDoesNotFitEvenThenGetsItsOwnSmallerScale() {
-        float sniffer = scale(SNIFFER);
-        assertTrue(sniffer < StallLook.SHARED_SCALE, "scaled below the shared scale: " + sniffer);
-        assertTrue(SNIFFER[1] * sniffer <= StallLook.MAX_LENGTH + 1e-4);
-        assertTrue(SNIFFER[0] * sniffer <= StallLook.MAX_WIDTH + 1e-4);
-        assertTrue(SNIFFER[2] * sniffer <= StallLook.MAX_HEIGHT + 1e-4);
-        assertEquals(StallLook.MAX_HEIGHT / 4F, StallLook.fit(0.5F, 0.5F, 4F), 1e-4, "a very tall one, by its height");
-        assertEquals(StallLook.MAX_WIDTH / 2F, StallLook.fit(2F, 0.5F, 0.5F), 1e-4, "a very wide one, by its width");
+    void anAnimalGoesInTheSmallestStallItFits() {
+        assertEquals(StallSize.NORMAL, smallest(CHICKEN));
+        assertEquals(StallSize.NORMAL, smallest(COW));
+        assertEquals(StallSize.BIG, smallest(HORSE));
+        assertNull(smallest(SNIFFER), "too big for any stall");
+        assertFalse(StallSize.NORMAL.fits(HORSE[0], HORSE[1], HORSE[2]));
+        assertTrue(StallSize.BIG.fits(HORSE[0], HORSE[1], HORSE[2]));
     }
 
     @Test
     void theAnimalStandsInTheMiddleOfTheStallAndNeverNearerThanTheGate() {
-        // The stall's middle is the edge between the two blocks: half a block behind the front block's middle.
-        assertEquals(0.5F, StallLook.standZ(1F, 1F), 1e-4, "a pig-sized animal stands in the middle");
-        assertEquals(0.5F, StallLook.standZ(1F, 0.8F), 1e-4);
-        for (float length : new float[]{0.5F, 1F, 1.5F, StallLook.MAX_LENGTH}) {
-            float centre = StallLook.standZ(1F, length);
-            float frontPixels = (centre - length / 2F) * 16F + 8F;
-            float backPixels = (centre + length / 2F) * 16F + 8F;
-            assertTrue(frontPixels >= StallLook.FRONT - 1e-3, "the head stays behind the gate: " + frontPixels);
-            assertTrue(backPixels <= 32F - StallLook.WALL + 1e-3, "the rump stays inside the back wall: " + backPixels);
+        // The normal stall's middle is the edge between its blocks: half a block behind the front block's middle.
+        assertEquals(0.5F, StallLook.standZ(StallSize.NORMAL, 1F), 1e-4, "a pig-sized animal stands in the middle");
+        assertEquals(0.5F, StallLook.standZ(StallSize.NORMAL, 0.8F), 1e-4);
+        assertEquals(1F, StallLook.standZ(StallSize.BIG, 1F), 1e-4, "the big stall's middle is its middle block");
+        for (StallSize size : StallSize.values()) {
+            for (float length : new float[]{0.5F, 1F, 1.5F, size.maxLength()}) {
+                float centre = StallLook.standZ(size, length);
+                float frontPixels = (centre - length / 2F) * 16F + 8F;
+                float backPixels = (centre + length / 2F) * 16F + 8F;
+                assertTrue(frontPixels >= StallLook.FRONT - 1e-3, "the head stays behind the gate: " + frontPixels);
+                assertTrue(backPixels <= size.length() * 16F + 1e-3, "the rump stays inside: " + backPixels);
+            }
         }
     }
 

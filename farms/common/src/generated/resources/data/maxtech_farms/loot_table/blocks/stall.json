@@ -11,8 +11,8 @@
               "block": "maxtech_farms:stall",
               "condition": "minecraft:block_state_property",
               "properties": {
-                "back": "false",
-                "half": "lower"
+                "depth": "0",
+                "level": "0"
               }
             }
           ],

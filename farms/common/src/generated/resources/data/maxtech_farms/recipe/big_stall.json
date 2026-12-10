@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "type": "maxtech_farms:material",
+      "tag": "c:ingots/bio_bronze"
+    },
+    "H": {
+      "tag": "c:storage_blocks/wheat"
+    },
+    "S": {
+      "item": "maxtech_farms:stall"
+    }
+  },
+  "pattern": [
+    "BHB",
+    "HSH",
+    "BHB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:big_stall"
+  }
+}
