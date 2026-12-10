@@ -5,6 +5,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
+import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.dev.Showcase;
 import dev.silencebound.maxtech.farms.dev.ShowcaseCommand;
 import dev.silencebound.maxtech.farms.dev.ShowcaseStation;
@@ -18,6 +19,9 @@ import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlockEntity;
 import dev.silencebound.maxtech.farms.rack.ZoneToolBinding;
 import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
+import dev.silencebound.maxtech.farms.stall.StallBlock;
+import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
+import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
@@ -31,9 +35,11 @@ import java.util.List;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
@@ -42,6 +48,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -64,6 +71,7 @@ public final class ShowcaseGameTests {
     private static final String OWNED = "research_showcase_vats_owned";
     private static final String BENCH = "research_showcase_bench_owned";
     private static final String CROPS = "showcase_crops_station";
+    private static final String ANIMALS = "showcase_animals_station";
 
     private ShowcaseGameTests() {
     }
@@ -80,6 +88,8 @@ public final class ShowcaseGameTests {
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(BENCH),
                 () -> ShowcaseGameTests::researchStation);
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(CROPS), () -> ShowcaseGameTests::cropsStation);
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(ANIMALS),
+                () -> ShowcaseGameTests::animalsStation);
     }
 
     @SubscribeEvent
@@ -87,7 +97,7 @@ public final class ShowcaseGameTests {
         // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
                 new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
-        for (String name : List.of(OWNED, BENCH, CROPS)) {
+        for (String name : List.of(OWNED, BENCH, CROPS, ANIMALS)) {
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -154,6 +164,49 @@ public final class ShowcaseGameTests {
             helper.assertValueEqual(PlotStatus.of(wheat), PlotStatus.RUNNING, "the wheat zone runs");
             helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.NEEDS_RESEARCH, "the wart waits for research");
         }).thenExecute(() -> {
+            level.getServer().getPlayerList().remove(player);
+            Showcase.clear(level, build.bounds());
+        }).thenSucceed();
+    }
+
+    /**
+     * The animals station builds without warnings: its stall row forms with ten stalls, eight of them holding an
+     * animal, the front row's sheep keeps its red wool in the update tag clients draw from, and the five tool cards
+     * stand in the controller.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void animalsStation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.ANIMALS), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        StallRowControllerBlockEntity row = entity(helper, origin.offset(3, 0, 6), StallRowControllerBlockEntity.class);
+        helper.assertTrue(row.ensureFormed(), "the row forms: " + row.statusLine().getString());
+        helper.assertValueEqual(row.plots().size(), 10, "stalls");
+        int cards = 0;
+        for (int slot = StallRowControllerBlockEntity.CARD_FIRST; slot < StallRowControllerBlockEntity.CARD_FIRST
+                + ToolCardItem.Kind.values().length; slot++) {
+            cards += row.slots().stack(slot).getItem() instanceof ToolCardItem ? 1 : 0;
+        }
+        helper.assertValueEqual(cards, ToolCardItem.Kind.values().length, "tool cards in the controller");
+        StallBlockEntity sheep = entity(helper, origin.offset(5, 0, 6), StallBlockEntity.class);
+        sheep.refreshLook();
+        CompoundTag tag = sheep.getUpdateTag(level.registryAccess());
+        helper.assertValueEqual(tag.getString("animal"), "minecraft:sheep", "the stall's animal in the update tag");
+        helper.assertValueEqual(tag.getString("colour"), "red", "the sheep's wool in the update tag");
+        StallBlockEntity client = new StallBlockEntity(sheep.getBlockPos(), sheep.getBlockState());
+        client.handleUpdateTag(tag, level.registryAccess());
+        helper.assertValueEqual(client.shownColour(), DyeColor.RED, "a client reads the colour back");
+        helper.assertTrue(sheep.getBlockState().getValue(StallBlock.FACING) == Direction.SOUTH,
+                "the front row opens onto the aisle");
+        int animals = 0;
+        for (var stall : row.plots()) {
+            animals += stall.hasPlant() ? 1 : 0;
+        }
+        helper.assertValueEqual(animals, 8, "stalls with an animal");
+        helper.startSequence().thenExecute(() -> {
             level.getServer().getPlayerList().remove(player);
             Showcase.clear(level, build.bounds());
         }).thenSucceed();

@@ -45,7 +45,8 @@ import org.jspecify.annotations.Nullable;
  * faces the player who placed it, towards the aisle. Breaking either half breaks both and drops one stall carrying its
  * specimen; a creative player's break drops nothing. Registers no ticker. An animal specimen in hand goes in as the
  * stall's own, sneaking with an empty hand takes it out, and an empty hand shows the stall's status in the action bar.
- * The models are placeholders until FM6 item 3b.
+ * Clients draw the animal in the lower half ({@code StallRenderer}); the outline is the whole block, the animal's room
+ * is open to collisions.
  */
 public final class StallBlock extends Block implements EntityBlock {
     /** Lang key of the action bar line for a specimen that is not an animal. */
