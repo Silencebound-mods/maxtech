@@ -73,6 +73,14 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
     /** Whether {@code stack} can go into this kind of plot. */
     protected abstract boolean acceptsSpecimen(ItemStack stack);
 
+    /**
+     * Whether a specimen this plot already has is kept when set programmatically or loaded: by default what it accepts;
+     * a kind that refuses by size overrides it, so a saved specimen is never lost.
+     */
+    protected boolean keepsSpecimen(ItemStack stack) {
+        return acceptsSpecimen(stack);
+    }
+
     /** {@code entity} as this kind's controller, or null; for a chunk load. */
     protected abstract @Nullable C asController(@Nullable BlockEntity entity);
 
@@ -109,6 +117,11 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         return !plant.isEmpty();
     }
 
+    /** Whether this plot takes {@code stack} as its own specimen now (for a stall, its size allows the animal). */
+    public boolean takes(ItemStack stack) {
+        return acceptsSpecimen(stack);
+    }
+
     /** Puts one of {@code stack} in when the plot has no specimen of its own; returns whether it went in. */
     public boolean insert(ItemStack stack) {
         if (!specimen.isEmpty() || !acceptsSpecimen(stack)) {
@@ -132,7 +145,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
      * starts a fresh cycle.
      */
     public void setSpecimen(ItemStack stack) {
-        specimen = stack.isEmpty() || !acceptsSpecimen(stack) ? ItemStack.EMPTY : stack.copyWithCount(1);
+        specimen = stack.isEmpty() || !keepsSpecimen(stack) ? ItemStack.EMPTY : stack.copyWithCount(1);
         setChanged();
         C current = rack;
         plantChanged(current == null ? specimen : current.plantOf(this));
@@ -475,7 +488,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         ItemStack loaded = tag.contains(SPECIMEN)
                 ? ItemStack.parseOptional(registries, tag.getCompound(SPECIMEN))
                 : ItemStack.EMPTY;
-        specimen = acceptsSpecimen(loaded) ? loaded.copyWithCount(1) : ItemStack.EMPTY;
+        specimen = keepsSpecimen(loaded) ? loaded.copyWithCount(1) : ItemStack.EMPTY;
         // A zone's specimen comes back when the controller takes the plot into its rack.
         plant = specimen;
         plantResolved = false;

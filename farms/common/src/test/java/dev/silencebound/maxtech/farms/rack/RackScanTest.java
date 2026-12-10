@@ -243,4 +243,21 @@ final class RackScanTest {
         found = RackScan.controllersNear(view, BlockPos.asLong(0, 0, 0), 64, 1, true);
         assertTrue(found.contains(mouth), "a stall broken beside the mouth marks the controller");
     }
+
+    @Test
+    void aFillerLinksARowAcrossAWideStall() {
+        // No aisle: the controller, a wide stall's second column (fillers only) and the stall's own unit, in a line.
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        put(0, 0, 0, RackScan.Cell.FILLER);
+        put(0, 1, 0, RackScan.Cell.FILLER);
+        unit(1, 0, 0);
+        RackScan.Shape shape = RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 10, 4, 0);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(1, shape.plots().size(), "the filler is no plot");
+        cells.remove(BlockPos.asLong(0, 0, 0));
+        cells.remove(BlockPos.asLong(0, 1, 0));
+        assertEquals(RackScan.Result.NO_TRAYS,
+                RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 10, 4, 0).result(),
+                "without it the unit is out of reach");
+    }
 }

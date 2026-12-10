@@ -28,9 +28,9 @@
         0
       ],
       "to": [
-        2,
-        13,
-        2
+        1,
+        14,
+        1
       ]
     },
     {
@@ -55,78 +55,14 @@
         }
       },
       "from": [
-        14,
+        15,
         0,
         0
       ],
       "to": [
         16,
-        13,
-        2
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#frame"
-        },
-        "east": {
-          "texture": "#frame"
-        },
-        "north": {
-          "texture": "#frame"
-        },
-        "south": {
-          "texture": "#frame"
-        },
-        "up": {
-          "texture": "#frame"
-        },
-        "west": {
-          "texture": "#frame"
-        }
-      },
-      "from": [
-        0,
-        0,
-        14
-      ],
-      "to": [
-        2,
-        13,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#frame"
-        },
-        "east": {
-          "texture": "#frame"
-        },
-        "north": {
-          "texture": "#frame"
-        },
-        "south": {
-          "texture": "#frame"
-        },
-        "up": {
-          "texture": "#frame"
-        },
-        "west": {
-          "texture": "#frame"
-        }
-      },
-      "from": [
         14,
-        0,
-        14
-      ],
-      "to": [
-        16,
-        13,
-        16
+        1
       ]
     },
     {
@@ -152,12 +88,12 @@
       },
       "from": [
         0,
-        13,
+        14,
         0
       ],
       "to": [
         16,
-        15,
+        16,
         16
       ]
     },
@@ -184,13 +120,13 @@
       },
       "from": [
         0,
-        15,
-        4
+        12,
+        0
       ],
       "to": [
         16,
-        16,
-        12
+        14,
+        1.5
       ]
     },
     {
@@ -201,8 +137,8 @@
       },
       "from": [
         3,
-        12.5,
-        6
+        13.5,
+        4
       ],
       "neoforge_data": {
         "block_light": 12,
@@ -211,8 +147,8 @@
       "shade": false,
       "to": [
         13,
-        13,
-        10
+        14,
+        12
       ]
     }
   ],

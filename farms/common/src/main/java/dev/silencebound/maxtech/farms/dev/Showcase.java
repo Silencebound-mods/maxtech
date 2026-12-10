@@ -438,9 +438,14 @@ public final class Showcase {
     /** The animals station's rows: stalls from {@link #ANIMALS_FIRST} to {@link #ANIMALS_LAST} along x. */
     private static final int ANIMALS_FIRST = 4;
     private static final int ANIMALS_LAST = 8;
-    /** The front row faces south onto the aisle at z 7, the back row north; the controller ends the front row. */
+    /**
+     * The front row's stalls face south onto the aisle at z 7 and stand two long, their backs at z 5 (the horse's big
+     * stall is three long, its back at z 4); the back row faces north, its backs at z 9. The controller ends the front
+     * row; the signs stand behind the front row's backs.
+     */
     private static final int ANIMALS_FRONT = 6;
     private static final int ANIMALS_BACK = 8;
+    private static final int ANIMALS_SIGNS = 4;
 
     /**
      * A stall row of animals: the live render, a coloured sheep and the tool cards (FM6 item 3b), owned by the player
@@ -458,13 +463,22 @@ public final class Showcase {
         EntityType<?>[] back = {EntityType.SHEEP, EntityType.PIG, EntityType.GOAT, EntityType.MOOSHROOM, null};
         for (int i = 0; i <= ANIMALS_LAST - ANIMALS_FIRST; i++) {
             DyeColor red = i == 1 ? DyeColor.RED : null; // the front row's second stall is the sheep
-            pad.stall(ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
-            pad.stall(ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
+            // The horse does not fit the normal stall: it stands in a big one, two wide (the next position towards the
+            // end of the row stays free), three long and three tall.
+            if (front[i] != null) {
+                StallBlock block = EntityType.HORSE.equals(front[i])
+                        ? StallContent.BIG_STALL.get()
+                        : StallContent.STALL.get();
+                pad.stall(block, ANIMALS_FIRST + i, ANIMALS_FRONT, Direction.SOUTH, front[i], red);
+            }
+            if (back[i] != null) {
+                pad.stall(StallContent.STALL.get(), ANIMALS_FIRST + i, ANIMALS_BACK, Direction.NORTH, back[i], null);
+            }
         }
-        pad.sign(ANIMALS_FIRST, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_COW);
-        pad.sign(ANIMALS_FIRST + 1, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_SHEEP);
-        pad.sign(ANIMALS_FIRST + 2, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_CHICKEN);
-        pad.sign(ANIMALS_FIRST + 3, ANIMALS_FRONT - 1, ShowcaseLabel.ANIMALS_HORSE);
+        pad.sign(ANIMALS_FIRST, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_COW);
+        pad.sign(ANIMALS_FIRST + 1, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_SHEEP);
+        pad.sign(ANIMALS_FIRST + 2, ANIMALS_SIGNS, ShowcaseLabel.ANIMALS_CHICKEN);
+        pad.sign(ANIMALS_FIRST + 3, ANIMALS_SIGNS - 1, ShowcaseLabel.ANIMALS_HORSE);
         pad.sign(ANIMALS_LAST + 2, ANIMALS_BACK, ShowcaseLabel.ANIMALS_BACK);
         pad.chest(12, ANIMALS_FRONT, new ItemStack(Items.BUCKET, 16), new ItemStack(Items.GLASS_BOTTLE, 16),
                 new ItemStack(Items.BOWL, 16));
@@ -770,13 +784,19 @@ public final class Showcase {
         }
 
         /**
-         * A stall at ({@code x}, {@code z}) open towards {@code open}, holding a fresh {@code animal} (none if null).
+         * A stall of {@code block} (the normal or the big one) at ({@code x}, {@code z}) open towards {@code open},
+         * holding a fresh {@code animal} (none if null).
          */
-        void stall(int x, int z, Direction open, @Nullable EntityType<?> animal, @Nullable DyeColor colour) {
+        void stall(StallBlock block, int x, int z, Direction open, @Nullable EntityType<?> animal,
+                @Nullable DyeColor colour) {
             BlockPos at = pos(x, 0, z);
-            level.setBlockAndUpdate(at, StallContent.STALL.get().defaultBlockState().setValue(StallBlock.FACING, open));
-            StallBlock.placeRoof(level, at, level.getBlockState(at));
+            level.setBlockAndUpdate(at, block.defaultBlockState().setValue(StallBlock.FACING, open));
+            StallBlock.placeRest(level, at, level.getBlockState(at));
             StallBlockEntity stall = entity(at, StallBlockEntity.class);
+            if (animal != null && !block.size().accepts(animal)) {
+                warnings.add(
+                        "a " + block.size() + " stall refuses the " + BuiltInRegistries.ENTITY_TYPE.getKey(animal));
+            }
             if (stall != null && animal != null) {
                 Specimen specimen = Specimen.fresh(SpecimenKind.ANIMAL, BuiltInRegistries.ENTITY_TYPE.getKey(animal))
                         .withColour(colour);

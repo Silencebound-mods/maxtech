@@ -75,8 +75,38 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         return data != null && data.kind() == SpecimenKind.ANIMAL;
     }
 
+    /**
+     * The lang key of why a stall of {@code size} refuses {@code stack}: not an animal, an animal that needs the big
+     * stall, or one no stall holds; null when it takes it. An animal this game does not have is taken (its status says
+     * so).
+     */
+    public static @Nullable String refusal(ItemStack stack, StallSize size) {
+        if (!accepts(stack)) {
+            return StallBlock.REFUSED_KEY;
+        }
+        Specimen data = SpecimenItem.data(stack);
+        EntityType<?> type = data == null
+                ? null
+                : BuiltInRegistries.ENTITY_TYPE.getOptional(data.target()).orElse(null);
+        if (type == null || size.accepts(type)) {
+            return null;
+        }
+        return type.is(StallContent.NO_STALL_ANIMALS) ? StallBlock.TOO_BIG_KEY : StallBlock.NEEDS_BIG_KEY;
+    }
+
+    /** The size of this stall. */
+    public StallSize size() {
+        return StallBlock.sizeOf(getBlockState());
+    }
+
     @Override
     protected boolean acceptsSpecimen(ItemStack stack) {
+        return refusal(stack, size()) == null;
+    }
+
+    /** Any animal stays: one the stall's size does not take (a stall replaced under it) shows its status instead. */
+    @Override
+    protected boolean keepsSpecimen(ItemStack stack) {
         return accepts(stack);
     }
 

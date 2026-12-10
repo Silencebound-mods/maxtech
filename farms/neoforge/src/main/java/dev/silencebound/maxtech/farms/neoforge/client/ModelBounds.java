@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The box around everything an entity's renderer draws, model layers included (a sheep's wool, a spider's eyes): the
@@ -27,6 +28,10 @@ final class ModelBounds implements MultiBufferSource, VertexConsumer {
     private float maxY;
     private float maxZ;
     private boolean any;
+    private boolean bodyOnly;
+    @Nullable
+    private RenderType bodyType;
+    private final VertexConsumer ignored = new Ignored();
 
     /**
      * Draws {@code entity} with partial tick 0 and its body turned by {@code yaw} as {@code renderer} would, and keeps
@@ -34,6 +39,17 @@ final class ModelBounds implements MultiBufferSource, VertexConsumer {
      * entity), and the bounds are then empty.
      */
     boolean measure(EntityRenderDispatcher entities, Entity entity, float yaw) {
+        return measure(entities, entity, yaw, false);
+    }
+
+    /**
+     * As {@link #measure(EntityRenderDispatcher, Entity, float)}; with {@code bodyOnly} only what the renderer draws
+     * with the render type of its first buffer counts (the model's own), not what its layers draw with other types (a
+     * mooshroom's mushrooms are blocks in the block atlas).
+     */
+    boolean measure(EntityRenderDispatcher entities, Entity entity, float yaw, boolean bodyOnly) {
+        this.bodyOnly = bodyOnly;
+        bodyType = null;
         minX = Float.POSITIVE_INFINITY;
         minY = Float.POSITIVE_INFINITY;
         minZ = Float.POSITIVE_INFINITY;
@@ -109,7 +125,48 @@ final class ModelBounds implements MultiBufferSource, VertexConsumer {
 
     @Override
     public VertexConsumer getBuffer(RenderType type) {
+        if (bodyOnly) {
+            RenderType body = bodyType;
+            if (body == null) {
+                bodyType = type;
+            } else if (!body.equals(type)) {
+                return ignored;
+            }
+        }
         return this;
+    }
+
+    /** Takes vertices and keeps none: what a body-only measurement leaves out. */
+    private static final class Ignored implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
     }
 
     @Override

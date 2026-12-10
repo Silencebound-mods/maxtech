@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.animal.AnimalYield;
 import dev.silencebound.maxtech.farms.rack.RackLook;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallContent;
+import dev.silencebound.maxtech.farms.stall.StallLook;
 import dev.silencebound.maxtech.farms.stall.StallPanel;
 import dev.silencebound.maxtech.farms.stall.StallPanelLines;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
@@ -14,26 +15,27 @@ import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a stall row's hologram (FM6 item 3d, mockup H2) from the panel its controller received ({@link StallPanel}), as
  * {@link RackHologramRenderer} does. The panel of the stall under the crosshair shows the animal, its status, the cycle
  * bar and the icons of the products a cycle makes; products that are skipped are named in short lines under the icons
- * ({@link StallPanelLines}). Stalls are two blocks tall, so the panel and the marker stand above the roof; the
- * crosshair on either half counts as on the stall. Client render thread only.
+ * ({@link StallPanelLines}). The panel and the marker stand on the stall's gate like a sign, facing the aisle (FM6 item
+ * 3e, mockup Ha); the crosshair on either half counts as on the stall. Client render thread only.
  */
 final class StallHologramRenderer extends RackHologramRenderer<StallRowControllerBlockEntity, StallPanel> {
-    private static final float PLOT_PANEL_RISE = 2.05F;
-    private static final float MARKER_RISE = 2.15F;
 
     StallHologramRenderer(BlockEntityRendererProvider.Context context) {
         super(context);
@@ -80,12 +82,35 @@ final class StallHologramRenderer extends RackHologramRenderer<StallRowControlle
 
     @Override
     float plotPanelRise() {
-        return PLOT_PANEL_RISE;
+        return StallLook.SIGN_RISE;
     }
 
     @Override
     float markerRise() {
-        return MARKER_RISE;
+        return StallLook.MARKER_RISE;
+    }
+
+    @Override
+    @Nullable
+    Direction plotFacing(Level level, long pos) {
+        BlockState state = level.getBlockState(BlockPos.of(pos));
+        return state.getBlock() instanceof StallBlock ? state.getValue(StallBlock.FACING) : null;
+    }
+
+    @Override
+    float plotShift(Level level, long pos) {
+        BlockState state = level.getBlockState(BlockPos.of(pos));
+        return state.getBlock() instanceof StallBlock ? (StallBlock.sizeOf(state).width() - 1) * 0.5F : 0F;
+    }
+
+    @Override
+    float plotFront() {
+        return StallLook.SIGN_FRONT;
+    }
+
+    @Override
+    int plotWidthPixels() {
+        return StallLook.SIGN_WIDTH_PIXELS;
     }
 
     /** Registers the renderer. Client only. */

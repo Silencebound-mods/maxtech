@@ -8,6 +8,10 @@ import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallCrowd;
+import dev.silencebound.maxtech.farms.stall.StallIdle;
+import dev.silencebound.maxtech.farms.stall.StallBounds;
+import dev.silencebound.maxtech.farms.stall.StallLook;
+import dev.silencebound.maxtech.farms.stall.StallSize;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,21 +40,16 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a stall's animal (mockup V1, FM6 item 3b): a client-only copy of the specimen's animal, made once per specimen
- * and never added to the level, standing in the stall facing its trough, turned to fit the stall (a big animal is
- * scaled down by the circle its model fits, so it can sway without leaving the stall) and idling: it sways to both
- * sides and bobs. A sheep is drawn in its specimen's colour. Stalls further than {@code stalls.animalDistance} draw
- * nothing, and a row draws at most {@code stalls.animalsPerRow} animals, the nearest ({@link StallCrowd}). Nothing is
- * ticked and nothing allocates per frame. Client render thread only.
+ * and never added to the level, standing in the stall facing the aisle, its front behind the gate, at its own size (a
+ * big animal stands in the big stall, {@link StallSize}), in the middle of the stall and idling: now and then it turns
+ * its head or lowers it ({@link StallIdle}); it never sways or bobs. A sheep is drawn in its specimen's colour. Stalls
+ * further than {@code stalls.animalDistance} draw nothing, and a row draws at most {@code stalls.animalsPerRow}
+ * animals, the nearest ({@link StallCrowd}). Nothing is ticked and nothing allocates per frame. Client render thread
+ * only.
  */
 final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
-    /** The stall's room: the circle a model's footprint must fit (pixels 5 of 16) and its height above the floor. */
-    private static final float ROOM_RADIUS = 5F / 16F;
-    private static final float ROOM_HEIGHT = 0.58F;
-    /** Where the animal's middle stands: the stall's middle across, 5.5 pixels in from the open side. */
-    private static final float SPOT_Z = (5.5F - 8F) / 16F;
-    private static final float FLOOR = 3F / 16F;
-    private static final float SWAY_DEGREES = 22F;
-    private static final float BOB = 0.025F;
+    /** The animal's feet stand on the hay bedding. */
+    private static final float FEET = StallLook.FEET / 16F;
     private static final int MIN_LIGHT = 10;
 
     private static long frame;
@@ -72,11 +71,18 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         @Nullable
         Entity animal;
         boolean failed;
-        float scale = 1F;
         float centreX;
         float centreZ;
         float floorY;
-        float phase;
+        int seed;
+        boolean pecking;
+        float spotZ;
+        @Nullable
+        AABB box;
+        @Nullable
+        Direction boxFacing;
+        @Nullable
+        StallSize boxSize;
     }
 
     @Override
@@ -105,28 +111,27 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         stall.setRenderData(view);
         DyeColor colour = stall.shownColour();
         if (!id.equals(view.id) || colour != view.colour) {
-            made(view, id, colour, level, pos);
+            made(view, id, colour, level, pos, stall.size());
         }
         Entity animal = view.animal;
         if (animal == null || view.failed) {
             return;
         }
-        float seconds = (level.getGameTime() + partialTick) / 20F;
-        float swing = (float) Math.sin(seconds * 0.9F + view.phase);
-        float bob = (float) Math.sin(seconds * 2.6F + view.phase * 1.7F) * BOB;
+        float time = level.getGameTime() + partialTick;
         animal.tickCount = (int) level.getGameTime();
+        StallIdle.apply(animal, time, view.seed, view.pecking);
         int light = LightTexture.pack(Math.max(LightTexture.block(packedLight), MIN_LIGHT),
                 LightTexture.sky(packedLight));
         EntityRenderer<? super Entity> renderer = entities.getRenderer(animal);
         pose.pushPose();
         try {
             // The block's model turns clockwise by the facing's angle (north is the unturned open side).
-            pose.translate(0.5F, FLOOR + Math.abs(bob), 0.5F);
+            pose.translate(0.5F, FEET, 0.5F);
             pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
-            pose.translate(0F, 0F, SPOT_Z);
-            // The animal faces the back (south of the unturned stall), swaying about its middle.
-            pose.mulPose(Axis.YP.rotationDegrees(-swing * SWAY_DEGREES));
-            pose.scale(view.scale, view.scale, view.scale);
+            // A wide stall's middle is the seam between its columns: the second column is at -x of the unturned stall.
+            pose.translate(StallLook.originX(stall.size()), 0F, view.spotZ);
+            // The animal faces the aisle (north of the unturned stall), its front behind the gate.
+            pose.mulPose(Axis.YP.rotationDegrees(180F));
             pose.translate(-view.centreX, -view.floorY, -view.centreZ);
             renderer.render(animal, 0F, partialTick, pose, buffers, light);
         } catch (RuntimeException e) {
@@ -137,12 +142,14 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         }
     }
 
-    /** Makes the animal copy for {@code id}, measures its model and fits it to the stall. */
-    private void made(View view, ResourceLocation id, @Nullable DyeColor colour, Level level, BlockPos pos) {
+    /** Makes the animal copy for {@code id}, measures its model and places it in the stall of {@code size}. */
+    private void made(View view, ResourceLocation id, @Nullable DyeColor colour, Level level, BlockPos pos,
+            StallSize size) {
         view.id = id;
         view.colour = colour;
         view.failed = false;
-        view.phase = (pos.getX() * 31 + pos.getZ() * 17 + pos.getY()) % 64 * 0.1F;
+        view.seed = pos.getX() * 31 + pos.getZ() * 17 + pos.getY();
+        view.pecking = id.equals(BuiltInRegistries.ENTITY_TYPE.getKey(EntityType.CHICKEN));
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
         Entity animal = type == null ? null : type.create(level);
         view.animal = animal;
@@ -160,41 +167,19 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             living.yHeadRot = 0F;
             living.yHeadRotO = 0F;
         }
-        float width;
         float length;
-        float height;
-        if (bounds.measure(entities, animal, 0F)) {
+        if (bounds.measure(entities, animal, 0F, StallBounds.ignoreLayers(animal.getType()))) {
             view.centreX = (bounds.minX() + bounds.maxX()) / 2;
             view.centreZ = (bounds.minZ() + bounds.maxZ()) / 2;
             view.floorY = bounds.minY();
-            width = bounds.maxX() - bounds.minX();
             length = bounds.maxZ() - bounds.minZ();
-            height = bounds.maxY() - bounds.minY();
         } else {
             view.centreX = 0F;
             view.centreZ = 0F;
             view.floorY = 0F;
-            width = animal.getBbWidth();
-            length = width;
-            height = animal.getBbHeight();
+            length = animal.getBbWidth();
         }
-        view.scale = fit(width, length, height);
-    }
-
-    /**
-     * The scale that fits a model of {@code width} by {@code length} by {@code height} blocks in the stall's room: its
-     * footprint's circle in {@link #ROOM_RADIUS}, its height in {@link #ROOM_HEIGHT}; never bigger than life.
-     */
-    static float fit(float width, float length, float height) {
-        float radius = (float) Math.sqrt(width * width + length * length) / 2F;
-        float scale = 1F;
-        if (radius > ROOM_RADIUS) {
-            scale = ROOM_RADIUS / radius;
-        }
-        if (height * scale > ROOM_HEIGHT) {
-            scale = ROOM_HEIGHT / height;
-        }
-        return scale;
+        view.spotZ = StallLook.standZ(size, length);
     }
 
     @Override
@@ -202,11 +187,29 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         return FarmsClientConfig.stallAnimalDistance();
     }
 
-    /** The animal stands in the lower half; the box is the stall's two blocks. */
+    /**
+     * The animal stands in the floor blocks; the box is the whole stall: its columns, the blocks behind and above. Kept
+     * in the stall's render data and made again only when its facing or size changes.
+     */
     @Override
     public AABB getRenderBoundingBox(StallBlockEntity stall) {
-        BlockPos pos = stall.getBlockPos();
-        return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
+        View view = stall.renderData() instanceof View existing ? existing : new View();
+        stall.setRenderData(view);
+        Direction facing = stall.getBlockState().getValue(StallBlock.FACING);
+        StallSize size = stall.size();
+        AABB box = view.box;
+        if (box == null || facing != view.boxFacing || size != view.boxSize) {
+            BlockPos pos = stall.getBlockPos();
+            BlockPos far = pos.relative(facing.getOpposite(), size.length() - 1).relative(StallBlock.sideStep(facing),
+                    size.width() - 1);
+            box = new AABB(Math.min(pos.getX(), far.getX()), pos.getY(), Math.min(pos.getZ(), far.getZ()),
+                    Math.max(pos.getX(), far.getX()) + 1, pos.getY() + size.height(),
+                    Math.max(pos.getZ(), far.getZ()) + 1);
+            view.box = box;
+            view.boxFacing = facing;
+            view.boxSize = size;
+        }
+        return box;
     }
 
     /** Registers the renderer and counts frames for the row cap. Client only. */

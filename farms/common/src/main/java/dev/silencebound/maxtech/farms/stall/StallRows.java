@@ -13,10 +13,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The level's side of a stall row's {@link RackScan}: a stall's lower half is a plot cell, its roof the plot's frame
- * cell and the controller the controller cell, read from block states only (never a chunk load: a cell in an unloaded
- * chunk is {@link RackScan.Cell#UNLOADED}). The forming rule is the soil rack's, with the {@code animals.*} caps.
- * Server thread only.
+ * The level's side of a stall row's {@link RackScan}: a stall's lower front block is a plot cell, the block above it
+ * the plot's frame cell, a wide stall's second front column filler cells, its back blocks no cell at all, and the
+ * controller the controller cell, read from block states only (never a chunk load: a cell in an unloaded chunk is
+ * {@link RackScan.Cell#UNLOADED}). The forming rule is the soil rack's, with the {@code animals.*} caps. Server thread
+ * only.
  */
 public final class StallRows {
     private StallRows() {
@@ -35,7 +36,15 @@ public final class StallRows {
             }
             BlockState state = level.getBlockState(at);
             if (state.getBlock() instanceof StallBlock) {
-                return StallBlock.isLower(state) ? RackScan.Cell.TRAY : RackScan.Cell.FRAME;
+                if (!StallBlock.isFront(state)) {
+                    return RackScan.Cell.NONE;
+                }
+                int height = StallBlock.level(state);
+                if (StallBlock.side(state) > 0) {
+                    // The second column of a wide stall links the row across it but is no plot.
+                    return height <= 1 ? RackScan.Cell.FILLER : RackScan.Cell.NONE;
+                }
+                return height == 0 ? RackScan.Cell.TRAY : height == 1 ? RackScan.Cell.FRAME : RackScan.Cell.NONE;
             }
             return state.getBlock() instanceof StallRowControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };

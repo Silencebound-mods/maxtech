@@ -35,7 +35,12 @@ public final class RackScan {
         /** A unit's lower half, the plot; counts only with its frame above it. */
         TRAY,
         /** A unit's upper half: part of the rack, not a plot; counts only with its tray below it. */
-        FRAME, CONTROLLER,
+        FRAME,
+        /**
+         * Part of the rack but neither plot nor frame, with no partner above or below: the second block of a wide stall
+         * (FM6 item 3e), so the row stays linked across it.
+         */
+        FILLER, CONTROLLER,
         /** In a chunk that is not loaded. */
         UNLOADED
     }
@@ -74,11 +79,11 @@ public final class RackScan {
     }
 
     /**
-     * Most rack blocks one walk visits for a cap of {@code maxPlots} trays: the trays, their frames, the controller and
-     * a margin for misplaced ones. A larger linked set of blocks does not form.
+     * Most rack blocks one walk visits for a cap of {@code maxPlots} trays: the trays, their frames, a wide stall's two
+     * fillers, the controller and a margin for misplaced ones. A larger linked set of blocks does not form.
      */
     public static int blockLimit(int maxPlots) {
-        return (int) Math.min(Integer.MAX_VALUE / 2, 2L * maxPlots + 64);
+        return (int) Math.min(Integer.MAX_VALUE / 2, 4L * maxPlots + 64);
     }
 
     /**
@@ -272,7 +277,7 @@ public final class RackScan {
     }
 
     private static boolean isRack(Cell cell) {
-        return cell == Cell.TRAY || cell == Cell.FRAME || cell == Cell.CONTROLLER;
+        return cell == Cell.TRAY || cell == Cell.FRAME || cell == Cell.FILLER || cell == Cell.CONTROLLER;
     }
 
     private static Shape failed(Result result, int blocks) {

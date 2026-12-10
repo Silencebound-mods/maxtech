@@ -29,39 +29,7 @@
       ],
       "to": [
         16,
-        3,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
-        },
-        "north": {
-          "texture": "#casing"
-        },
-        "south": {
-          "texture": "#casing"
-        },
-        "up": {
-          "texture": "#casing"
-        },
-        "west": {
-          "texture": "#casing"
-        }
-      },
-      "from": [
-        2,
-        3,
-        14
-      ],
-      "to": [
-        14,
-        10,
+        1,
         16
       ]
     },
@@ -88,13 +56,13 @@
       },
       "from": [
         0,
-        3,
-        2
+        1,
+        1
       ],
       "to": [
-        2,
-        10,
-        14
+        1,
+        8,
+        16
       ]
     },
     {
@@ -119,14 +87,14 @@
         }
       },
       "from": [
-        14,
-        3,
-        2
+        15,
+        1,
+        1
       ],
       "to": [
         16,
-        10,
-        14
+        8,
+        16
       ]
     },
     {
@@ -152,13 +120,13 @@
       },
       "from": [
         0,
-        3,
+        1,
         0
       ],
       "to": [
-        2,
+        1,
         16,
-        2
+        1
       ]
     },
     {
@@ -183,77 +151,45 @@
         }
       },
       "from": [
-        14,
-        3,
+        15,
+        1,
         0
       ],
       "to": [
         16,
         16,
+        1
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "texture": "#hay"
+        },
+        "east": {
+          "texture": "#hay"
+        },
+        "north": {
+          "texture": "#hay"
+        },
+        "south": {
+          "texture": "#hay"
+        },
+        "up": {
+          "texture": "#hay"
+        },
+        "west": {
+          "texture": "#hay"
+        }
+      },
+      "from": [
+        1,
+        1,
         2
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#frame"
-        },
-        "east": {
-          "texture": "#frame"
-        },
-        "north": {
-          "texture": "#frame"
-        },
-        "south": {
-          "texture": "#frame"
-        },
-        "up": {
-          "texture": "#frame"
-        },
-        "west": {
-          "texture": "#frame"
-        }
-      },
-      "from": [
-        0,
-        3,
-        14
       ],
       "to": [
+        15,
         2,
-        16,
-        16
-      ]
-    },
-    {
-      "faces": {
-        "down": {
-          "texture": "#frame"
-        },
-        "east": {
-          "texture": "#frame"
-        },
-        "north": {
-          "texture": "#frame"
-        },
-        "south": {
-          "texture": "#frame"
-        },
-        "up": {
-          "texture": "#frame"
-        },
-        "west": {
-          "texture": "#frame"
-        }
-      },
-      "from": [
-        14,
-        3,
-        14
-      ],
-      "to": [
-        16,
-        16,
         16
       ]
     },
@@ -279,46 +215,46 @@
         }
       },
       "from": [
-        3,
-        3,
-        10
+        1,
+        2,
+        0
       ],
       "to": [
-        13,
-        7,
-        14
+        15,
+        8,
+        1.5
       ]
     },
     {
       "faces": {
         "down": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "east": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "north": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "south": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "up": {
-          "texture": "#hay"
+          "texture": "#frame"
         },
         "west": {
-          "texture": "#hay"
+          "texture": "#frame"
         }
       },
       "from": [
-        4,
-        6,
-        11
+        1,
+        8,
+        0
       ],
       "to": [
-        12,
-        7.2,
-        13
+        15,
+        9.5,
+        2
       ]
     }
   ],

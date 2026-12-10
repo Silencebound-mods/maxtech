@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "conditions": [
+            {
+              "block": "maxtech_farms:big_stall",
+              "condition": "minecraft:block_state_property",
+              "properties": {
+                "depth": "0",
+                "level": "0",
+                "side": "0"
+              }
+            }
+          ],
+          "name": "maxtech_farms:big_stall"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "maxtech_farms:blocks/big_stall"
+}
