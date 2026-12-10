@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.machine.PanelSide;
@@ -11,6 +12,7 @@ import dev.silencebound.maxtech.farms.rack.RackSync;
 import dev.silencebound.maxtech.farms.rack.RackView;
 import dev.silencebound.maxtech.farms.rack.RackZones;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.rack.ZoneToolBinding;
 import dev.silencebound.maxtech.farms.rack.ZoneToolItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
@@ -29,6 +31,8 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.List;
@@ -51,6 +55,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
@@ -87,7 +92,7 @@ public final class StallRowScreenGameTests {
             Map.entry("stall_row_zone_exceptions", new Test(StallRowScreenGameTests::exceptions, SMALL, "", "")),
             Map.entry("stall_row_menu_bulk_edit", new Test(StallRowScreenGameTests::bulkEdit, FULL, "", "")),
             Map.entry("stall_row_menu_sync_64", new Test(StallRowScreenGameTests::sync64, FULL, "", "")),
-            Map.entry("stall_row_menu_opens", new Test(StallRowScreenGameTests::opens, SMALL, "", "")),
+            Map.entry("stall_row_menu_opens", new Test(StallRowScreenGameTests::opens, FULL, "", "")),
             Map.entry("stall_row_menu_closes_on_break",
                     new Test(StallRowScreenGameTests::closesOnBreak, SMALL, "", "")),
             Map.entry("stall_row_menu_card_per_kind", new Test(StallRowScreenGameTests::cardPerKind, SMALL, "", "")),
@@ -95,7 +100,11 @@ public final class StallRowScreenGameTests {
             Map.entry("stall_row_menu_tank_data",
                     new Test(StallRowScreenGameTests::tankData, SMALL, "animals.rowTankMb", "100000")),
             Map.entry("stall_row_menu_hologram_edit", new Test(StallRowScreenGameTests::hologramEdit, SMALL, "", "")),
-            Map.entry("stall_row_tool_paints", new Test(StallRowScreenGameTests::toolPaints, SMALL, "", "")));
+            Map.entry("stall_row_tool_paints", new Test(StallRowScreenGameTests::toolPaints, SMALL, "", "")),
+            Map.entry("stall_row_tool_lost", new Test(StallRowScreenGameTests::toolLost, SMALL, "", "")),
+            Map.entry("stall_row_menu_reach", new Test(StallRowScreenGameTests::editReach, SMALL, "", "")),
+            Map.entry("stall_row_menu_two_players", new Test(StallRowScreenGameTests::twoPlayers, SMALL, "", "")),
+            Map.entry("stall_row_menu_card_race", new Test(StallRowScreenGameTests::cardRace, SMALL, "", "")));
 
     private StallRowScreenGameTests() {
     }
@@ -291,6 +300,14 @@ public final class StallRowScreenGameTests {
         expectOpens(helper, player, row, new BlockPos(6, 1, 1), Direction.SOUTH, 6);
         expectOpens(helper, player, row, CONTROLLER, Direction.WEST, 4);
         expectOpens(helper, player, row, CONTROLLER, Direction.UP, -1);
+
+        // A controller of another row with no stall behind it opens its own overview, not the stall of the row beside.
+        BlockPos other = new BlockPos(4, 1, 6);
+        helper.setBlock(other, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity otherRow = StallRowGameTests.controller(helper, other);
+        helper.assertTrue(otherRow != row, "a second controller");
+        expectOpens(helper, player, otherRow, other, Direction.SOUTH, -1);
+        expectOpens(helper, player, row, CONTROLLER, Direction.WEST, 4);
         helper.succeed();
     }
 
@@ -548,6 +565,147 @@ public final class StallRowScreenGameTests {
                 ZoneToolItem.touch(player, tool, helper.absolutePos(new BlockPos(1, 1, 1)), new ZoneToolItem.Sweep()),
                 ZoneToolItem.Result.OTHER_RACK, "a block outside the row is refused");
         helper.succeed();
+    }
+
+    /**
+     * A tool whose binding is for another dimension, or whose row is not formed, finds no row: the click is LOST and
+     * paints nothing.
+     */
+    private static void toolLost(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 3);
+        ServerPlayer player = RollGameTests.player(helper);
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(5, 3, 2))));
+        BlockPos stall = helper.absolutePos(new BlockPos(5, 1, 1));
+        int zone = row.createZone("Cows");
+        ItemStack tool = new ItemStack(SoilRackContent.ZONE_TOOL.get());
+        tool.set(SoilRackContent.ZONE_TOOL_BINDING.get(),
+                new ZoneToolBinding(Level.NETHER, row.getBlockPos(), zone, "Cows"));
+        helper.assertValueEqual(ZoneToolItem.touch(player, tool, stall, new ZoneToolItem.Sweep()),
+                ZoneToolItem.Result.LOST, "a binding from another dimension");
+        helper.assertValueEqual(row.zoneAt(stall), RackZones.NONE, "nothing was painted");
+
+        BlockPos bare = new BlockPos(1, 1, 3);
+        helper.setBlock(bare, StallContent.CONTROLLER.get());
+        StallRowControllerBlockEntity unformed = StallRowGameTests.controller(helper, bare);
+        helper.assertFalse(unformed.isFormed(), "a controller without stalls is no formed row");
+        tool.set(SoilRackContent.ZONE_TOOL_BINDING.get(),
+                new ZoneToolBinding(player.level().dimension(), unformed.getBlockPos(), RackZones.NONE, ""));
+        helper.assertValueEqual(ZoneToolItem.touch(player, tool, stall, new ZoneToolItem.Sweep()),
+                ZoneToolItem.Result.LOST, "a binding to an unformed row");
+        helper.assertValueEqual(row.zoneAt(stall), RackZones.NONE, "still nothing painted");
+        helper.succeed();
+    }
+
+    /** A player out of reach of the block the screen was opened at has every edit refused; back in reach it works. */
+    private static void editReach(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 3);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        player.setPos(Vec3.atCenterOf(row.getBlockPos()).add(0, 0, 20));
+        helper.assertFalse(menu.stillValid(player), "out of reach");
+        helper.assertFalse(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Far", range(0, 2)), player),
+                "an edit from afar is refused");
+        helper.assertTrue(row.zones().zones().isEmpty(), "no zone was made");
+        player.setPos(Vec3.atCenterOf(row.getBlockPos()));
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Near", range(0, 2)), player),
+                "the same edit in reach works");
+        helper.assertValueEqual(row.zones().zones().size(), 1, "one zone");
+        helper.succeed();
+    }
+
+    /**
+     * Two players with the screen open at once: edits of both land on the one row in order, a stale zone is refused,
+     * and two players putting upgrades into the same slot swap them with nothing made or lost.
+     */
+    private static void twoPlayers(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 4);
+        ServerPlayer one = RollGameTests.player(helper);
+        ServerPlayer two = RollGameTests.player(helper);
+        StallRowMenu first = open(one, row);
+        StallRowMenu second = open(two, row);
+        int revision = row.shapeRevision();
+        helper.assertTrue(first.edit(edit(first, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Herd", range(0, 2)), one),
+                "the first player made a zone");
+        int zone = row.zones().zones().get(0).id();
+        helper.assertTrue(second.edit(edit(second, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{2}), two),
+                "the second player painted a stall into it");
+        helper.assertValueEqual(row.zones().plotCount(zone), 3, "stalls in the zone");
+        helper.assertTrue(first.edit(edit(first, revision, RackEdit.Op.RENAME_ZONE, zone, -1, "Cows", new int[0]), one),
+                "the first player renamed it");
+        helper.assertValueEqual(Objects.requireNonNull(row.zones().zone(zone)).name(), "Cows", "the name");
+        helper.assertTrue(second.edit(edit(second, revision, RackEdit.Op.REMOVE_ZONE, zone, -1, "", new int[0]), two),
+                "the second player removed it");
+        helper.assertFalse(first.edit(edit(first, revision, RackEdit.Op.ASSIGN, zone, -1, "", new int[]{3}), one),
+                "the first player's edit on the removed zone is refused");
+        helper.assertValueEqual(row.zones().zones().size(), 0, "no zone left");
+
+        ItemStack speed = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.SPEED, 1);
+        ItemStack batch = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1);
+        first.setCarried(speed.copy());
+        first.clicked(0, 0, ClickType.PICKUP, one);
+        second.setCarried(batch.copy());
+        second.clicked(0, 0, ClickType.PICKUP, two);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(row.slots().stack(0), batch), "the second upgrade is in");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(second.getCarried(), speed),
+                "the second player holds the first's upgrade");
+        helper.assertTrue(first.getCarried().isEmpty(), "the first player holds nothing");
+        first.clicked(0, 0, ClickType.QUICK_MOVE, one);
+        second.clicked(0, 0, ClickType.QUICK_MOVE, two);
+        helper.assertTrue(row.slots().stack(0).isEmpty(), "the slot is empty");
+        helper.assertValueEqual(countOf(one, batch.getItem()) + countOf(two, batch.getItem()), 1, "one batch upgrade");
+        helper.assertTrue(second.getCarried().is(speed.getItem()), "the speed upgrade is still on the cursor");
+        helper.assertValueEqual(countOf(one, speed.getItem()) + countOf(two, speed.getItem()), 0,
+                "no speed upgrade was copied");
+        helper.succeed();
+    }
+
+    /**
+     * A hopper's card and the screen's one-per-kind rule meet in either order: only one card of a kind ends up in the
+     * row and the other card is not lost (a click cannot land inside an open transfer transaction, so the two never
+     * interleave further).
+     */
+    private static void cardRace(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 1);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int first = StallRowControllerBlockEntity.CARD_FIRST;
+        var handler = Objects.requireNonNull(row.itemHandler());
+        var bucket = ItemResource.of(AnimalContent.card(ToolCardItem.Kind.BUCKET).get());
+        var shears = ItemResource.of(AnimalContent.card(ToolCardItem.Kind.SHEARS).get());
+
+        // The hopper's card first: the card on the cursor is refused by every slot.
+        menu.setCarried(StallRowGameTests.card(ToolCardItem.Kind.BUCKET));
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertValueEqual(handler.insert(bucket, 1, transaction), 1, "the hopper's bucket card went in");
+            transaction.commit();
+        }
+        menu.clicked(first + 1, 0, ClickType.PICKUP, player);
+        helper.assertFalse(menu.getCarried().isEmpty(), "the bucket card stays on the cursor");
+        helper.assertValueEqual(cardsOf(row, ToolCardItem.Kind.BUCKET), 1, "one bucket card in the row");
+
+        // The screen's card first: the hopper's is refused.
+        menu.setCarried(StallRowGameTests.card(ToolCardItem.Kind.SHEARS));
+        menu.clicked(first + 1, 0, ClickType.PICKUP, player);
+        helper.assertValueEqual(cardsOf(row, ToolCardItem.Kind.SHEARS), 1, "the screen's shears card is in");
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertValueEqual(handler.insert(shears, 1, transaction), 0, "the hopper's shears card is refused");
+            transaction.commit();
+        }
+        helper.assertValueEqual(cardsOf(row, ToolCardItem.Kind.SHEARS), 1, "still one shears card");
+
+        helper.succeed();
+    }
+
+    private static int cardsOf(StallRowControllerBlockEntity row, ToolCardItem.Kind kind) {
+        int count = 0;
+        for (int slot = StallRowControllerBlockEntity.CARD_FIRST; slot < StallRowControllerBlockEntity.INPUT_FIRST; slot++) {
+            ItemStack stack = row.slots().stack(slot);
+            if (stack.getItem() instanceof ToolCardItem card && card.kind() == kind) {
+                count += stack.getCount();
+            }
+        }
+        return count;
     }
 
     // ---- helpers

@@ -57,18 +57,22 @@ public final class StallRows {
      * The stall behind the row block at {@code clicked} that a player used on face {@code face} (A4, as the soil rack):
      * the stall itself for either half; else the first stall of a formed row found stepping from the block away from
      * the player (against {@code face}) up to {@link #BEHIND_REACH} blocks, so the controller's side opens the stall
-     * beside it. Null when there is none. Reads loaded block entities only. Server thread.
+     * beside it, ignoring the stalls of other rows. Null when there is none. Reads loaded block entities only. Server
+     * thread.
      */
     public static @Nullable StallBlockEntity stallBehind(Level level, BlockPos clicked, Direction face) {
         if (level.getBlockEntity(
                 StallBlock.stallPos(level.getBlockState(clicked), clicked)) instanceof StallBlockEntity stall) {
             return stall;
         }
+        StallRowControllerBlockEntity own = level.getBlockEntity(clicked) instanceof StallRowControllerBlockEntity c
+                ? c
+                : null;
         BlockPos.MutableBlockPos at = clicked.mutable();
         for (int i = 1; i <= BEHIND_REACH; i++) {
             at.move(face.getOpposite());
-            if (level.isLoaded(at) && level.getBlockEntity(at) instanceof StallBlockEntity stall
-                    && stall.rack() != null) {
+            if (level.isLoaded(at) && level.getBlockEntity(at) instanceof StallBlockEntity stall && stall.rack() != null
+                    && (own == null || stall.rack() == own)) {
                 return stall;
             }
         }
