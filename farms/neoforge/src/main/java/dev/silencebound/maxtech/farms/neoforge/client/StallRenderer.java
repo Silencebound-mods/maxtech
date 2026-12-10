@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallCrowd;
 import dev.silencebound.maxtech.farms.stall.StallIdle;
+import dev.silencebound.maxtech.farms.stall.StallBounds;
 import dev.silencebound.maxtech.farms.stall.StallLook;
 import dev.silencebound.maxtech.farms.stall.StallSize;
 import net.minecraft.client.Minecraft;
@@ -161,7 +162,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             living.yHeadRotO = 0F;
         }
         float length;
-        if (bounds.measure(entities, animal, 0F)) {
+        if (bounds.measure(entities, animal, 0F, StallBounds.ignoreLayers(animal.getType()))) {
             view.centreX = (bounds.minX() + bounds.maxX()) / 2;
             view.centreZ = (bounds.minZ() + bounds.maxZ()) / 2;
             view.floorY = bounds.minY();

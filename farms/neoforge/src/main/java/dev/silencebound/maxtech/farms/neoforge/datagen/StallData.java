@@ -481,12 +481,12 @@ public final class StallData {
 
     /**
      * The vanilla animals whose model does not fit the normal stall (the horse family, the camel, the llamas, the polar
-     * bear, the panda and the mooshroom with its mushrooms): they need the big stall. {@code StallModelFitTest}
-     * measures the models and keeps these lists true.
+     * bear and the panda): they need the big stall. {@code StallModelFitTest} measures the models and keeps these lists
+     * true.
      */
     public static final List<EntityType<?>> BIG_ANIMALS = List.of(EntityType.HORSE, EntityType.DONKEY, EntityType.MULE,
             EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE, EntityType.CAMEL, EntityType.LLAMA,
-            EntityType.TRADER_LLAMA, EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.MOOSHROOM);
+            EntityType.TRADER_LLAMA, EntityType.POLAR_BEAR, EntityType.PANDA);
     /** The vanilla animals too big even for the big stall: the sniffer (3.75 long) and the turtle (2.25 wide). */
     public static final List<EntityType<?>> NO_STALL_ANIMALS = List.of(EntityType.SNIFFER, EntityType.TURTLE);
 

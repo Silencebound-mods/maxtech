@@ -726,12 +726,11 @@ public final class StallRowGameTests {
                 .forEach(ItemEntity::discard);
         placeBig(helper, STALL);
         for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.CAMEL, EntityType.LLAMA,
-                EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.MOOSHROOM}) {
+                EntityType.POLAR_BEAR, EntityType.PANDA}) {
             helper.assertTrue(StallBlockEntity.refusal(animal(big, null), StallSize.BIG) == null,
                     "the big stall takes " + big);
         }
-        for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.POLAR_BEAR, EntityType.PANDA,
-                EntityType.MOOSHROOM}) {
+        for (EntityType<?> big : new EntityType<?>[]{EntityType.HORSE, EntityType.POLAR_BEAR, EntityType.PANDA}) {
             RollGameTests.use(helper, player, animal(big, null), STALL);
             helper.assertTrue(!stall(helper, STALL).specimen().isEmpty(), "the big stall takes the " + big);
             stall(helper, STALL).take();

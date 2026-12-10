@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.silencebound.maxtech.farms.neoforge.datagen.StallData;
+import dev.silencebound.maxtech.farms.stall.StallBounds;
 import dev.silencebound.maxtech.farms.stall.StallLook;
 import dev.silencebound.maxtech.farms.stall.StallSize;
 import java.util.ArrayList;
@@ -112,7 +113,7 @@ class StallModelFitTest {
      * the part of a cross model that shows (the lower half of a block: the mushroom texture covers its pixel rows 8 to
      * 15), placed as {@code MushroomCowMushroomLayer} places them.
      */
-    private static Size mooshroom() {
+    private static Size mooshroom(boolean mushrooms) {
         float[] min = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY};
         float[] max = {Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
         ModelPart root = CowModel.createBodyLayer().bakeRoot();
@@ -127,7 +128,7 @@ class StallModelFitTest {
                 }
             }
         });
-        for (int mushroom = 0; mushroom < 3; mushroom++) {
+        for (int mushroom = 0; mushrooms && mushroom < 3; mushroom++) {
             PoseStack pose = new PoseStack();
             switch (mushroom) {
                 case 0 -> {
@@ -168,7 +169,8 @@ class StallModelFitTest {
         sizes.add(measure("pig", 1F, PigModel.createBodyLayer(CubeDeformation.NONE)));
         sizes.add(measure("sheep", 1F, SheepModel.createBodyLayer(), SheepFurModel.createFurLayer()));
         sizes.add(measure("cow", 1F, CowModel.createBodyLayer()));
-        sizes.add(mooshroom());
+        // Fitted by its body alone: the mushrooms may touch the roof panel (owner 2026-12-11).
+        sizes.add(mooshroom(!StallBounds.ignoreLayers(EntityType.MOOSHROOM)));
         sizes.add(measure("goat", 1F, GoatModel.createBodyLayer()));
         sizes.add(measure("horse", 1.1F,
                 LayerDefinition.create(HorseModel.createBodyMesh(CubeDeformation.NONE), 64, 64)));
@@ -248,11 +250,16 @@ class StallModelFitTest {
     }
 
     @Test
-    void theMooshroomsMushroomsStayUnderTheRoof() {
-        Size mooshroom = size("mooshroom");
-        assertEquals(StallSize.BIG, mooshroom.smallest(), "with its mushrooms it needs the big stall: " + mooshroom);
-        assertTrue(mooshroom.height() <= StallSize.BIG.maxHeight(), "under the big roof: " + mooshroom);
-        assertTrue(mooshroom.height() > StallSize.NORMAL.maxHeight(), "and into the normal one's: " + mooshroom);
+    void theMooshroomFitsLikeACowByItsBodyAlone() {
+        assertTrue(StallBounds.ignoreLayers(EntityType.MOOSHROOM), "its mushroom layer is left out of the bounds");
+        assertFalse(StallBounds.ignoreLayers(EntityType.SHEEP), "a narrow exception: the wool counts");
+        assertEquals(StallSize.NORMAL, size("mooshroom").smallest(),
+                "accepted by the normal stall: " + size("mooshroom"));
+        Size cow = size("cow");
+        assertEquals(cow.height(), size("mooshroom").height(), 1e-4, "the body is a cow's");
+        Size withMushrooms = mooshroom(true);
+        assertEquals(StallSize.BIG, withMushrooms.smallest(),
+                "with the mushrooms it would need the big stall: " + withMushrooms);
     }
 
     private static Size size(String name) {
