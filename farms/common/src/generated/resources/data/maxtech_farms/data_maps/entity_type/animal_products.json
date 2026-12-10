@@ -1,0 +1,100 @@
+{
+  "values": {
+    "minecraft:armadillo": [
+      {
+        "card": "maxtech_farms:brush_card",
+        "item": "minecraft:armadillo_scute"
+      }
+    ],
+    "minecraft:bee": [
+      {
+        "card": "maxtech_farms:bottle_card",
+        "container": "minecraft:glass_bottle",
+        "fluid": {
+          "amount": 250,
+          "id": "maxtech_farms:honey"
+        },
+        "item": "minecraft:honey_bottle"
+      },
+      {
+        "card": "maxtech_farms:shears_card",
+        "item": "minecraft:honeycomb",
+        "max": 3,
+        "min": 3
+      }
+    ],
+    "minecraft:chicken": [
+      {
+        "item": "minecraft:egg"
+      }
+    ],
+    "minecraft:cow": [
+      {
+        "card": "maxtech_farms:bucket_card",
+        "container": "minecraft:bucket",
+        "fluid": {
+          "amount": 1000,
+          "id": "minecraft:milk"
+        },
+        "item": "minecraft:milk_bucket"
+      }
+    ],
+    "minecraft:goat": [
+      {
+        "card": "maxtech_farms:bucket_card",
+        "container": "minecraft:bucket",
+        "fluid": {
+          "amount": 1000,
+          "id": "minecraft:milk"
+        },
+        "item": "minecraft:milk_bucket"
+      }
+    ],
+    "minecraft:mooshroom": [
+      {
+        "card": "maxtech_farms:bucket_card",
+        "container": "minecraft:bucket",
+        "fluid": {
+          "amount": 1000,
+          "id": "minecraft:milk"
+        },
+        "item": "minecraft:milk_bucket"
+      },
+      {
+        "card": "maxtech_farms:bowl_card",
+        "container": "minecraft:bowl",
+        "item": "minecraft:mushroom_stew"
+      }
+    ],
+    "minecraft:sheep": [
+      {
+        "card": "maxtech_farms:shears_card",
+        "colours": {
+          "black": "minecraft:black_wool",
+          "blue": "minecraft:blue_wool",
+          "brown": "minecraft:brown_wool",
+          "cyan": "minecraft:cyan_wool",
+          "gray": "minecraft:gray_wool",
+          "green": "minecraft:green_wool",
+          "light_blue": "minecraft:light_blue_wool",
+          "light_gray": "minecraft:light_gray_wool",
+          "lime": "minecraft:lime_wool",
+          "magenta": "minecraft:magenta_wool",
+          "orange": "minecraft:orange_wool",
+          "pink": "minecraft:pink_wool",
+          "purple": "minecraft:purple_wool",
+          "red": "minecraft:red_wool",
+          "white": "minecraft:white_wool",
+          "yellow": "minecraft:yellow_wool"
+        },
+        "item": "minecraft:white_wool",
+        "max": 3
+      }
+    ],
+    "minecraft:turtle": [
+      {
+        "item": "minecraft:turtle_scute"
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.neoforge;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.DropTiers;
+import dev.silencebound.maxtech.farms.neoforge.animal.AnimalSetup;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
@@ -28,6 +29,7 @@ public final class MaxtechFarmsNeoForge {
     public MaxtechFarmsNeoForge() {
         MaxtechFarms.init();
         LabHubSetup.init();
+        AnimalSetup.init();
         MaterialSwitchSetup.init();
         // Danger class and vat size tag overrides are cached per mob type until the tags change, the drop tiers per
         // loot table.

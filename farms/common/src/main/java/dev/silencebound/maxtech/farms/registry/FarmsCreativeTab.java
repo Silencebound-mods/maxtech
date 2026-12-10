@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.registry;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.animal.AnimalContent;
+import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
@@ -83,6 +85,9 @@ public final class FarmsCreativeTab {
                             if (!MaterialSwitch.turnedOff(forge.get())) {
                                 output.accept(forge.get());
                             }
+                        }
+                        for (RegistryEntry<Item, ToolCardItem> card : AnimalContent.cards()) {
+                            output.accept(card.get());
                         }
                     }).build());
 
