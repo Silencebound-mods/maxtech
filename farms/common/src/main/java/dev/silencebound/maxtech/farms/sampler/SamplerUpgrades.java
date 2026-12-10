@@ -13,9 +13,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The sampler's upgrades: a range tier and a scan speed tier, 0 to {@link #MAX_TIER}, and the mineral upgrade (one
- * tier, lets the sampler sample living mineral specimens) and the botany upgrade (one tier, planted crops and
- * saplings), stored as data components on the sampler and set by crafting it with an upgrade item. The numbers per tier
- * come from the server config. Stateless; any thread.
+ * tier, lets the sampler sample living mineral specimens) the botany upgrade (one tier, planted crops and saplings) and
+ * the husbandry upgrade (one tier, animals as {@code ANIMAL} specimens), stored as data components on the sampler and
+ * set by crafting it with an upgrade item. The numbers per tier come from the server config. Stateless; any thread.
  */
 public final class SamplerUpgrades {
     /** The most tiers an upgrade has (range and scan speed). */
@@ -26,7 +26,8 @@ public final class SamplerUpgrades {
 
     /** The upgrades. */
     public enum Kind {
-        RANGE("range", MAX_TIER), SPEED("speed", MAX_TIER), MINERAL("mineral", 1), BOTANY("botany", 1);
+        RANGE("range", MAX_TIER), SPEED("speed", MAX_TIER), MINERAL("mineral", 1), BOTANY("botany",
+                1), HUSBANDRY("husbandry", 1);
 
         private final String id;
         private final int maxTier;
@@ -53,6 +54,7 @@ public final class SamplerUpgrades {
                 case SPEED -> FarmsContent.SAMPLER_SPEED_TIER.get();
                 case MINERAL -> FarmsContent.SAMPLER_MINERAL_TIER.get();
                 case BOTANY -> FarmsContent.SAMPLER_BOTANY_TIER.get();
+                case HUSBANDRY -> FarmsContent.SAMPLER_HUSBANDRY_TIER.get();
             };
         }
     }
@@ -90,20 +92,31 @@ public final class SamplerUpgrades {
         return tier(sampler, Kind.BOTANY) > 0;
     }
 
-    /** The sampler's usage hint lang key with or without the mineral and the botany upgrade. */
-    public static String usageKey(boolean mineral, boolean botany) {
+    /** Whether {@code sampler} holds the husbandry upgrade, which makes an animal an {@code ANIMAL} specimen. */
+    public static boolean hasHusbandry(DataComponentHolder sampler) {
+        return tier(sampler, Kind.HUSBANDRY) > 0;
+    }
+
+    /**
+     * The sampler's usage hint lang key for the upgrades it holds: {@code usage} plus {@code _mineral}, {@code _botany}
+     * and {@code _husbandry} for each, in that order.
+     */
+    public static String usageKey(boolean mineral, boolean botany, boolean husbandry) {
         String key = "tooltip.maxtech_farms.sampler.usage";
-        if (mineral && botany) {
-            return key + "_all";
+        if (mineral) {
+            key += "_mineral";
         }
-        return mineral ? key + "_mineral" : botany ? key + "_botany" : key;
+        if (botany) {
+            key += "_botany";
+        }
+        return husbandry ? key + "_husbandry" : key;
     }
 
     /**
      * The tier of {@code kind} that applies for {@code player} when the sampler holds {@code tier}: the highest tier up
      * to it the player's team has researched, 0 for none. Asked once when a sample starts, never per tick; true for
-     * every tier on a client and with research off. These are the Mobs tab's gates; the mineral and botany upgrades are
-     * free (the first row of their tab).
+     * every tier on a client and with research off. These are the Mobs tab's gates; the mineral, botany and husbandry
+     * upgrades are free (the first row of their tab).
      */
     public static int researchedTier(Player player, Kind kind, int tier) {
         return researchedTier(player, kind, tier, Subject.MOB);
@@ -124,7 +137,7 @@ public final class SamplerUpgrades {
      * every subject (blocks are sampled at block reach).
      */
     public static int researchedTier(Player player, Kind kind, int tier, Subject subject) {
-        if (kind == Kind.MINERAL || kind == Kind.BOTANY) {
+        if (kind == Kind.MINERAL || kind == Kind.BOTANY || kind == Kind.HUSBANDRY) {
             return Math.min(tier, kind.maxTier());
         }
         for (int candidate = Math.min(tier, MAX_TIER); candidate > 0; candidate--) {

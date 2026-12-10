@@ -25,7 +25,8 @@ import org.jspecify.annotations.Nullable;
  * A specimen's tooltip card: the sampled mob's portrait, a tag with its danger class, four 10-cell meters (Stability,
  * Growth, Gain, Strength) and a chip per trait. A mineral shows its living specimen block, a grey Mineral tag (minerals
  * have no danger class) and the dimension of its bed. A crop or sapling shows its plant fully grown and a grey Crop or
- * Sapling tag. Other kinds (not sampled yet) show their item and a grey kind tag. Pure; any thread.
+ * Sapling tag. An animal shows its portrait like a mob, with a grey Animal tag (no danger class). Other kinds (not
+ * sampled yet) show their item and a grey kind tag. Pure; any thread.
  */
 public final class SpecimenTooltip {
     private static final int[] CLASS_COLOURS = {0x55FF55, 0xFFFF55, 0xFFAA00, 0xFF5555, 0xFF55FF};
@@ -150,7 +151,7 @@ public final class SpecimenTooltip {
     }
 
     private static TooltipPortrait portrait(Specimen specimen, ItemStack self) {
-        if (specimen.kind() == SpecimenKind.MOB) {
+        if (specimen.kind() == SpecimenKind.MOB || specimen.kind() == SpecimenKind.ANIMAL) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(specimen.target()).orElse(null);
             if (type != null) {
                 return TooltipPortrait.entity(type, self);

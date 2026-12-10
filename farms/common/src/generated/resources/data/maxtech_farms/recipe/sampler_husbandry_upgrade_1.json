@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "item": "minecraft:lead"
+    },
+    "W": {
+      "item": "minecraft:wheat"
+    }
+  },
+  "pattern": [
+    " W ",
+    "WLW",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:sampler_husbandry_upgrade_1"
+  }
+}

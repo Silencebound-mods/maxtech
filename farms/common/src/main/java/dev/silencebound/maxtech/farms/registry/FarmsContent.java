@@ -106,6 +106,13 @@ public final class FarmsContent {
                             .persistent(Codec.intRange(1, SamplerUpgrades.Kind.BOTANY.maxTier()))
                             .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
+    /** The sampler's husbandry upgrade tier, 1; absent when not upgraded. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> SAMPLER_HUSBANDRY_TIER = COMPONENTS
+            .register("sampler_husbandry_tier",
+                    () -> DataComponentType.<Integer>builder()
+                            .persistent(Codec.intRange(1, SamplerUpgrades.Kind.HUSBANDRY.maxTier()))
+                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     /** The medium a canister holds; absent on an empty one. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
