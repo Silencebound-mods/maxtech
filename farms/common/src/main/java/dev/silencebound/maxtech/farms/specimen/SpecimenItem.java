@@ -42,11 +42,12 @@ public class SpecimenItem extends Item {
     }
 
     /**
-     * The sampled thing's name: the mob's name for a mob; for a mineral its bed's mineral ("Cinderite"), or the block's
-     * name for a block of no bed; for a crop or sapling the plant block's name ("Wheat Crops"); otherwise its id.
+     * The sampled thing's name: the mob's name for a mob or an animal; for a mineral its bed's mineral ("Cinderite"),
+     * or the block's name for a block of no bed; for a crop or sapling the plant block's name ("Wheat Crops");
+     * otherwise its id.
      */
     public static Component targetName(Specimen specimen) {
-        if (specimen.kind() == SpecimenKind.MOB) {
+        if (specimen.kind() == SpecimenKind.MOB || specimen.kind() == SpecimenKind.ANIMAL) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(specimen.target()).orElse(null);
             if (type != null) {
                 return type.getDescription();

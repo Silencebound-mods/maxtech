@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.sampler;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.specimen.Animals;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Plants;
@@ -55,7 +56,8 @@ import org.jspecify.annotations.Nullable;
  * unharmed. Players, {@code c:bosses}, baby mobs and anything that is not a mob are refused, as is a sampler without
  * the charge for one sample and a player without a vial. With the mineral upgrade it samples a living mineral specimen
  * block ({@link LivingSpecimenBlock}) the same way, at block reach, leaving the block in place; with the botany upgrade
- * a planted crop or sapling ({@link Plants}), at any age, leaving the plant. The charge is MU in
+ * a planted crop or sapling ({@link Plants}), at any age, leaving the plant. With the husbandry upgrade an animal
+ * ({@link Animals}) gives an {@code ANIMAL} specimen; without it, as a mob. The charge is MU in
  * {@link FarmsContent#SAMPLER_CHARGE}; the upgrades are tiers in {@link SamplerUpgrades}.
  */
 public class SamplerItem extends Item {
@@ -391,7 +393,7 @@ public class SamplerItem extends Item {
         }
         Specimen result;
         if (target != null && refusal(player, sampler, target) == null) {
-            result = specimenOf(target);
+            result = specimenOf(target, SamplerUpgrades.hasHusbandry(sampler));
         } else if (block != null && refusal(player, sampler, player.level().getBlockState(block)) == null) {
             result = specimenOf(player.level(), block, player.level().getBlockState(block));
         } else {
@@ -414,6 +416,18 @@ public class SamplerItem extends Item {
      */
     public static Specimen specimenOf(LivingEntity target) {
         return specimenOf(target.getType()).withSize(target.getBbWidth(), target.getBbHeight());
+    }
+
+    /**
+     * The specimen a sample of {@code target} gives: an {@code ANIMAL} one when {@code husbandry} (the sampler holds
+     * the husbandry upgrade) and the mob is an {@linkplain Animals#isAnimal animal}, else as
+     * {@link #specimenOf(LivingEntity)}.
+     */
+    public static Specimen specimenOf(LivingEntity target, boolean husbandry) {
+        Specimen mob = specimenOf(target);
+        return husbandry && Animals.isAnimal(target.getType())
+                ? Specimen.fresh(SpecimenKind.ANIMAL, mob.target()).withSize(mob.width(), mob.height())
+                : mob;
     }
 
     /** The specimen a sample of a mob of {@code type} gives. */
@@ -475,6 +489,7 @@ public class SamplerItem extends Item {
         int speedTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.SPEED);
         boolean mineral = SamplerUpgrades.hasMineral(stack);
         boolean botany = SamplerUpgrades.hasBotany(stack);
+        boolean husbandry = SamplerUpgrades.hasHusbandry(stack);
         Component none = Component.translatable("tooltip.maxtech_farms.sampler.none");
         Tooltips.builder(HubMenu.THEME)
                 .bar(TooltipBar.ENERGY,
@@ -490,8 +505,11 @@ public class SamplerItem extends Item {
                         mineral ? UpgradeItem.effect(SamplerUpgrades.Kind.MINERAL, 1) : none)
                 .stat(TooltipIcon.CLOVER, Component.translatable("tooltip.maxtech_farms.sampler.botany"),
                         botany ? UpgradeItem.effect(SamplerUpgrades.Kind.BOTANY, 1) : none)
+                .stat(TooltipIcon.COIN, Component.translatable("tooltip.maxtech_farms.sampler.husbandry"),
+                        husbandry ? UpgradeItem.effect(SamplerUpgrades.Kind.HUSBANDRY, 1) : none)
                 .section(TooltipSection.HINTS)
-                .line(Component.translatable(SamplerUpgrades.usageKey(mineral, botany)).withStyle(ChatFormatting.GRAY))
+                .line(Component.translatable(SamplerUpgrades.usageKey(mineral, botany, husbandry))
+                        .withStyle(ChatFormatting.GRAY))
                 .line(Component.translatable("tooltip.maxtech_farms.sampler.vial").withStyle(ChatFormatting.GRAY))
                 .appendTo(builder);
     }

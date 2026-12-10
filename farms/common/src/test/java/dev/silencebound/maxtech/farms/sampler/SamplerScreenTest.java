@@ -149,14 +149,24 @@ class SamplerScreenTest {
         assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.MINERAL, 0, 2), "the mineral upgrade has one tier");
         assertTrue(SamplerUpgrades.canApply(SamplerUpgrades.Kind.BOTANY, 0, 1));
         assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.BOTANY, 0, 2), "the botany upgrade has one tier");
+        assertTrue(SamplerUpgrades.canApply(SamplerUpgrades.Kind.HUSBANDRY, 0, 1));
+        assertFalse(SamplerUpgrades.canApply(SamplerUpgrades.Kind.HUSBANDRY, 0, 2),
+                "the husbandry upgrade has one tier");
     }
 
     @Test
     void usageHintNamesWhatTheUpgradesSample() {
-        assertEquals("tooltip.maxtech_farms.sampler.usage", SamplerUpgrades.usageKey(false, false));
-        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral", SamplerUpgrades.usageKey(true, false));
-        assertEquals("tooltip.maxtech_farms.sampler.usage_botany", SamplerUpgrades.usageKey(false, true));
-        assertEquals("tooltip.maxtech_farms.sampler.usage_all", SamplerUpgrades.usageKey(true, true));
+        assertEquals("tooltip.maxtech_farms.sampler.usage", SamplerUpgrades.usageKey(false, false, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral", SamplerUpgrades.usageKey(true, false, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_botany", SamplerUpgrades.usageKey(false, true, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_husbandry", SamplerUpgrades.usageKey(false, false, true));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral_botany", SamplerUpgrades.usageKey(true, true, false));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_botany_husbandry",
+                SamplerUpgrades.usageKey(false, true, true));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral_husbandry",
+                SamplerUpgrades.usageKey(true, false, true));
+        assertEquals("tooltip.maxtech_farms.sampler.usage_mineral_botany_husbandry",
+                SamplerUpgrades.usageKey(true, true, true));
     }
 
     @Test

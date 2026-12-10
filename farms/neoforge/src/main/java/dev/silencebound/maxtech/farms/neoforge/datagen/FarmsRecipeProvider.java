@@ -79,6 +79,10 @@ final class FarmsRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(SamplerUpgrades.Kind.BOTANY, 1).get())
                 .pattern(" B ").pattern("BSB").pattern(" B ").define('B', Items.BONE_MEAL)
                 .define('S', ItemTags.SAPLINGS).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get())).save(output);
+        // The husbandry upgrade (FM6), a placeholder until the balance pass: wheat around a lead, vanilla items only.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(SamplerUpgrades.Kind.HUSBANDRY, 1).get())
+                .pattern(" W ").pattern("WLW").pattern(" W ").define('W', Items.WHEAT).define('L', Items.LEAD)
+                .unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get())).save(output);
         vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
         // The player-kill card: bones and gold around an emerald, in the speed and batch cards' pattern.

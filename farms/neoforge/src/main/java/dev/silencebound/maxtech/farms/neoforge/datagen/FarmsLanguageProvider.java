@@ -208,6 +208,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.sampler_speed_upgrade_3", "Sampler Speed Upgrade III");
         add("item.maxtech_farms.sampler_mineral_upgrade_1", "Sampler Mineral Upgrade");
         add("item.maxtech_farms.sampler_botany_upgrade_1", "Sampler Botany Upgrade");
+        add("item.maxtech_farms.sampler_husbandry_upgrade_1", "Sampler Husbandry Upgrade");
         add("item.maxtech_farms.specimen", "Specimen");
         add("item.maxtech_farms.vial", "Vial");
         add("item.maxtech_farms.vat_speed_upgrade_1", "Gel Vat Speed Upgrade I");
@@ -567,7 +568,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
-        add("message.maxtech_farms.sampler.baby", "This mob must be fully grown");
+        add("message.maxtech_farms.sampler.baby", "Too young to sample: wait until it is fully grown");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.range_locked", "Out of reach: the range upgrade needs research");
@@ -608,8 +609,17 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.botany", "Plants");
         add("tooltip.maxtech_farms.sampler.botany_value", "crops and saplings");
         add("tooltip.maxtech_farms.sampler.usage_botany", "Hold use on a mob, a crop or a sapling to take a specimen");
-        add("tooltip.maxtech_farms.sampler.usage_all",
+        add("tooltip.maxtech_farms.sampler.husbandry", "Animals");
+        add("tooltip.maxtech_farms.sampler.husbandry_value", "livestock, pets and fish");
+        add("tooltip.maxtech_farms.sampler.usage_husbandry", "Hold use on a mob or an animal to take a specimen");
+        add("tooltip.maxtech_farms.sampler.usage_mineral_botany",
                 "Hold use on a mob, a crop, a sapling or a living mineral specimen to take a specimen");
+        add("tooltip.maxtech_farms.sampler.usage_mineral_husbandry",
+                "Hold use on a mob, an animal or a living mineral specimen to take a specimen");
+        add("tooltip.maxtech_farms.sampler.usage_botany_husbandry",
+                "Hold use on a mob, an animal, a crop or a sapling to take a specimen");
+        add("tooltip.maxtech_farms.sampler.usage_mineral_botany_husbandry",
+                "Hold use on a mob, an animal, a crop, a sapling or a living mineral specimen to take a specimen");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
         add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");

@@ -54,6 +54,7 @@ public class UpgradeItem extends Item {
                     SamplerUpgrades.speedFactorText(tier));
             case MINERAL -> Component.translatable("tooltip.maxtech_farms.sampler.mineral_value");
             case BOTANY -> Component.translatable("tooltip.maxtech_farms.sampler.botany_value");
+            case HUSBANDRY -> Component.translatable("tooltip.maxtech_farms.sampler.husbandry_value");
         };
     }
 }
