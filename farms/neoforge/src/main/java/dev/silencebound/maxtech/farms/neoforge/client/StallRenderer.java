@@ -111,7 +111,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         }
         float time = level.getGameTime() + partialTick;
         animal.tickCount = (int) level.getGameTime();
-        idle(animal, time, view);
+        StallIdle.apply(animal, time, view.seed, view.pecking);
         int light = LightTexture.pack(Math.max(LightTexture.block(packedLight), MIN_LIGHT),
                 LightTexture.sky(packedLight));
         EntityRenderer<? super Entity> renderer = entities.getRenderer(animal);
@@ -131,21 +131,6 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             view.failed = true;
         } finally {
             pose.popPose();
-        }
-    }
-
-    /**
-     * Sets the copy's head for the stall's idle move ({@link StallIdle}): a turn or a lowered head, through the vanilla
-     * model's own head yaw and pitch, so every animal's model follows without any entity AI.
-     */
-    private static void idle(Entity animal, float time, View view) {
-        float yaw = StallIdle.headYaw(time, view.seed);
-        float pitch = StallIdle.headPitch(time, view.seed, view.pecking);
-        animal.setXRot(pitch);
-        animal.xRotO = pitch;
-        if (animal instanceof LivingEntity living) {
-            living.yHeadRot = living.yBodyRot + yaw;
-            living.yHeadRotO = living.yHeadRot;
         }
     }
 

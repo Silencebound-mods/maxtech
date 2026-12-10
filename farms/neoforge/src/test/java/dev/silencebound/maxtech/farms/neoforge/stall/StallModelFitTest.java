@@ -45,6 +45,11 @@ class StallModelFitTest {
         }
     }
 
+    /** Parts a stall's adult, unsaddled animal does not draw: baby parts, saddles and reins, chest boxes. */
+    private static boolean hidden(String path) {
+        return path.contains("baby") || path.contains("saddle") || path.contains("chest");
+    }
+
     private static Size measure(String name, float entityScale, LayerDefinition... layers) {
         float[] min = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY};
         float[] max = {Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
@@ -52,6 +57,9 @@ class StallModelFitTest {
             ModelPart root = layer.bakeRoot();
             PoseStack pose = new PoseStack();
             root.visit(pose, (last, path, index, cube) -> {
+                if (hidden(path)) {
+                    return;
+                }
                 float[] xs = {cube.minX, cube.maxX};
                 float[] ys = {cube.minY, cube.maxY};
                 float[] zs = {cube.minZ, cube.maxZ};
@@ -101,20 +109,28 @@ class StallModelFitTest {
         return vanilla().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
     }
 
-    @Test
-    void theCommonStallAnimalsFitAtFullSize() {
-        for (String name : new String[]{"chicken", "rabbit", "pig", "sheep", "cow", "mooshroom", "goat", "armadillo"}) {
-            Size size = size(name);
-            assertEquals(1F, size.scale(), name + " " + size);
-        }
+    /** The scale at which {@code size} just fits the room, whatever the shared scale. */
+    private static float roomScale(Size size) {
+        return Math.min(StallLook.MAX_LENGTH / size.length(),
+                Math.min(StallLook.MAX_WIDTH / size.width(), StallLook.MAX_HEIGHT / size.height()));
     }
 
-    /** The horse's model (neck up, tail out) is 2.8 blocks long and 2.3 tall at its renderer's 1.1: it is scaled. */
     @Test
-    void theHorseAndTheCamelAreTooBigAndScaled() {
-        for (String name : new String[]{"horse", "camel"}) {
-            Size size = size(name);
-            assertTrue(size.scale() < 1F && size.scale() > 0.55F, name + " " + size.scale());
+    void theSharedScaleIsTheLargestAtWhichTheHorseFits() {
+        Size horse = size("horse");
+        float fits = roomScale(horse);
+        assertTrue(fits >= StallLook.SHARED_SCALE, "the horse fits at the shared scale: " + fits);
+        assertTrue(fits < StallLook.SHARED_SCALE + 0.01F, "and no larger by a hundredth: " + fits);
+    }
+
+    @Test
+    void everyAnimalSharesTheScaleButTheTwoBiggest() {
+        for (Size size : vanilla()) {
+            if (size.name().equals("sniffer") || size.name().equals("turtle")) {
+                assertTrue(size.scale() < StallLook.SHARED_SCALE, "own smaller scale: " + size);
+            } else {
+                assertEquals(StallLook.SHARED_SCALE, size.scale(), 1e-6, size.toString());
+            }
         }
     }
 
@@ -126,8 +142,8 @@ class StallModelFitTest {
             assertTrue(size.width() * scale <= StallLook.MAX_WIDTH + 1e-3, size.toString());
             assertTrue(size.length() * scale <= StallLook.MAX_LENGTH + 1e-3, size.toString());
             assertTrue(size.height() * scale <= StallLook.MAX_HEIGHT + 1e-3, size.toString());
-            any |= scale < 1F;
-            if (scale < 1F) {
+            any |= scale < StallLook.SHARED_SCALE;
+            if (scale < StallLook.SHARED_SCALE) {
                 assertTrue(scale > 0.3F, "scaled but not tiny: " + size);
             }
         }

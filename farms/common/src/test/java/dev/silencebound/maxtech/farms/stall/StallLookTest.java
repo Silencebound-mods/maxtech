@@ -6,17 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * The room of an animal in a stall and how it stands in it (FM6 item 3e): every animal that fits is drawn at full size,
- * only an oversized one is scaled, to the one scale that fits.
+ * The room of an animal in a stall and how it stands in it (FM6 item 3e): every animal is drawn at one shared scale,
+ * the largest at which the horse fits; only a model that does not fit even then gets a smaller own scale.
  */
 class StallLookTest {
     // Model sizes in blocks (width, length, height), measured from the vanilla models by StallModelFitTest in the
-    // neoforge module.
+    // neoforge module (the parts an adult, unsaddled animal draws, at the renderer's scale).
     private static final float[] CHICKEN = {0.5F, 0.75F, 0.94F};
     private static final float[] PIG = {0.63F, 1.5F, 1F};
     private static final float[] COW = {0.75F, 1.5F, 1.56F};
     private static final float[] GOAT = {0.69F, 1.55F, 1.63F};
     private static final float[] HORSE = {0.69F, 2.82F, 2.32F};
+    private static final float[] SNIFFER = {1.56F, 3.75F, 2.06F};
 
     private static float scale(float[] size) {
         return StallLook.fit(size[0], size[1], size[2]);
@@ -32,36 +33,31 @@ class StallLookTest {
     }
 
     @Test
-    void fittingAnimalsAreDrawnAtFullSize() {
-        assertEquals(1F, scale(CHICKEN));
-        assertEquals(1F, scale(PIG));
-        assertEquals(1F, scale(COW));
-        assertEquals(1F, scale(GOAT));
+    void everyFittingAnimalSharesOneScale() {
+        for (float[] size : new float[][]{CHICKEN, PIG, COW, GOAT, HORSE}) {
+            assertEquals(StallLook.SHARED_SCALE, scale(size), 1e-6);
+        }
     }
 
     @Test
-    void theHorseDoesNotFitAndIsScaledByItsLength() {
-        float horse = scale(HORSE);
-        assertEquals(StallLook.MAX_LENGTH / HORSE[1], horse, 1e-4);
-        assertTrue(HORSE[2] * horse <= StallLook.MAX_HEIGHT + 1e-4);
+    void theSharedScaleIsTheLargestAtWhichTheHorseFits() {
+        float shared = StallLook.SHARED_SCALE;
+        assertTrue(HORSE[1] * shared <= StallLook.MAX_LENGTH + 1e-4, "length");
+        assertTrue(HORSE[0] * shared <= StallLook.MAX_WIDTH + 1e-4, "width");
+        assertTrue(HORSE[2] * shared <= StallLook.MAX_HEIGHT + 1e-4, "height");
+        // One more hundredth and the horse's length goes through the back wall.
+        assertTrue(HORSE[1] * (shared + 0.01F) > StallLook.MAX_LENGTH, "no larger scale fits the horse");
     }
 
     @Test
-    void anOversizedAnimalIsScaledToFitAndNoMore() {
-        // A camel-sized model: 2.4 blocks tall, 1.4 wide, 3 long.
-        float scale = StallLook.fit(1.4F, 3F, 2.4F);
-        assertTrue(scale < 1F, "scaled down");
-        assertTrue(1.4F * scale <= StallLook.MAX_WIDTH + 1e-4);
-        assertTrue(3F * scale <= StallLook.MAX_LENGTH + 1e-4);
-        assertTrue(2.4F * scale <= StallLook.MAX_HEIGHT + 1e-4);
-        boolean touches = Math.abs(1.4F * scale - StallLook.MAX_WIDTH) < 1e-4
-                || Math.abs(3F * scale - StallLook.MAX_LENGTH) < 1e-4
-                || Math.abs(2.4F * scale - StallLook.MAX_HEIGHT) < 1e-4;
-        assertTrue(touches, "scaled by the tightest limit only");
-        float tall = StallLook.fit(0.5F, 0.5F, 4F);
-        assertEquals(StallLook.MAX_HEIGHT / 4F, tall, 1e-4);
-        float wide = StallLook.fit(2F, 0.5F, 0.5F);
-        assertEquals(StallLook.MAX_WIDTH / 2F, wide, 1e-4);
+    void aModelThatDoesNotFitEvenThenGetsItsOwnSmallerScale() {
+        float sniffer = scale(SNIFFER);
+        assertTrue(sniffer < StallLook.SHARED_SCALE, "scaled below the shared scale: " + sniffer);
+        assertTrue(SNIFFER[1] * sniffer <= StallLook.MAX_LENGTH + 1e-4);
+        assertTrue(SNIFFER[0] * sniffer <= StallLook.MAX_WIDTH + 1e-4);
+        assertTrue(SNIFFER[2] * sniffer <= StallLook.MAX_HEIGHT + 1e-4);
+        assertEquals(StallLook.MAX_HEIGHT / 4F, StallLook.fit(0.5F, 0.5F, 4F), 1e-4, "a very tall one, by its height");
+        assertEquals(StallLook.MAX_WIDTH / 2F, StallLook.fit(2F, 0.5F, 0.5F), 1e-4, "a very wide one, by its width");
     }
 
     @Test

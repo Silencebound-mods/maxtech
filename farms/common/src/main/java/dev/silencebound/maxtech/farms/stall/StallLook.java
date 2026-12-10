@@ -71,13 +71,21 @@ public final class StallLook {
     }
 
     /**
+     * The one scale every animal is drawn at, so vanilla proportions hold between animals: the largest (to two
+     * decimals) at which the vanilla horse, the biggest common stall animal, fits the room, its head behind the gate
+     * and nothing through the walls, the back wall or the roof ({@code StallModelFitTest} measures the horse's model).
+     */
+    public static final float SHARED_SCALE = 0.63F;
+
+    /**
      * The scale of a model of {@code width} by {@code length} by {@code height} blocks (its footprint across and along
-     * the stall, facing the aisle): 1, full vanilla size, unless the model does not fit the room, then the one scale
-     * that makes it fit ({@link #MAX_LENGTH}, {@link #MAX_WIDTH}, {@link #MAX_HEIGHT}). A model with no size gets 1.
+     * the stall, facing the aisle): {@link #SHARED_SCALE}, or for a model that does not fit the room even then (the
+     * sniffer, the turtle) the smaller scale that makes it fit ({@link #MAX_LENGTH}, {@link #MAX_WIDTH},
+     * {@link #MAX_HEIGHT}).
      */
     public static float fit(float width, float length, float height) {
-        float scale = 1F;
-        if (length > MAX_LENGTH) {
+        float scale = SHARED_SCALE;
+        if (length * scale > MAX_LENGTH) {
             scale = MAX_LENGTH / length;
         }
         if (width * scale > MAX_WIDTH) {

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.farms.stall;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+
 /**
  * The idle moves of a stall's animal (FM6 item 3e, mockup A1), a pure function of the client's game time and a
  * per-stall seed: now and then a head turn to one side or a head lowered (grazing, pecking), calm in between. The
@@ -10,7 +13,8 @@ package dev.silencebound.maxtech.farms.stall;
 public final class StallIdle {
     /** A move lasts this many ticks; a stall rests 4 to 9 seconds between moves. */
     public static final float MOVE_TICKS = 40F;
-    public static final float TURN_DEGREES = 38F;
+    /** The head turns this far to either side at most; the body never turns. */
+    public static final float TURN_DEGREES = 30F;
     public static final float DOWN_DEGREES = 42F;
     private static final int REST_MIN = 80;
     private static final int REST_SPREAD = 100;
@@ -18,6 +22,26 @@ public final class StallIdle {
     private static final int TURN_RIGHT = 1;
 
     private StallIdle() {
+    }
+
+    /**
+     * Sets the idle move on the client copy {@code animal} for {@code time} ticks: the head's turn and pitch, through
+     * the fields the vanilla model reads. The body always faces straight ahead (yaw 0, the way the renderer turns it to
+     * the aisle); only the head moves, within {@link #TURN_DEGREES}.
+     */
+    public static void apply(Entity animal, float time, int seed, boolean pecking) {
+        float pitch = headPitch(time, seed, pecking);
+        animal.setXRot(pitch);
+        animal.xRotO = pitch;
+        animal.setYRot(0F);
+        animal.yRotO = 0F;
+        if (animal instanceof LivingEntity living) {
+            float yaw = Math.max(-TURN_DEGREES, Math.min(TURN_DEGREES, headYaw(time, seed)));
+            living.yBodyRot = 0F;
+            living.yBodyRotO = 0F;
+            living.yHeadRot = yaw;
+            living.yHeadRotO = yaw;
+        }
     }
 
     private static int hash(int value) {

@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
+import dev.silencebound.maxtech.farms.stall.StallIdle;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallStatus;
 import dev.silencebound.maxtech.farms.vat.GelVat;
@@ -103,6 +104,7 @@ public final class StallRowGameTests {
                             FAST_VALUES + ";1000")),
             Map.entry("stall_row_four_blocks", new Test(StallRowGameTests::fourBlocks, SMALL, "", "")),
             Map.entry("stall_row_four_blocks_need_room", new Test(StallRowGameTests::needsRoom, SMALL, "", "")),
+            Map.entry("stall_row_idle_turns_head_only", new Test(StallRowGameTests::idleHeadOnly, SMALL, "", "")),
             Map.entry("stall_row_four_blocks_creative", new Test(StallRowGameTests::fourBlocksCreative, SMALL, "", "")),
             Map.entry("stall_row_use_survival", new Test(StallRowGameTests::useSurvival, SMALL, "", "")),
             Map.entry("stall_row_use_creative", new Test(StallRowGameTests::useCreative, SMALL, "", "")),
@@ -642,6 +644,26 @@ public final class StallRowGameTests {
             }
         }
         helper.assertValueEqual(backs, 1, "one back block");
+        helper.succeed();
+    }
+
+    /** The idle moves turn the copy's head within 30 degrees and never its body, whatever the animal. */
+    private static void idleHeadOnly(GameTestHelper helper) {
+        for (EntityType<?> type : new EntityType<?>[]{EntityType.PIG, EntityType.CHICKEN, EntityType.HORSE}) {
+            if (!(type.create(helper.getLevel()) instanceof net.minecraft.world.entity.LivingEntity living)) {
+                throw new GameTestAssertException("no living " + type);
+            }
+            float widest = 0;
+            for (float time = 0; time < 6000; time += 1.5F) {
+                StallIdle.apply(living, time, 11, type.equals(EntityType.CHICKEN));
+                helper.assertTrue(living.yBodyRot == 0F && living.yBodyRotO == 0F && living.getYRot() == 0F,
+                        "the body keeps facing the aisle at " + time + " for " + type);
+                helper.assertTrue(Math.abs(living.yHeadRot) <= StallIdle.TURN_DEGREES + 1e-3F,
+                        "the head turn stays within the limit: " + living.yHeadRot);
+                widest = Math.max(widest, Math.abs(living.yHeadRot));
+            }
+            helper.assertTrue(widest > 10F, "the head does turn for " + type);
+        }
         helper.succeed();
     }
 
