@@ -71,6 +71,14 @@ public final class FarmsServerConfig {
     private static final IntSupplier CROPS_MAX_LAYERS_PER_RACK;
     private static final IntSupplier CROPS_MAX_ZONES_PER_RACK;
     private static final IntSupplier CROPS_MAX_AISLE_WIDTH;
+    private static final IntSupplier ANIMALS_CYCLE_TICKS;
+    private static final LongSupplier ANIMALS_NUTRIENT_PER_CYCLE;
+    private static final LongSupplier ANIMALS_MU_PER_CYCLE;
+    private static final IntSupplier ANIMALS_MAX_STALLS_PER_ROW;
+    private static final IntSupplier ANIMALS_MAX_LAYERS_PER_ROW;
+    private static final IntSupplier ANIMALS_MAX_ZONES_PER_ROW;
+    private static final IntSupplier ANIMALS_MAX_AISLE_WIDTH;
+    private static final IntSupplier ANIMALS_ROW_TANK_MB;
     /**
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
@@ -110,6 +118,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
     private static final IntSupplier LIMITS_MAX_VATS;
     private static final IntSupplier LIMITS_MAX_PLOTS;
+    private static final IntSupplier LIMITS_MAX_STALLS;
     private static final IntSupplier VAT_MAX_SIZE;
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
@@ -245,6 +254,32 @@ public final class FarmsServerConfig {
                         + " changes.")
                 .defineInRange("maxAisleWidth", CONFIG.intDefault("crops.maxAisleWidth"), 0, 2);
         BUILDER.pop();
+        BUILDER.push("animals");
+        ANIMALS_CYCLE_TICKS = BUILDER.comment("Ticks between two cycles of a stall holding an animal.")
+                .defineInRange("cycleTicks", CONFIG.intDefault("animals.cycleTicks"), 20, 72_000);
+        ANIMALS_NUTRIENT_PER_CYCLE = BUILDER
+                .comment("Nutrient one stall cycle takes from the hub's tank, in mB; scales with batch cards.")
+                .defineInRange("nutrientPerCycle", CONFIG.longDefault("animals.nutrientPerCycle"), 0L, 1_000_000L);
+        ANIMALS_MU_PER_CYCLE = BUILDER
+                .comment("MU one stall cycle takes from the hub's store; scales with batch cards.")
+                .defineInRange("muPerCycle", CONFIG.longDefault("animals.muPerCycle"), 0L, 1L << 30);
+        ANIMALS_MAX_STALLS_PER_ROW = BUILDER
+                .comment("Most stalls one stall row may have, both rows together; a larger row does not form.")
+                .defineInRange("maxStallsPerRow", CONFIG.intDefault("animals.maxStallsPerRow"), 1, 4096);
+        ANIMALS_MAX_LAYERS_PER_ROW = BUILDER
+                .comment("Most stall layers one stall row may have, a layer every two blocks; a taller row does not"
+                        + " form.")
+                .defineInRange("maxLayersPerRow", CONFIG.intDefault("animals.maxLayersPerRow"), 1, 64);
+        ANIMALS_MAX_ZONES_PER_ROW = BUILDER
+                .comment("Most zones (named groups of stalls with one specimen and rate) one stall row may have.")
+                .defineInRange("maxZonesPerRow", CONFIG.intDefault("animals.maxZonesPerRow"), 1, 31);
+        ANIMALS_MAX_AISLE_WIDTH = BUILDER
+                .comment("Widest aisle, in blocks, between two stalls that still joins them into one stall row.")
+                .defineInRange("maxAisleWidth", CONFIG.intDefault("animals.maxAisleWidth"), 0, 2);
+        ANIMALS_ROW_TANK_MB = BUILDER
+                .comment("Capacity in mB of each of a stall row's two output tanks (milk, honey ...).")
+                .defineInRange("rowTankMb", CONFIG.intDefault("animals.rowTankMb"), 1000, 1_000_000);
+        BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
                 .comment("Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.")
@@ -366,6 +401,10 @@ public final class FarmsServerConfig {
                 "Server limit, off at 0: most soil rack plots one lab rolls, all racks together; further plots show that"
                         + " the lab is full. Gel and mineral vats count against maxVatsPerLab instead.")
                 .defineInRange("maxPlotsPerLab", CONFIG.intDefault("limits.maxPlotsPerLab"), 0, 100_000);
+        LIMITS_MAX_STALLS = BUILDER.comment(
+                "Server limit, off at 0: most stalls one lab rolls, all stall rows together; further stalls show that"
+                        + " the lab is full.")
+                .defineInRange("maxStallsPerLab", CONFIG.intDefault("limits.maxStallsPerLab"), 0, 100_000);
         LIMITS_MIN_CYCLE_SECONDS = BUILDER
                 .comment("Server limit, off at 0: shortest gel vat cycle in seconds, whatever the upgrades and Boost.")
                 .defineInRange("minCycleSeconds", CONFIG.intDefault("limits.minCycleSeconds"), 0, 3600);
@@ -574,6 +613,11 @@ public final class FarmsServerConfig {
         return CONFIG.intDefault("vat.maxSize");
     }
 
+    /** Most stalls one lab rolls ({@code limits.maxStallsPerLab}); 0 is no limit. */
+    public static int limitsMaxStallsPerLab() {
+        return loadedInt(LIMITS_MAX_STALLS, "limits.maxStallsPerLab");
+    }
+
     /** Most soil rack plots one lab rolls ({@code limits.maxPlotsPerLab}); 0 is no limit. */
     public static int limitsMaxPlotsPerLab() {
         return loadedInt(LIMITS_MAX_PLOTS, "limits.maxPlotsPerLab");
@@ -720,6 +764,51 @@ public final class FarmsServerConfig {
      */
     public static int cropsMaxAisleWidth() {
         return loadedInt(CROPS_MAX_AISLE_WIDTH, "crops.maxAisleWidth");
+    }
+
+    /** Ticks of one stall cycle ({@code animals.cycleTicks}); the preset default while none is loaded. */
+    public static int animalsCycleTicks() {
+        return loadedInt(ANIMALS_CYCLE_TICKS, "animals.cycleTicks");
+    }
+
+    /**
+     * Nutrient in mB of one stall cycle ({@code animals.nutrientPerCycle}); the preset default while none is loaded.
+     */
+    public static long animalsNutrientPerCycle() {
+        return loadedOr(ANIMALS_NUTRIENT_PER_CYCLE, "animals.nutrientPerCycle");
+    }
+
+    /** MU of one stall cycle ({@code animals.muPerCycle}); the preset default while none is loaded. */
+    public static long animalsMuPerCycle() {
+        return loadedOr(ANIMALS_MU_PER_CYCLE, "animals.muPerCycle");
+    }
+
+    /** Most stalls per stall row ({@code animals.maxStallsPerRow}); the preset default while none is loaded. */
+    public static int animalsMaxStallsPerRow() {
+        return loadedInt(ANIMALS_MAX_STALLS_PER_ROW, "animals.maxStallsPerRow");
+    }
+
+    /** Most stall layers per stall row ({@code animals.maxLayersPerRow}); the preset default while none is loaded. */
+    public static int animalsMaxLayersPerRow() {
+        return loadedInt(ANIMALS_MAX_LAYERS_PER_ROW, "animals.maxLayersPerRow");
+    }
+
+    /** Most zones per stall row ({@code animals.maxZonesPerRow}); the preset default while none is loaded. */
+    public static int animalsMaxZonesPerRow() {
+        return loadedInt(ANIMALS_MAX_ZONES_PER_ROW, "animals.maxZonesPerRow");
+    }
+
+    /** Widest aisle within a stall row ({@code animals.maxAisleWidth}); the preset default while none is loaded. */
+    public static int animalsMaxAisleWidth() {
+        return loadedInt(ANIMALS_MAX_AISLE_WIDTH, "animals.maxAisleWidth");
+    }
+
+    /**
+     * Capacity of each stall row output tank in mB ({@code animals.rowTankMb}); the preset default while none is
+     * loaded.
+     */
+    public static int animalsRowTankMb() {
+        return loadedInt(ANIMALS_ROW_TANK_MB, "animals.rowTankMb");
     }
 
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */

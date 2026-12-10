@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.RackController;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -81,7 +81,7 @@ public final class LabNetwork {
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
     /** Soil rack controllers beside the tubes, formed or not: a config change has them look at their racks again. */
-    private final ObjectArrayList<SoilRackControllerBlockEntity> racks = new ObjectArrayList<>();
+    private final ObjectArrayList<RackController<?>> racks = new ObjectArrayList<>();
     /** Placement time, then position. */
     private static final Comparator<LabSpecimen> PLACEMENT_ORDER = Comparator.comparingLong(LabSpecimen::placedAt)
             .thenComparingLong(LabSpecimen::anchorPos);
@@ -187,7 +187,7 @@ public final class LabNetwork {
      */
     private void racksChanged() {
         for (int i = 0; i < racks.size(); i++) {
-            SoilRackControllerBlockEntity rack = racks.get(i);
+            RackController<?> rack = racks.get(i);
             if (!rack.isRemoved()) {
                 rack.ensureFormed();
             }
@@ -209,11 +209,11 @@ public final class LabNetwork {
     /**
      * Whether {@code vat} is beyond the server's limit for its kind, so the lab does not roll it: vats of every kind
      * count together against {@code limits.maxVatsPerLab}, soil rack plots against {@code limits.maxPlotsPerLab} (owner
-     * 2026-12-09); blocks placed earlier come first. Server thread.
+     * 2026-12-09), stalls against {@code limits.maxStallsPerLab}; blocks placed earlier come first. Server thread.
      */
     public boolean isOverVatLimit(LabSpecimen vat) {
-        boolean plot = vat.isPlot();
-        int max = plot ? FarmsServerConfig.limitsMaxPlotsPerLab() : FarmsServerConfig.limitsMaxVatsPerLab();
+        int group = vat.limitGroup();
+        int max = LabSpecimen.limitOf(group);
         if (max <= 0 || specimens.size() <= max) {
             return false;
         }
@@ -223,7 +223,7 @@ public final class LabNetwork {
             if (other.equals(vat)) {
                 return before >= max;
             }
-            if (other.isPlot() == plot) {
+            if (other.limitGroup() == group) {
                 before++;
             }
         }
@@ -377,8 +377,7 @@ public final class LabNetwork {
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
             ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundSpecimens,
-            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches,
-            ObjectArrayList<SoilRackControllerBlockEntity> foundRacks) {
+            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches, ObjectArrayList<RackController<?>> foundRacks) {
         dirty = false;
         racks.clear();
         racks.addAll(foundRacks);

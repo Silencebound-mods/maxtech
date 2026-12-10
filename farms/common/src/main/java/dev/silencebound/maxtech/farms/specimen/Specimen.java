@@ -9,10 +9,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The data of a specimen item ({@code maxtech_farms:specimen} component): what it was sampled from, its stability, its
@@ -37,9 +40,12 @@ import net.minecraft.resources.ResourceLocation;
  *            not recorded, and the type's default size applies
  * @param height
  *            the hitbox height of the sampled mob in blocks, as {@code width}
+ * @param colour
+ *            the sampled animal's colour (a sheep's wool, owner 2026-12-10), or null when it has none or was sampled
+ *            before colours were recorded; a stall's sheep without one is white
  */
 public record Specimen(SpecimenKind kind, ResourceLocation target, int stability, int growth, int gain, int strength,
-        Set<SpecimenTrait> traits, float width, float height) {
+        Set<SpecimenTrait> traits, float width, float height, @Nullable DyeColor colour) {
     public static final int MIN_VALUE = 1;
     public static final int MAX_VALUE = 10;
     public static final int MAX_STABILITY = 10;
@@ -51,26 +57,34 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int stability
             .comapFlatMap(Specimen::traitSet, Specimen::traitList);
 
     /** Saved form; stability, values and traits may be left out for a fresh sample's 1, 1, 1, 1 and none. */
-    public static final Codec<Specimen> CODEC = RecordCodecBuilder
-            .create(instance -> instance
-                    .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
-                            ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
-                            Codec.intRange(MIN_VALUE, MAX_STABILITY).optionalFieldOf("stability", MIN_VALUE)
-                                    .forGetter(Specimen::stability),
-                            VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
-                            VALUE.optionalFieldOf("gain", MIN_VALUE).forGetter(Specimen::gain),
-                            VALUE.optionalFieldOf("strength", MIN_VALUE).forGetter(Specimen::strength),
-                            TRAITS.optionalFieldOf("traits", Set.of()).forGetter(Specimen::traits),
-                            SIZE.optionalFieldOf("width", 0F).forGetter(Specimen::width),
-                            SIZE.optionalFieldOf("height", 0F).forGetter(Specimen::height))
-                    .apply(instance, Specimen::new));
+    public static final Codec<Specimen> CODEC = RecordCodecBuilder.create(instance -> instance
+            .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
+                    ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
+                    Codec.intRange(MIN_VALUE, MAX_STABILITY).optionalFieldOf("stability", MIN_VALUE)
+                            .forGetter(Specimen::stability),
+                    VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
+                    VALUE.optionalFieldOf("gain", MIN_VALUE).forGetter(Specimen::gain),
+                    VALUE.optionalFieldOf("strength", MIN_VALUE).forGetter(Specimen::strength),
+                    TRAITS.optionalFieldOf("traits", Set.of()).forGetter(Specimen::traits),
+                    SIZE.optionalFieldOf("width", 0F).forGetter(Specimen::width),
+                    SIZE.optionalFieldOf("height", 0F).forGetter(Specimen::height),
+                    DyeColor.CODEC.optionalFieldOf("colour")
+                            .forGetter(specimen -> Optional.ofNullable(specimen.colour())))
+            .apply(instance,
+                    (kind, target, stability, growth, gain, strength, traits, width, height, colour) -> new Specimen(
+                            kind, target, stability, growth, gain, strength, traits, width, height,
+                            colour.orElse(null))));
 
     /** Network form; traits travel as a mask of their bits. */
     public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = StreamCodecs.composite(SpecimenKind.STREAM_CODEC,
             Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT, Specimen::stability,
             ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain, ByteBufCodecs.VAR_INT,
             Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask), Specimen::traits,
-            ByteBufCodecs.FLOAT, Specimen::width, ByteBufCodecs.FLOAT, Specimen::height, Specimen::new);
+            ByteBufCodecs.FLOAT, Specimen::width, ByteBufCodecs.FLOAT, Specimen::height, ByteBufCodecs.VAR_INT,
+            Specimen::colourId,
+            (kind, target, stability, growth, gain, strength, traits, width, height, colour) -> new Specimen(kind,
+                    target, stability, growth, gain, strength, traits, width, height,
+                    colour < 0 ? null : DyeColor.byId(colour)));
 
     /** Checks the bounds; throws {@link IllegalArgumentException} for a value out of range or too many traits. */
     public Specimen {
@@ -87,10 +101,27 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int stability
         }
     }
 
+    /** A specimen without a recorded colour. */
+    public Specimen(SpecimenKind kind, ResourceLocation target, int stability, int growth, int gain, int strength,
+            Set<SpecimenTrait> traits, float width, float height) {
+        this(kind, target, stability, growth, gain, strength, traits, width, height, null);
+    }
+
     /** A specimen without a recorded size, which takes its type's default size. */
     public Specimen(SpecimenKind kind, ResourceLocation target, int stability, int growth, int gain, int strength,
             Set<SpecimenTrait> traits) {
         this(kind, target, stability, growth, gain, strength, traits, 0F, 0F);
+    }
+
+    /** The colour's id for the network, -1 for none. */
+    private int colourId() {
+        DyeColor value = colour;
+        return value == null ? -1 : value.getId();
+    }
+
+    /** This specimen with the sampled animal's colour {@code value} (null for none). */
+    public Specimen withColour(@Nullable DyeColor value) {
+        return new Specimen(kind, target, stability, growth, gain, strength, traits, width, height, value);
     }
 
     /** Whether the sampler recorded the mob's size. */
@@ -100,7 +131,7 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int stability
 
     /** This specimen with the sampled mob's hitbox {@code width} x {@code height}. */
     public Specimen withSize(float width, float height) {
-        return new Specimen(kind, target, stability, growth, gain, strength, traits, width, height);
+        return new Specimen(kind, target, stability, growth, gain, strength, traits, width, height, colour);
     }
 
     /** A fresh sample of {@code target}: stability 1, every value 1, no traits. */

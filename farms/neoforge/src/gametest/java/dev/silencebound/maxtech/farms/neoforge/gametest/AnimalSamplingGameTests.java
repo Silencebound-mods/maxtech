@@ -41,8 +41,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * The sampler on animals (FM6 item 1): with the husbandry upgrade a cow, a sheep or a cod gives an {@code ANIMAL}
- * specimen; without it they are mobs as before; a hostile mob and an entity in {@code maxtech_farms:not_animals} stay
- * mobs; a baby is refused with the action bar line; the animal's specimen card.
+ * specimen; without it they are refused; a hostile mob and an entity in {@code maxtech_farms:not_animals} stay mobs; a
+ * baby is refused with the action bar line; the animal's specimen card.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class AnimalSamplingGameTests {
@@ -80,7 +80,10 @@ public final class AnimalSamplingGameTests {
         }
     }
 
-    /** A cow and a sheep give {@code ANIMAL} specimens named after them, at the usual cost; the animal stays. */
+    /**
+     * A cow and a sheep give {@code ANIMAL} specimens named after them, the sheep's with its wool colour, at the usual
+     * cost; the animal stays.
+     */
     private static void cowAndSheep(GameTestHelper helper) {
         Player player = player(helper, true);
         for (EntityType<? extends Mob> type : List.of(EntityType.COW, EntityType.SHEEP)) {
@@ -99,8 +102,9 @@ public final class AnimalSamplingGameTests {
                 "cow specimen");
         helper.assertValueEqual(specimen(player, 1),
                 Specimen.fresh(SpecimenKind.ANIMAL, EntityType.getKey(EntityType.SHEEP))
-                        .withSize(EntityType.SHEEP.getWidth(), EntityType.SHEEP.getHeight()),
-                "sheep specimen");
+                        .withSize(EntityType.SHEEP.getWidth(), EntityType.SHEEP.getHeight())
+                        .withColour(net.minecraft.world.item.DyeColor.WHITE),
+                "sheep specimen, with its colour");
         helper.assertValueEqual(SamplerItem.vials(player), VIALS - 2, "two vials");
         helper.succeed();
     }
@@ -115,13 +119,22 @@ public final class AnimalSamplingGameTests {
         helper.succeed();
     }
 
-    /** Without the upgrade a cow samples as a mob, as it did before the upgrade existed. */
+    /**
+     * Without the upgrade a cow is refused with the husbandry line (owner 2026-12-10: animals go in stalls, not gel
+     * vats): no use, vial, MU or specimen.
+     */
     private static void withoutUpgrade(GameTestHelper helper) {
         Player player = player(helper, false);
         Mob cow = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(3.5, 1, 1.5));
-        helper.assertValueEqual(sample(helper, player, cow), true, "sampled");
-        helper.assertValueEqual(specimen(player, 0), Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.COW))
-                .withSize(EntityType.COW.getWidth(), EntityType.COW.getHeight()), "mob specimen");
+        helper.assertTrue(SamplerItem.refusal(player, sampler(player), cow) == SamplerItem.Refusal.NO_HUSBANDRY_UPGRADE,
+                "refusal");
+        helper.assertValueEqual(Objects.requireNonNull(SamplerItem.Refusal.NO_HUSBANDRY_UPGRADE.translationKey()),
+                "message.maxtech_farms.sampler.no_husbandry_upgrade", "action bar line");
+        helper.assertTrue(SamplerItem.startSampling(player, InteractionHand.MAIN_HAND, cow) == InteractionResult.PASS,
+                "a refusal passes");
+        helper.assertFalse(player.isUsingItem(), "not sampling");
+        helper.assertValueEqual(SamplerItem.vials(player), VIALS, "vials");
+        helper.assertValueEqual(specimens(player), 0, "specimens");
         helper.succeed();
     }
 

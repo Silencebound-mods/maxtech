@@ -17,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,14 +103,22 @@ public final class RackZones {
     }
 
     private final Listener listener;
+    private final Predicate<ItemStack> accepts;
     private final ObjectArrayList<Zone> zones = new ObjectArrayList<>();
     private final Long2IntOpenHashMap assigned = new Long2IntOpenHashMap();
     private final Long2ObjectOpenHashMap<RateMode> rates = new Long2ObjectOpenHashMap<>();
     private int revision;
     private int plotRevision;
 
+    /** Zones of a soil rack, whose specimens are crops and saplings ({@link SoilTrayBlockEntity#accepts}). */
     public RackZones(Listener listener) {
+        this(listener, SoilTrayBlockEntity::accepts);
+    }
+
+    /** Zones whose saved specimens load when {@code accepts} takes them (a stall row's animals). */
+    public RackZones(Listener listener, Predicate<ItemStack> accepts) {
         this.listener = listener;
+        this.accepts = accepts;
         assigned.defaultReturnValue(NONE);
     }
 
@@ -379,7 +388,7 @@ public final class RackZones {
             zone.rate = parseRate(entry.getString(RATE));
             if (entry.contains(SPECIMEN)) {
                 ItemStack specimen = ItemStack.parseOptional(registries, entry.getCompound(SPECIMEN));
-                zone.specimen = SoilTrayBlockEntity.accepts(specimen) ? specimen.copyWithCount(1) : ItemStack.EMPTY;
+                zone.specimen = accepts.test(specimen) ? specimen.copyWithCount(1) : ItemStack.EMPTY;
             }
             zones.add(zone);
         }

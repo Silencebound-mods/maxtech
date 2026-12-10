@@ -150,8 +150,8 @@ public final class SamplerGameTests {
         assertRefused(helper, player, baby, SamplerItem.Refusal.BABY);
         helper.assertValueEqual(countSpecimens(player), 0, "no sample from a baby");
         baby.discard();
-        Cow adult = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(3.5, 1, 1.5));
-        helper.assertValueEqual(sample(helper, player, adult), true, "an adult cow is sampled");
+        Zombie adult = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(3.5, 1, 1.5));
+        helper.assertValueEqual(sample(helper, player, adult), true, "an adult is sampled");
         helper.assertValueEqual(countSpecimens(player), 1, "one sample from an adult");
         helper.succeed();
     }

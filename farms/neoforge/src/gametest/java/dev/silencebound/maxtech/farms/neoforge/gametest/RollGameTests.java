@@ -321,7 +321,7 @@ public final class RollGameTests {
     private static void vatHandUse(GameTestHelper helper) {
         GelVat vat = vatAt(helper, VAT, null);
         ServerPlayer player = player(helper);
-        ItemStack held = specimen("cow").copyWithCount(3);
+        ItemStack held = specimen("silverfish").copyWithCount(3);
         use(helper, player, held, VAT);
         helper.assertValueEqual(vat.specimen().getCount(), 1, "one specimen in the vat");
         helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "two left in the hand");
@@ -331,11 +331,12 @@ public final class RollGameTests {
                 .of(Specimen.fresh(SpecimenKind.CROP, ResourceLocation.withDefaultNamespace("wheat")));
         helper.assertFalse(GelVat.accepts(crop), "a crop specimen is not a mob");
         helper.assertFalse(GelVat.accepts(specimen("wither")), "bosses are refused");
+        helper.assertFalse(GelVat.accepts(specimen("cow")), "animals go in stalls");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setShiftKeyDown(true);
         use(helper, player, ItemStack.EMPTY, VAT);
         helper.assertTrue(vat.specimen().isEmpty(), "taken out");
-        helper.assertTrue(ItemStack.isSameItemSameComponents(player.getMainHandItem(), specimen("cow")),
+        helper.assertTrue(ItemStack.isSameItemSameComponents(player.getMainHandItem(), specimen("silverfish")),
                 "the specimen in the hand");
         helper.succeed();
     }

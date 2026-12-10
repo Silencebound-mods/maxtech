@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
-import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.RackController;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
@@ -43,7 +43,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
-    private final ObjectArrayList<SoilRackControllerBlockEntity> racks = new ObjectArrayList<>();
+    private final ObjectArrayList<RackController<?>> racks = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -196,7 +196,7 @@ final class LabNetworkLogic implements NetworkLogic {
                 if (!benches.contains(bench)) {
                     benches.add(bench);
                 }
-            } else if (neighbour instanceof SoilRackControllerBlockEntity rack && !rack.isRemoved()) {
+            } else if (neighbour instanceof RackController<?> rack && !rack.isRemoved()) {
                 // A soil rack joins through its controller only; each formed plot is a specimen of its own.
                 faces |= bit;
                 if (!racks.contains(rack)) {

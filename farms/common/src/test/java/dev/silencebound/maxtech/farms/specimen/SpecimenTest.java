@@ -14,6 +14,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.Test;
 
 /** The specimen component's codecs round-trip, a fresh sample saves lean, and values stay within their bounds. */
@@ -118,5 +119,29 @@ class SpecimenTest {
                                 JsonParser
                                         .parseString("{\"kind\":\"mob\",\"target\":\"minecraft:zombie\",\"width\":-1}"))
                         .isError());
+    }
+
+    /**
+     * A sheep specimen's wool colour survives the save and network codecs; one without a colour stays without, and a
+     * save from before colours (no {@code colour} field) reads as none.
+     */
+    @Test
+    void colourRoundTrips() {
+        Specimen plain = Specimen.fresh(SpecimenKind.ANIMAL, ResourceLocation.withDefaultNamespace("sheep"));
+        for (Specimen specimen : List.of(plain, plain.withColour(DyeColor.RED), plain.withColour(DyeColor.WHITE))) {
+            JsonElement json = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, specimen).getOrThrow();
+            assertEquals(specimen, Specimen.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            ByteBuf buf = Unpooled.buffer();
+            Specimen.STREAM_CODEC.encode(buf, specimen);
+            assertEquals(specimen, Specimen.STREAM_CODEC.decode(buf));
+        }
+        JsonElement red = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, plain.withColour(DyeColor.RED)).getOrThrow();
+        assertEquals("red", red.getAsJsonObject().get("colour").getAsString());
+        JsonElement none = Specimen.CODEC.encodeStart(JsonOps.INSTANCE, plain).getOrThrow();
+        assertFalse(none.getAsJsonObject().has("colour"), "no field without a colour");
+        String before = "{\"kind\":\"animal\",\"target\":\"minecraft:sheep\"}";
+        Specimen old = Specimen.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(before)).getOrThrow();
+        assertEquals(null, old.colour(), "an old save has no colour");
+        assertEquals(DyeColor.BLUE, plain.withColour(DyeColor.BLUE).withSize(0.9F, 1.3F).colour(), "kept by withSize");
     }
 }

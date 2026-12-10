@@ -4,6 +4,8 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
+import dev.silencebound.maxtech.farms.stall.StallBlock;
+import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
@@ -131,6 +133,16 @@ final class FarmsDataGenerators {
                                                     .hasProperty(SoilTrayBlock.HALF, DoubleBlockHalf.LOWER))))));
             add(SoilRackContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(SoilRackContent.CONTROLLER.get()))));
+            // As the tray: the stall's lower half drops the stall, its getDrops adds the specimen; the controller
+            // adds its cards, empties and fluids.
+            add(StallContent.STALL.get(), LootTable.lootTable().withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1))
+                    .add(LootItem.lootTableItem(StallContent.STALL.get())
+                            .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(StallContent.STALL.get())
+                                    .setProperties(StatePropertiesPredicate.Builder.properties()
+                                            .hasProperty(StallBlock.HALF, DoubleBlockHalf.LOWER))))));
+            add(StallContent.CONTROLLER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(StallContent.CONTROLLER.get()))));
             dropSelf(SoilRackContent.RACK_CATWALK.get());
             dropSelf(SoilRackContent.RACK_LADDER.get());
             // A cage block drops itself, plain.
@@ -199,7 +211,7 @@ final class FarmsDataGenerators {
                     FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(), BioForgeContent.LAB_GLASS.get(),
                     MineralVatContent.MINERAL_VAT.get(), SoilRackContent.SOIL_TRAY.get(),
                     SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
-                    SoilRackContent.RACK_LADDER.get()));
+                    SoilRackContent.RACK_LADDER.get(), StallContent.STALL.get(), StallContent.CONTROLLER.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

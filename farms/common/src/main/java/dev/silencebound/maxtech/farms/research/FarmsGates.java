@@ -1,13 +1,16 @@
 package dev.silencebound.maxtech.farms.research;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
@@ -76,8 +79,47 @@ public final class FarmsGates {
     public static final FarmsGate CROP_ADVANCED = gate("crop_advanced");
     /** The sampler's scan speed upgrades I to III on planted crops and saplings, by tier - 1. */
     private static final FarmsGate[] PLANT_SCAN_SPEED = numbered("plant_scan_speed_", 1, 3);
+    /** Speed upgrades III to V on stall rows, by tier - 3. */
+    private static final FarmsGate[] ANIMAL_SPEED = numbered("animal_speed_", 3, CycleNumbers.SPEED_TIERS);
+    /** Batch upgrades I to IV on stall rows, by tier - 1. */
+    private static final FarmsGate[] ANIMAL_BATCH = numbered("animal_batch_", 1, CycleNumbers.BATCH_TIERS);
+    /** The Boost rate on stall rows. */
+    public static final FarmsGate ANIMAL_RATE_BOOST = gate("animal_rate_boost");
+    /** The Auto rate on stall rows. */
+    public static final FarmsGate ANIMAL_RATE_AUTO = gate("animal_rate_auto");
+    /** Nether animals, which need enriched medium. */
+    public static final FarmsGate ANIMAL_ENRICHED = gate("animal_enriched");
+    /** End animals, which need advanced medium. */
+    public static final FarmsGate ANIMAL_ADVANCED = gate("animal_advanced");
+    /** The tool cards in a stall row: {@code animal_card_<tool>}. */
+    private static final Map<ToolCardItem.Kind, FarmsGate> TOOL_CARDS = toolCards();
 
     private FarmsGates() {
+    }
+
+    private static Map<ToolCardItem.Kind, FarmsGate> toolCards() {
+        Map<ToolCardItem.Kind, FarmsGate> out = new EnumMap<>(ToolCardItem.Kind.class);
+        for (ToolCardItem.Kind kind : ToolCardItem.Kind.values()) {
+            out.put(kind, gate("animal_card_" + kind.id()));
+        }
+        return out;
+    }
+
+    /**
+     * The gate of a stall row upgrade card of {@code kind} at {@code tier} (the Animals tab's); null for speed I and II
+     * and for kinds a stall row does not take.
+     */
+    public static @Nullable FarmsGate ofAnimalCard(VatUpgradeItem.Kind kind, int tier) {
+        return switch (kind) {
+            case SPEED -> tier >= 3 && tier - 3 < ANIMAL_SPEED.length ? ANIMAL_SPEED[tier - 3] : null;
+            case BATCH -> tier >= 1 && tier <= ANIMAL_BATCH.length ? ANIMAL_BATCH[tier - 1] : null;
+            case PLAYER_KILL, SHRINK -> null;
+        };
+    }
+
+    /** The gate of the tool card {@code kind} in a stall row (the Animals tab's Products column). */
+    public static FarmsGate ofToolCard(ToolCardItem.Kind kind) {
+        return Objects.requireNonNull(TOOL_CARDS.get(kind));
     }
 
     /** The gate of culturing {@code danger} specimens; null for classes I and II, which need no research. */

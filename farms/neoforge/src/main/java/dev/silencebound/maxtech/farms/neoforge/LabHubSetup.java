@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.nutrient.CanisterFluidHandler;
 import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
@@ -77,6 +78,10 @@ final class LabHubSetup {
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, FarmsContent.MIXER_ENTITY.get(),
                 (mixer, side) -> mixer.fluidHandler());
         event.registerBlockEntity(ENDPOINT, FarmsContent.MIXER_ENTITY.get(), (mixer, side) -> mixer.energy());
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, StallContent.CONTROLLER_ENTITY.get(),
+                (row, side) -> row.fluidHandler());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, StallContent.CONTROLLER_ENTITY.get(),
+                (row, side) -> row.itemHandler());
         event.registerBlockEntity(Capabilities.Item.BLOCK, BioForgeContent.BIO_FORGE_ENTITY.get(),
                 (forge, side) -> forge.itemHandler(side));
         event.registerItem(Capabilities.Fluid.ITEM,

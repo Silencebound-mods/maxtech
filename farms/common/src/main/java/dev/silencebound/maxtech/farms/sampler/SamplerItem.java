@@ -34,6 +34,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -82,8 +83,8 @@ public class SamplerItem extends Item {
     /** Why a sample of {@code target} is refused, and the action bar message it shows, if any. */
     public enum Refusal {
         PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), BABY("baby"), NO_CHARGE("no_charge"), NO_VIAL(
-                "no_vial"), NOT_A_SPECIMEN(
-                        null), NO_MINERAL_UPGRADE("no_mineral_upgrade"), NO_BOTANY_UPGRADE("no_botany_upgrade");
+                "no_vial"), NOT_A_SPECIMEN(null), NO_MINERAL_UPGRADE("no_mineral_upgrade"), NO_BOTANY_UPGRADE(
+                        "no_botany_upgrade"), NO_HUSBANDRY_UPGRADE("no_husbandry_upgrade");
 
         private final @Nullable String key;
 
@@ -158,6 +159,10 @@ public class SamplerItem extends Item {
         }
         if (mob.isBaby()) {
             return Refusal.BABY;
+        }
+        // Animals belong in stalls, which take only ANIMAL specimens (owner 2026-12-10, FM6 item 3a).
+        if (Animals.isAnimal(target.getType()) && !SamplerUpgrades.hasHusbandry(sampler)) {
+            return Refusal.NO_HUSBANDRY_UPGRADE;
         }
         return costRefusal(player, sampler);
     }
@@ -425,9 +430,12 @@ public class SamplerItem extends Item {
      */
     public static Specimen specimenOf(LivingEntity target, boolean husbandry) {
         Specimen mob = specimenOf(target);
-        return husbandry && Animals.isAnimal(target.getType())
-                ? Specimen.fresh(SpecimenKind.ANIMAL, mob.target()).withSize(mob.width(), mob.height())
-                : mob;
+        if (!husbandry || !Animals.isAnimal(target.getType())) {
+            return mob;
+        }
+        Specimen animal = Specimen.fresh(SpecimenKind.ANIMAL, mob.target()).withSize(mob.width(), mob.height());
+        // A sheep keeps its wool's colour, so its stall shears that colour (owner 2026-12-10).
+        return target instanceof Sheep sheep ? animal.withColour(sheep.getColor()) : animal;
     }
 
     /** The specimen a sample of a mob of {@code type} gives. */

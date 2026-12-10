@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -26,7 +25,7 @@ public final class SoilRacks {
      * would load the chunk again.
      */
     static boolean isChunkLoaded(ServerLevel level, BlockPos pos) {
-        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+        return Racks.isChunkLoaded(level, pos);
     }
 
     /** A view of {@code level}'s cells for one scan; reuses one mutable position, so one scan at a time. */
@@ -113,13 +112,7 @@ public final class SoilRacks {
             return;
         }
         RackParts.refreshAround(level, pos);
-        int limit = RackScan.blockLimit(FarmsServerConfig.cropsMaxPlotsPerRack()) + 1;
-        LongArrayList controllers = RackScan.controllersNear(cells(level), pos.asLong(), limit,
+        Racks.markControllersNear(level, pos, cells(level), FarmsServerConfig.cropsMaxPlotsPerRack(),
                 FarmsServerConfig.cropsMaxAisleWidth());
-        for (int i = 0; i < controllers.size(); i++) {
-            if (level.getBlockEntity(BlockPos.of(controllers.getLong(i))) instanceof SoilRackControllerBlockEntity c) {
-                c.markRackDirty();
-            }
-        }
     }
 }

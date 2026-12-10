@@ -33,6 +33,8 @@
     "maxtech_farms:soil_tray",
     "maxtech_farms:soil_rack_controller",
     "maxtech_farms:rack_catwalk",
-    "maxtech_farms:rack_ladder"
+    "maxtech_farms:rack_ladder",
+    "maxtech_farms:stall",
+    "maxtech_farms:stall_row_controller"
   ]
 }
