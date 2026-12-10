@@ -61,6 +61,9 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
     /** The client's view of this stall (the renderer's animal and its measures); null on the server. */
     private @Nullable Object renderData;
     private @Nullable StallStatus shownStatus;
+    /** The cycle and its phase the row's panel last had from this stall (the phase as in the soil tray's look). */
+    private int shownCycle;
+    private long shownPhase = -1;
 
     public StallBlockEntity(BlockPos pos, BlockState state) {
         super(StallContent.STALL_ENTITY.get(), pos, state);
@@ -257,13 +260,22 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         ResourceLocation animal = data == null ? null : data.target();
         DyeColor colour = data == null ? null : data.colour();
         boolean sent = !Objects.equals(animal, shownAnimal) || colour != shownColour;
+        int cycle = 0;
+        long phase = -1;
+        if (status == StallStatus.RUNNING && nextRoll() >= 0 && hasPlant()) {
+            cycle = cycleTicks(isBoosting(), FarmsServerConfig.limitsMinCycleTicks());
+            phase = Math.floorMod(nextRoll(), (long) cycle);
+        }
         StallRowControllerBlockEntity row = rack();
-        if (row != null && (sent || status != shownStatus)) {
+        // The panel shows the animal, the status, the cycle and its phase: a roll that changes none leaves it be.
+        if (row != null && (sent || status != shownStatus || cycle != shownCycle || phase != shownPhase)) {
             row.hologramChanged();
         }
         shownAnimal = animal;
         shownColour = colour;
         shownStatus = status;
+        shownCycle = cycle;
+        shownPhase = phase;
         showLamp(server, status.lamp(), sent);
     }
 
