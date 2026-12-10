@@ -79,6 +79,8 @@ import org.jspecify.annotations.Nullable;
 public final class StallRowScreenGameTests {
     private static final ResourceLocation SMALL = MaxtechFarms.id("empty_7x5x4");
     private static final ResourceLocation FULL = MaxtechFarms.id("empty_42x4x27");
+    private static final BlockPos MIXED_NORMAL = new BlockPos(4, 1, 1);
+    private static final BlockPos MIXED_BIG = new BlockPos(6, 1, 1);
     private static final BlockPos CONTROLLER = new BlockPos(3, 1, 1);
     private static final int BOOST = RateMode.BOOST.ordinal();
     private static final int FULL_BUDGET = 1200;
@@ -105,6 +107,9 @@ public final class StallRowScreenGameTests {
             Map.entry("stall_row_menu_reach", new Test(StallRowScreenGameTests::editReach, SMALL, "", "")),
             Map.entry("stall_row_menu_two_players", new Test(StallRowScreenGameTests::twoPlayers, SMALL, "", "")),
             Map.entry("stall_row_menu_size_refusal", new Test(StallRowScreenGameTests::sizeRefusal, SMALL, "", "")),
+            Map.entry("stall_row_zone_size_refused", new Test(StallRowScreenGameTests::zoneSizeRefused, SMALL, "", "")),
+            Map.entry("stall_row_zone_size_mixed", new Test(StallRowScreenGameTests::zoneSizeMixed, SMALL, "", "")),
+            Map.entry("stall_row_zone_size_kept", new Test(StallRowScreenGameTests::zoneSizeKept, SMALL, "", "")),
             Map.entry("stall_row_menu_card_race", new Test(StallRowScreenGameTests::cardRace, SMALL, "", "")));
 
     private StallRowScreenGameTests() {
@@ -232,6 +237,84 @@ public final class StallRowScreenGameTests {
         helper.assertTrue(EntityType.COW.equals(row.plots().get(0).animalType()), "the cow is in");
         helper.assertTrue(menu.getCarried().isEmpty(), "and left the cursor");
         helper.succeed();
+    }
+
+    /** A zone of normal stalls refuses a horse and a sniffer: the item stays on the cursor, the zone stays empty. */
+    private static void zoneSizeRefused(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = row(helper, 2);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Small", range(0, 2)), player),
+                "made a zone with two normal stalls");
+        int zone = row.zones().zones().get(0).id();
+        for (EntityType<?> type : new EntityType<?>[]{EntityType.HORSE, EntityType.SNIFFER}) {
+            ItemStack stack = StallRowGameTests.animal(type, null);
+            menu.setCarried(stack);
+            helper.assertFalse(
+                    menu.edit(edit(menu, revision, RackEdit.Op.ZONE_SPECIMEN, zone, -1, "", new int[0]), player),
+                    "the zone refuses the " + type);
+            helper.assertTrue(menu.getCarried() == stack && stack.getCount() == 1, "the " + type + " stays held");
+            helper.assertTrue(row.zones().zones().get(0).specimen().isEmpty(), "the zone stays empty");
+        }
+        menu.setCarried(StallRowGameTests.animal(EntityType.COW, null));
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.ZONE_SPECIMEN, zone, -1, "", new int[0]), player),
+                "the zone takes a cow");
+        helper.succeed();
+    }
+
+    /** A zone over a normal and a big stall takes a horse and hands it to the big stall only. */
+    private static void zoneSizeMixed(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = mixedRow(helper);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Both", range(0, 2)), player),
+                "made a zone with both stalls");
+        int zone = row.zones().zones().get(0).id();
+        menu.setCarried(StallRowGameTests.animal(EntityType.HORSE, null));
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.ZONE_SPECIMEN, zone, -1, "", new int[0]), player),
+                "the zone takes a horse, one of its stalls being big");
+        helper.assertTrue(menu.getCarried().isEmpty(), "from the cursor");
+        StallBlockEntity normal = StallRowGameTests.stall(helper, MIXED_NORMAL);
+        StallBlockEntity big = StallRowGameTests.stall(helper, MIXED_BIG);
+        helper.assertTrue(EntityType.HORSE.equals(big.animalType()), "the big stall grows the horse");
+        helper.assertFalse(normal.hasPlant(), "the normal stall gets nothing");
+        helper.assertValueEqual(StallStatus.of(normal), StallStatus.EMPTY, "and shows no refusal");
+        helper.succeed();
+    }
+
+    /** The big stall of a zone breaks: the horse stays in the zone and the normal stall shows why it refuses it. */
+    private static void zoneSizeKept(GameTestHelper helper) {
+        StallRowControllerBlockEntity row = mixedRow(helper);
+        ServerPlayer player = RollGameTests.player(helper);
+        StallRowMenu menu = open(player, row);
+        int revision = row.shapeRevision();
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.CREATE_ZONE, 0, -1, "Both", range(0, 2)), player),
+                "made a zone with both stalls");
+        int zone = row.zones().zones().get(0).id();
+        menu.setCarried(StallRowGameTests.animal(EntityType.HORSE, null));
+        helper.assertTrue(menu.edit(edit(menu, revision, RackEdit.Op.ZONE_SPECIMEN, zone, -1, "", new int[0]), player),
+                "the zone takes a horse");
+        helper.getLevel().destroyBlock(helper.absolutePos(MIXED_BIG), false);
+        // The row looks again on the next ask, as the lab's pass does.
+        helper.assertValueEqual(row.result(), RackScan.Result.FORMED, "the row is still formed");
+        StallBlockEntity normal = StallRowGameTests.stall(helper, MIXED_NORMAL);
+        helper.assertTrue(row.zones().zones().get(0).specimen().getItem() instanceof SpecimenItem,
+                "the horse stays in the zone");
+        helper.assertTrue(EntityType.HORSE.equals(normal.animalType()), "the normal stall holds it again");
+        helper.assertValueEqual(StallStatus.of(normal), StallStatus.NEEDS_BIG_STALL, "and shows why it refuses");
+        helper.succeed();
+    }
+
+    /** A normal stall at {@link #MIXED_NORMAL}, a big one at {@link #MIXED_BIG}, the controller beside. */
+    private static StallRowControllerBlockEntity mixedRow(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, StallContent.CONTROLLER.get());
+        StallRowGameTests.place(helper, MIXED_NORMAL);
+        StallRowGameTests.placeBig(helper, MIXED_BIG);
+        StallRowControllerBlockEntity row = StallRowGameTests.controller(helper, CONTROLLER);
+        helper.assertValueEqual(row.plots().size(), 2, "both stalls joined");
+        return row;
     }
 
     /** 64 stalls: one edit makes a zone with 32, one more paints 32, refused edits change nothing. */

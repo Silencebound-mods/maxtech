@@ -371,7 +371,10 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
             case ZONE_RATE -> changed = rate != null && rack.mayChooseRate(rate) && zones.setRate(edit.zone(), rate);
             case ZONE_SPECIMEN -> {
                 RackZones.Zone zone = zones.zone(edit.zone());
-                ItemStack next = zone == null ? null : swapWithCarried(sender, zone.specimen(), this::acceptsSpecimen);
+                ItemStack next = zone == null
+                        ? null
+                        : swapWithCarried(sender, zone.specimen(),
+                                stack -> acceptsSpecimen(stack) && rack.zoneTakes(zone.id(), stack));
                 if (zone != null && next != null) {
                     zones.swapSpecimen(zone.id(), next);
                     changed = true;
