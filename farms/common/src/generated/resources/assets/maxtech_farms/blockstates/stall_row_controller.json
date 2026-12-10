@@ -1,16 +1,33 @@
 {
-  "variants": {
-    "lamp=full": {
-      "model": "maxtech_farms:block/stall_row_controller"
+  "multipart": [
+    {
+      "apply": {
+        "model": "maxtech_farms:block/stall_row_controller"
+      }
     },
-    "lamp=idle": {
-      "model": "maxtech_farms:block/stall_row_controller"
+    {
+      "apply": {
+        "model": "maxtech_farms:block/stall_row_controller_lamp_run"
+      },
+      "when": {
+        "lamp": "run"
+      }
     },
-    "lamp=off": {
-      "model": "maxtech_farms:block/stall_row_controller"
+    {
+      "apply": {
+        "model": "maxtech_farms:block/stall_row_controller_lamp_idle"
+      },
+      "when": {
+        "lamp": "idle"
+      }
     },
-    "lamp=run": {
-      "model": "maxtech_farms:block/stall_row_controller"
+    {
+      "apply": {
+        "model": "maxtech_farms:block/stall_row_controller_lamp_full"
+      },
+      "when": {
+        "lamp": "full"
+      }
     }
-  }
+  ]
 }

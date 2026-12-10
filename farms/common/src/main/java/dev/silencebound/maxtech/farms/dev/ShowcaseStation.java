@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -41,6 +41,7 @@ public enum ShowcaseStation {
             case RESEARCH -> "Research";
             case MINERALS -> "Minerals research";
             case CROPS -> "Crops research";
+            case ANIMALS -> "Animals";
         };
     }
 
@@ -56,6 +57,7 @@ public enum ShowcaseStation {
             case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
             case MINERALS -> List.of("Mineral vats earn", "Minerals points;", "bench: Minerals");
             case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
+            case ANIMALS -> List.of("Stall row: live", "animals idle;", "tool cards in");
         };
     }
 
@@ -85,6 +87,10 @@ public enum ShowcaseStation {
                     + " shelves, carrots, nether wart and a birch sapling on the upper ones, a chest with a zone tool"
                     + " bound to the rack, and an experiment bench. The wart waits for the Crops tab's Containment II;"
                     + " the other plots earn Crops points and count towards the tab's rows.";
+            case ANIMALS -> "A lab on advanced medium with a stall row: two rows of five stalls across an aisle and a"
+                    + " controller at the row's end, holding a cow, a red sheep, a chicken and a horse in the front row"
+                    + " and a white sheep, a pig, a goat and a mooshroom in the back row, an empty stall at each end,"
+                    + " and the five tool cards in the controller. Clients draw each animal live, idling in its stall.";
         };
     }
 

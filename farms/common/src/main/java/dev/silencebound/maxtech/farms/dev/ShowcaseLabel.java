@@ -60,7 +60,14 @@ enum ShowcaseLabel {
                     "Lower shelf,", "back row"), CROPS_TOP_FRONT("Top shelf", "Own plants:", "carrots, wart",
                             "(wart: Cont. II)"), CROPS_TOP_BACK("Top shelf", "Birch sapling;", "paint the rest",
                                     "with the tool"), CROPS_TOOL("Chest", "Zone tool,", "bound to",
-                                            "the rack"), CROPS_BENCH("Experiment bench", "Research tab:", "Crops");
+                                            "the rack"), CROPS_BENCH("Experiment bench", "Research tab:", "Crops"),
+
+    ANIMALS_HUB("Lab hub", "Advanced", "medium for", "every stall"), ANIMALS_CONTROLLER("Row controller", "Tool cards",
+            "are inside;", "use it"), ANIMALS_COW("Cow", "Scaled down", "to fit the", "stall"), ANIMALS_SHEEP(
+                    "Red sheep", "Keeps its", "wool colour"), ANIMALS_CHICKEN("Chicken", "Small animals", "keep their",
+                            "size"), ANIMALS_HORSE("Horse", "The biggest", "scale-down"), ANIMALS_BACK("Back row",
+                                    "White sheep,", "pig, goat,",
+                                    "mooshroom"), ANIMALS_CHEST("Chest", "Empty buckets,", "bottles", "and bowls");
 
     private final List<String> lines;
 

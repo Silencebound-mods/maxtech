@@ -1,32 +1,122 @@
 {
   "variants": {
-    "facing=east,half=lower": {
-      "model": "maxtech_farms:block/stall",
+    "facing=east,half=lower,lamp=full": {
+      "model": "maxtech_farms:block/stall_lower_full",
       "y": 90
     },
-    "facing=east,half=upper": {
+    "facing=east,half=lower,lamp=idle": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 90
+    },
+    "facing=east,half=lower,lamp=off": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 90
+    },
+    "facing=east,half=lower,lamp=run": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 90
+    },
+    "facing=east,half=upper,lamp=full": {
       "model": "maxtech_farms:block/stall_roof",
       "y": 90
     },
-    "facing=north,half=lower": {
-      "model": "maxtech_farms:block/stall"
+    "facing=east,half=upper,lamp=idle": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
     },
-    "facing=north,half=upper": {
+    "facing=east,half=upper,lamp=off": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "facing=east,half=upper,lamp=run": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 90
+    },
+    "facing=north,half=lower,lamp=full": {
+      "model": "maxtech_farms:block/stall_lower_full"
+    },
+    "facing=north,half=lower,lamp=idle": {
+      "model": "maxtech_farms:block/stall_lower_idle"
+    },
+    "facing=north,half=lower,lamp=off": {
+      "model": "maxtech_farms:block/stall_lower"
+    },
+    "facing=north,half=lower,lamp=run": {
+      "model": "maxtech_farms:block/stall_lower_run"
+    },
+    "facing=north,half=upper,lamp=full": {
       "model": "maxtech_farms:block/stall_roof"
     },
-    "facing=south,half=lower": {
-      "model": "maxtech_farms:block/stall",
+    "facing=north,half=upper,lamp=idle": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "facing=north,half=upper,lamp=off": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "facing=north,half=upper,lamp=run": {
+      "model": "maxtech_farms:block/stall_roof"
+    },
+    "facing=south,half=lower,lamp=full": {
+      "model": "maxtech_farms:block/stall_lower_full",
       "y": 180
     },
-    "facing=south,half=upper": {
+    "facing=south,half=lower,lamp=idle": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 180
+    },
+    "facing=south,half=lower,lamp=off": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 180
+    },
+    "facing=south,half=lower,lamp=run": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 180
+    },
+    "facing=south,half=upper,lamp=full": {
       "model": "maxtech_farms:block/stall_roof",
       "y": 180
     },
-    "facing=west,half=lower": {
-      "model": "maxtech_farms:block/stall",
+    "facing=south,half=upper,lamp=idle": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "facing=south,half=upper,lamp=off": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "facing=south,half=upper,lamp=run": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 180
+    },
+    "facing=west,half=lower,lamp=full": {
+      "model": "maxtech_farms:block/stall_lower_full",
       "y": 270
     },
-    "facing=west,half=upper": {
+    "facing=west,half=lower,lamp=idle": {
+      "model": "maxtech_farms:block/stall_lower_idle",
+      "y": 270
+    },
+    "facing=west,half=lower,lamp=off": {
+      "model": "maxtech_farms:block/stall_lower",
+      "y": 270
+    },
+    "facing=west,half=lower,lamp=run": {
+      "model": "maxtech_farms:block/stall_lower_run",
+      "y": 270
+    },
+    "facing=west,half=upper,lamp=full": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "facing=west,half=upper,lamp=idle": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "facing=west,half=upper,lamp=off": {
+      "model": "maxtech_farms:block/stall_roof",
+      "y": 270
+    },
+    "facing=west,half=upper,lamp=run": {
       "model": "maxtech_farms:block/stall_roof",
       "y": 270
     }

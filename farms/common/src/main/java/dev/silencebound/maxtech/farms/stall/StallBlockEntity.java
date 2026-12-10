@@ -47,6 +47,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEntity> {
     private static final String ANIMAL = "animal";
+    private static final String COLOUR = "colour";
 
     /** The animal of the specimen, looked up when the specimen changes; null without one or for an unknown id. */
     private @Nullable EntityType<?> animalType;
@@ -54,8 +55,11 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
     /** The animal the loot rolls for, made once per specimen and never added to the level. */
     private @Nullable Entity rollEntity;
     private MediumTier tier = MediumTier.BASIC;
-    /** What clients draw: the animal's id; the live render is FM6 item 3b. */
+    /** What clients draw: the animal's id and a sheep's wool colour (the live render, FM6 item 3b). */
     private @Nullable ResourceLocation shownAnimal;
+    private @Nullable DyeColor shownColour;
+    /** The client's view of this stall (the renderer's animal and its measures); null on the server. */
+    private @Nullable Object renderData;
     private @Nullable StallStatus shownStatus;
     /** The cycle and its phase the row's panel last had from this stall (the phase as in the soil tray's look). */
     private int shownCycle;
@@ -254,7 +258,8 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         StallStatus status = StallStatus.of(this);
         Specimen data = SpecimenItem.data(plantSpecimen());
         ResourceLocation animal = data == null ? null : data.target();
-        boolean sent = !Objects.equals(animal, shownAnimal);
+        DyeColor colour = data == null ? null : data.colour();
+        boolean sent = !Objects.equals(animal, shownAnimal) || colour != shownColour;
         int cycle = 0;
         long phase = -1;
         if (status == StallStatus.RUNNING && nextRoll() >= 0 && hasPlant()) {
@@ -267,6 +272,7 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
             row.hologramChanged();
         }
         shownAnimal = animal;
+        shownColour = colour;
         shownStatus = status;
         shownCycle = cycle;
         shownPhase = phase;
@@ -278,7 +284,22 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         return shownAnimal;
     }
 
-    /** What a client draws: the animal; the stall's state stays on the server. */
+    /** A sheep's wool colour a client draws, from the last update; null for none. */
+    public @Nullable DyeColor shownColour() {
+        return shownColour;
+    }
+
+    /** The client renderer's data for this stall; null until it draws one. */
+    public @Nullable Object renderData() {
+        return renderData;
+    }
+
+    /** Sets the client renderer's data. */
+    public void setRenderData(@Nullable Object data) {
+        renderData = data;
+    }
+
+    /** What a client draws: the animal and its colour; the stall's state stays on the server. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
@@ -286,12 +307,17 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         if (animal != null) {
             tag.putString(ANIMAL, animal.toString());
         }
+        DyeColor colour = shownColour;
+        if (colour != null) {
+            tag.putString(COLOUR, colour.getSerializedName());
+        }
         return tag;
     }
 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         shownAnimal = tag.contains(ANIMAL) ? ResourceLocation.tryParse(tag.getString(ANIMAL)) : null;
+        shownColour = tag.contains(COLOUR) ? DyeColor.byName(tag.getString(COLOUR), null) : null;
     }
 
     @Override
