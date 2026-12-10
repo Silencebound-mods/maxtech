@@ -22,6 +22,22 @@ public final class RackView {
     private int[] states = new int[0];
     private int[] plants = new int[0];
     private List<RackSync.ZoneLine> zones = List.of();
+    private final RackStatus[] statuses;
+
+    /** A view of a soil rack's plots. */
+    public RackView() {
+        this(PlotStatus.values());
+    }
+
+    /** A view whose plots' states carry the ordinals of {@code statuses}, the values of the kind's status enum. */
+    public RackView(RackStatus[] statuses) {
+        this.statuses = statuses.clone();
+    }
+
+    /** Every status the kind's plots can have, in ordinal order. */
+    public RackStatus[] statuses() {
+        return statuses.clone();
+    }
 
     /** Takes in what the server sent; a change list for a shape the view does not have yet is ignored. */
     public void apply(RackSync sync) {
@@ -110,9 +126,10 @@ public final class RackView {
         return states[i];
     }
 
-    /** Plot {@code i}'s status. */
-    public PlotStatus status(int i) {
-        return PlotState.status(states[i]);
+    /** Plot {@code i}'s status; the kind's first for a value out of range. */
+    public RackStatus status(int i) {
+        int index = PlotState.statusIndex(states[i]);
+        return statuses[index < statuses.length ? index : 0];
     }
 
     /** What plot {@code i} grows, as an item to draw; air for nothing. */
@@ -142,10 +159,10 @@ public final class RackView {
     }
 
     /** How many plots have {@code status}. */
-    public int count(PlotStatus status) {
+    public int count(RackStatus status) {
         int count = 0;
         for (int state : states) {
-            if (PlotState.status(state) == status) {
+            if (PlotState.statusIndex(state) == status.ordinal()) {
                 count++;
             }
         }
@@ -167,7 +184,7 @@ public final class RackView {
     public int runningOn(int layer) {
         int count = 0;
         for (int i = 0; i < layers.length; i++) {
-            if (layers[i] == layer && PlotState.status(states[i]) == PlotStatus.RUNNING) {
+            if (layers[i] == layer && status(i).isRunning()) {
                 count++;
             }
         }
@@ -187,8 +204,8 @@ public final class RackView {
 
     /** Whether plot {@code i} needs the player: it holds a plant and is not running. */
     public boolean needsAttention(int i) {
-        PlotStatus status = status(i);
-        return status != PlotStatus.RUNNING && (status != PlotStatus.EMPTY || PlotState.zone(states[i]) != 0);
+        RackStatus status = status(i);
+        return !status.isRunning() && (!status.isEmpty() || PlotState.zone(states[i]) != 0);
     }
 
     /** The plot at offset ({@code x}, {@code y}, {@code z}) from the controller, or -1. */

@@ -26,12 +26,12 @@ import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The zone tool (FM5 item 3d, mockup C3): paints soil rack plots into zones in the world. Sneak-use on a rack
- * controller binds it to that rack; sneak-use anywhere else steps through the rack's zones and then the eraser; plain
- * use on a tray puts it in the chosen zone, or takes it out when it is in that zone already, and holding use sweeps
- * across more trays, each touched once, painting or erasing as the first one decided. Everything goes through the
- * controller's zone api on the server: a plot outside the bound rack, a tool of another dimension or a plot out of
- * reach is refused. The binding is the stack's {@link ZoneToolBinding}. Server logic on the server thread only.
+ * The zone tool (FM5 item 3d, mockup C3): paints soil rack and stall row plots into zones in the world. Sneak-use on a
+ * rack or row controller binds it to that rack; sneak-use anywhere else steps through the rack's zones and then the
+ * eraser; plain use on a tray puts it in the chosen zone, or takes it out when it is in that zone already, and holding
+ * use sweeps across more trays, each touched once, painting or erasing as the first one decided. Everything goes
+ * through the controller's zone api on the server: a plot outside the bound rack, a tool of another dimension or a plot
+ * out of reach is refused. The binding is the stack's {@link ZoneToolBinding}. Server logic on the server thread only.
  */
 public class ZoneToolItem extends Item {
     public static final String UNBOUND_KEY = "message.maxtech_farms.zone_tool.unbound";
@@ -98,7 +98,7 @@ public class ZoneToolItem extends Item {
         Player player = context.getPlayer();
         Level level = context.getLevel();
         if (player == null || !player.isSecondaryUseActive()
-                || !(level.getBlockEntity(context.getClickedPos()) instanceof SoilRackControllerBlockEntity rack)) {
+                || !(level.getBlockEntity(context.getClickedPos()) instanceof RackController<?> rack)) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer server) {
@@ -163,12 +163,12 @@ public class ZoneToolItem extends Item {
             return;
         }
         BlockState state = player.level().getBlockState(block.getBlockPos());
-        if (!(state.getBlock() instanceof SoilTrayBlock)) {
+        if (!(state.getBlock() instanceof RackPlotBlock plotBlock)) {
             return;
         }
         Sweep sweep = SWEEPS.computeIfAbsent(player, key -> new Sweep());
         // Either half of a unit is its plot.
-        String refusal = refusalKey(touch(player, tool, SoilTrayBlock.plotPos(state, block.getBlockPos()), sweep));
+        String refusal = refusalKey(touch(player, tool, plotBlock.plotPosOf(state, block.getBlockPos()), sweep));
         if (refusal != null && !sweep.refused) {
             sweep.refused = true;
             player.displayClientMessage(Component.translatable(refusal), true);
@@ -199,7 +199,7 @@ public class ZoneToolItem extends Item {
         if (binding == null) {
             return Result.UNBOUND;
         }
-        SoilRackControllerBlockEntity rack = rackOf(player, binding);
+        RackController<?> rack = rackOf(player, binding);
         if (rack == null) {
             return Result.LOST;
         }
@@ -229,19 +229,20 @@ public class ZoneToolItem extends Item {
         return rack.assignZone(pos, binding.zone()) ? Result.PAINTED : Result.UNCHANGED;
     }
 
-    private static @Nullable SoilRackControllerBlockEntity rackOf(ServerPlayer player, ZoneToolBinding binding) {
+    private static @Nullable RackController<?> rackOf(ServerPlayer player, ZoneToolBinding binding) {
         if (!(player.level() instanceof ServerLevel level) || !level.dimension().equals(binding.dimension())
                 || !level.isLoaded(binding.controller())) {
             return null;
         }
-        return level.getBlockEntity(binding.controller()) instanceof SoilRackControllerBlockEntity rack
-                && rack.isFormed() ? rack : null;
+        return level.getBlockEntity(binding.controller()) instanceof RackController<?> rack && rack.isFormed()
+                ? rack
+                : null;
     }
 
     // ---- binding and choosing the zone
 
     /** Binds {@code tool} to {@code rack}, on its first zone, or the eraser while it has none. */
-    public static void bind(ServerPlayer player, ItemStack tool, SoilRackControllerBlockEntity rack) {
+    public static void bind(ServerPlayer player, ItemStack tool, RackController<?> rack) {
         List<RackZones.Zone> zones = rack.zones().zones();
         ZoneToolBinding binding = new ZoneToolBinding(player.level().dimension(), rack.getBlockPos(),
                 zones.isEmpty() ? RackZones.NONE : zones.get(0).id(), zones.isEmpty() ? "" : zones.get(0).name());
@@ -258,7 +259,7 @@ public class ZoneToolItem extends Item {
             player.displayClientMessage(Component.translatable(UNBOUND_KEY), true);
             return;
         }
-        SoilRackControllerBlockEntity rack = rackOf(player, binding);
+        RackController<?> rack = rackOf(player, binding);
         if (rack == null) {
             player.displayClientMessage(Component.translatable(LOST_KEY), true);
             return;

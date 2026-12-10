@@ -104,7 +104,7 @@ public final class StallRowControllerBlock extends Block implements EntityBlock 
                 return InteractionResult.SUCCESS;
             }
         }
-        player.displayClientMessage(controller.statusLine(), true);
+        StallRows.open(level, pos, hit.getDirection(), player);
         return InteractionResult.SUCCESS;
     }
 

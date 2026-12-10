@@ -4,8 +4,13 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.Racks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The level's side of a stall row's {@link RackScan}: a stall's lower half is a plot cell, its roof the plot's frame
@@ -43,5 +48,54 @@ public final class StallRows {
         }
         Racks.markControllersNear(level, pos, cells(level), FarmsServerConfig.animalsMaxStallsPerRow(),
                 FarmsServerConfig.animalsMaxAisleWidth(), true);
+    }
+
+    /** How far into the row {@link #stallBehind} looks for a stall. */
+    public static final int BEHIND_REACH = 8;
+
+    /**
+     * The stall behind the row block at {@code clicked} that a player used on face {@code face} (A4, as the soil rack):
+     * the stall itself for either half; else the first stall of a formed row found stepping from the block away from
+     * the player (against {@code face}) up to {@link #BEHIND_REACH} blocks, so the controller's side opens the stall
+     * beside it. Null when there is none. Reads loaded block entities only. Server thread.
+     */
+    public static @Nullable StallBlockEntity stallBehind(Level level, BlockPos clicked, Direction face) {
+        if (level.getBlockEntity(
+                StallBlock.stallPos(level.getBlockState(clicked), clicked)) instanceof StallBlockEntity stall) {
+            return stall;
+        }
+        BlockPos.MutableBlockPos at = clicked.mutable();
+        for (int i = 1; i <= BEHIND_REACH; i++) {
+            at.move(face.getOpposite());
+            if (level.isLoaded(at) && level.getBlockEntity(at) instanceof StallBlockEntity stall
+                    && stall.rack() != null) {
+                return stall;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A player used a row block with an empty hand: opens the row's screen on the stall behind it, or the controller's
+     * on its overview when there is none behind it; shows the status in the action bar when the block is in no formed
+     * row. Server thread.
+     */
+    static void open(Level level, BlockPos clicked, Direction face, Player player) {
+        if (!(player instanceof ServerPlayer server)) {
+            return;
+        }
+        StallBlockEntity stall = stallBehind(level, clicked, face);
+        StallRowControllerBlockEntity row = stall == null ? null : stall.rack();
+        if (row == null && level.getBlockEntity(clicked) instanceof StallRowControllerBlockEntity controller) {
+            row = controller;
+            stall = null;
+        }
+        if (row != null && (stall == null || row.isFormed())) {
+            StallRowMenu.open(server, row, stall, clicked);
+        } else if (stall != null) {
+            player.displayClientMessage(stall.statusLine(), true);
+        } else {
+            player.displayClientMessage(Component.translatable(StallStatus.NO_ROW.translationKey()), true);
+        }
     }
 }

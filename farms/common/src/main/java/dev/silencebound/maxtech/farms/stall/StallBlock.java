@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.stall;
 
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.rack.PlotLamp;
+import dev.silencebound.maxtech.farms.rack.RackPlotBlock;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -47,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * stall's own, sneaking with an empty hand takes it out, and an empty hand shows the stall's status in the action bar.
  * The models are placeholders until FM6 item 3b.
  */
-public final class StallBlock extends Block implements EntityBlock {
+public final class StallBlock extends Block implements EntityBlock, RackPlotBlock {
     /** Lang key of the action bar line for a specimen that is not an animal. */
     public static final String REFUSED_KEY = "message.maxtech_farms.stall.refused";
     private static final MapCodec<StallBlock> CODEC = simpleCodec(StallBlock::new);
@@ -79,6 +80,11 @@ public final class StallBlock extends Block implements EntityBlock {
     /** The stall's position for a block of a stall at {@code pos}: itself, or the half below a roof. */
     public static BlockPos stallPos(BlockState state, BlockPos pos) {
         return state.getBlock() instanceof StallBlock && !isLower(state) ? pos.below() : pos;
+    }
+
+    @Override
+    public BlockPos plotPosOf(BlockState state, BlockPos pos) {
+        return stallPos(state, pos);
     }
 
     @Override
@@ -175,7 +181,7 @@ public final class StallBlock extends Block implements EntityBlock {
             player.setItemInHand(InteractionHand.MAIN_HAND, stall.take());
             return InteractionResult.SUCCESS;
         }
-        player.displayClientMessage(stall.statusLine(), true);
+        StallRows.open(level, pos, hit.getDirection(), player);
         return InteractionResult.SUCCESS;
     }
 
