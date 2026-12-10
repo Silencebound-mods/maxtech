@@ -260,6 +260,38 @@
     {
       "faces": {
         "down": {
+          "texture": "#hay"
+        },
+        "east": {
+          "texture": "#hay"
+        },
+        "north": {
+          "texture": "#hay"
+        },
+        "south": {
+          "texture": "#hay"
+        },
+        "up": {
+          "texture": "#hay"
+        },
+        "west": {
+          "texture": "#hay"
+        }
+      },
+      "from": [
+        1,
+        1,
+        2
+      ],
+      "to": [
+        15,
+        2,
+        15
+      ]
+    },
+    {
+      "faces": {
+        "down": {
           "texture": "#casing"
         },
         "east": {

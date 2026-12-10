@@ -61,8 +61,7 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape LOWER = Shapes.or(Block.box(0, 0, 0, 16, StallLook.FLOOR, 16), Block.box(
             StallLook.WALL, StallLook.FLOOR, 0, 16 - StallLook.WALL, StallLook.GATE_TOP, StallLook.GATE_RAIL_DEPTH));
-    private static final VoxelShape UPPER = Block.box(0, StallLook.BEAM_BOTTOM, 0, 16, StallLook.BEAM_TOP,
-            StallLook.BEAM_DEPTH);
+    private static final VoxelShape UPPER = Block.box(0, StallLook.ROOF_BOTTOM, 0, 16, 16, 16);
 
     public StallBlock(Properties properties) {
         super(properties);
@@ -140,7 +139,10 @@ public final class StallBlock extends Block implements EntityBlock, RackPlotBloc
         return Shapes.block();
     }
 
-    /** The floor and the gate stop a player in the lower half, the beam in the upper; the animal's room stays open. */
+    /**
+     * The floor and the gate stop a player in the lower half, the roof panel in the upper; the animal's room stays
+     * open.
+     */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
             CollisionContext context) {

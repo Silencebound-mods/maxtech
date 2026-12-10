@@ -81,11 +81,26 @@ class StallModelTest {
         for (JsonElement element : model("stall_roof").getAsJsonArray("elements")) {
             double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
             double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
-            if (to[1] - from[1] > 1 && to[0] - from[0] == 16) {
+            if (to[1] - from[1] > 1 && to[0] - from[0] == 16 && to[2] - from[2] == 16) {
                 slabBottom = Math.min(slabBottom, from[1]);
+                assertEquals(16, to[1], "the panel reaches the block's top");
             }
         }
-        assertEquals(StallLook.BEAM_BOTTOM, slabBottom, "the beam starts at the upper shape's bottom");
+        assertEquals(StallLook.ROOF_BOTTOM, slabBottom, "the panel starts at the upper shape's bottom");
+    }
+
+    @Test
+    void feetStandOnTheBedding() throws IOException {
+        boolean bedding = false;
+        for (JsonElement element : model("stall_lower").getAsJsonArray("elements")) {
+            JsonObject box = element.getAsJsonObject();
+            double[] to = vector(box.getAsJsonArray("to"));
+            if (to[1] == StallLook.FEET) {
+                bedding = true;
+                assertEquals("#hay", box.getAsJsonObject("faces").getAsJsonObject("up").get("texture").getAsString());
+            }
+        }
+        assertTrue(bedding, "a hay box tops out at the animal's feet");
     }
 
     @Test
@@ -105,20 +120,40 @@ class StallModelTest {
     }
 
     @Test
-    void frameIsSlimWithoutARoofPerCell() throws IOException {
+    void postsAreSlimAndEndUnderTheRoofPanel() throws IOException {
         for (String name : new String[]{"stall_lower", "stall_roof"}) {
             for (JsonElement element : model(name).getAsJsonArray("elements")) {
                 double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
                 double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
-                if (to[1] - from[1] > StallLook.FLOOR && to[1] - from[1] >= 4 && to[0] - from[0] == 16) {
-                    assertTrue(to[2] - from[2] <= StallLook.BEAM_DEPTH || to[1] - from[1] <= 1,
-                            name + " has a slab across the whole cell");
-                }
                 if (to[1] - from[1] > 8) {
                     assertEquals(StallLook.WALL, to[0] - from[0], name + " post width");
+                    if (name.equals("stall_roof")) {
+                        assertTrue(to[1] <= StallLook.ROOF_BOTTOM, "the post ends under the roof panel");
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    void roofPanelIsCasingWithAFrameRimOnTheAisleSide() throws IOException {
+        boolean rim = false;
+        for (JsonElement element : model("stall_roof").getAsJsonArray("elements")) {
+            JsonObject box = element.getAsJsonObject();
+            double[] from = vector(box.getAsJsonArray("from"));
+            double[] to = vector(box.getAsJsonArray("to"));
+            if (box.getAsJsonObject("faces").has("up") && to[0] - from[0] == 16 && to[2] - from[2] == 16) {
+                for (Map.Entry<String, JsonElement> face : box.getAsJsonObject("faces").entrySet()) {
+                    assertEquals("#casing", face.getValue().getAsJsonObject().get("texture").getAsString(),
+                            "the panel's " + face.getKey());
+                }
+            } else if (from[2] == 0 && to[0] - from[0] == 16 && to[1] == StallLook.ROOF_BOTTOM) {
+                rim = true;
+                assertEquals(StallLook.RIM_DROP, to[1] - from[1]);
+                assertEquals(StallLook.RIM_DEPTH, to[2]);
+            }
+        }
+        assertTrue(rim, "a frame rim hangs on the aisle (north) side");
     }
 
     @Test
@@ -161,11 +196,10 @@ class StallModelTest {
             double[] from = vector(element.getAsJsonObject().getAsJsonArray("from"));
             double[] to = vector(element.getAsJsonObject().getAsJsonArray("to"));
             floor |= from[1] == 0 && to[1] == StallLook.FLOOR;
-            roofSlab |= from[1] == 16 + StallLook.BEAM_BOTTOM && to[1] == 16 + StallLook.BEAM_TOP
-                    && to[0] - from[0] == 16;
+            roofSlab |= from[1] == 16 + StallLook.ROOF_BOTTOM && to[1] == 32 && to[0] - from[0] == 16;
         }
         assertTrue(floor, "the lower half's floor is in the item");
-        assertTrue(roofSlab, "the roof half's beam is 16 pixels higher");
+        assertTrue(roofSlab, "the roof half's panel is 16 pixels higher");
         double guiScale = item.getAsJsonObject("display").getAsJsonObject("gui").getAsJsonArray("scale").get(0)
                 .getAsDouble();
         assertTrue(guiScale < 0.5, "the gui slot shows both blocks");

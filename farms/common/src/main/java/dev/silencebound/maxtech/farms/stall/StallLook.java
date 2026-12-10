@@ -18,19 +18,28 @@ public final class StallLook {
     public static final float GATE_PANEL_TOP = 8F;
     public static final float GATE_TOP = 9.5F;
     public static final float GATE_RAIL_DEPTH = 2F;
-    /** The beam of the roof half along the row, on the open side: from {@code BEAM_BOTTOM} to {@code BEAM_TOP}. */
-    public static final float BEAM_BOTTOM = 13F;
-    public static final float BEAM_TOP = 15F;
-    public static final float BEAM_DEPTH = 4F;
+    /** The hay bedding on the floor, where the animal's feet stand. */
+    public static final float BEDDING = 1F;
+    /** The animal's feet, in pixels above the block's bottom. */
+    public static final float FEET = FLOOR + BEDDING;
+    /**
+     * The roof panel of the upper half (mockup R3), from {@code ROOF_BOTTOM} to the block's top, with a frame rim
+     * hanging {@code RIM_DROP} below it on the open side, {@code RIM_DEPTH} deep. The posts end under the panel.
+     */
+    public static final float ROOF_BOTTOM = 14F;
+    public static final float RIM_DROP = 2F;
+    public static final float RIM_DEPTH = 1.5F;
 
-    /** The longest an animal's length may be, in blocks: a little over the cell, its head over the gate. */
-    public static final float MAX_LENGTH = 1.15F;
+    /** The longest an animal may be, in blocks: its head behind the gate, its tail about a pixel past the back. */
+    public static final float MAX_LENGTH = 0.9F;
     /** The widest an animal may be, in blocks: the cell between the walls. */
     public static final float MAX_WIDTH = 0.9F;
     /** The tallest an animal may be, in blocks: from the floor to under the beam. */
     public static final float MAX_HEIGHT = 1.6F;
-    /** Where an animal's middle stands, in pixels from the open side: a little towards the front. */
-    public static final float SPOT = 7F;
+    /**
+     * Where an animal's front stands, in pixels from the open side: behind the gate's rail, so a head never pokes out.
+     */
+    public static final float FRONT = 2.5F;
 
     /** How far in front of the gate the hologram sign stands, in blocks, and its bottom's height above the block. */
     public static final float SIGN_FRONT = 0.08F;
@@ -41,6 +50,15 @@ public final class StallLook {
     public static final int SIGN_WIDTH_PIXELS = 64;
 
     private StallLook() {
+    }
+
+    /**
+     * Where the middle of an animal's model stands along the stall, in blocks from the cell's middle towards the back
+     * (positive), for a model {@code length} blocks long at {@code scale}: its front is {@link #FRONT} pixels from the
+     * open side.
+     */
+    public static float standZ(float scale, float length) {
+        return (FRONT - 8F) / 16F + scale * length / 2F;
     }
 
     /**

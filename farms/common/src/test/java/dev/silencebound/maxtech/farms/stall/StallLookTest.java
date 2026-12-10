@@ -29,21 +29,21 @@ class StallLookTest {
     @Test
     void mediumAnimalsStayNearLifeSize() {
         float pig = scale(10, 20, 16);
-        assertTrue(pig > 0.85F && pig < 1F, "pig " + pig);
+        assertTrue(pig > 0.65F && pig < 0.8F, "pig " + pig);
         assertFits(10, 20, 16, pig);
     }
 
     @Test
-    void cowComesToAboutThreeQuarters() {
+    void cowComesToAboutTwoThirds() {
         float cow = scale(12, 24, 26);
-        assertTrue(cow > 0.7F && cow < 0.8F, "cow " + cow);
+        assertTrue(cow > 0.55F && cow < 0.65F, "cow " + cow);
         assertFits(12, 24, 26, cow);
     }
 
     @Test
     void horseFitsTheCell() {
         float horse = scale(10, 34, 32);
-        assertTrue(horse > 0.45F && horse < 0.6F, "horse " + horse);
+        assertTrue(horse > 0.38F && horse < 0.5F, "horse " + horse);
         assertFits(10, 34, 32, horse);
     }
 
@@ -64,5 +64,20 @@ class StallLookTest {
         assertTrue(StallLook.MARKER_RISE * 16 < StallLook.GATE_TOP, "marker starts on the gate");
         assertTrue(StallLook.SIGN_WIDTH_PIXELS / 80F < 1F, "a sign fits its block's width");
         assertTrue(gateFront < 0.2F);
+    }
+
+    @Test
+    void feetStandOnTheBeddingAndTheHeadStaysBehindTheGate() {
+        assertEquals(2F, StallLook.FEET, "the floor plus the bedding");
+        for (float[] size : new float[][]{{8, 13, 18}, {10, 20, 16}, {12, 24, 26}, {10, 34, 32}}) {
+            float scale = scale(size[0], size[1], size[2]);
+            float length = size[1] * PIXEL;
+            float centre = StallLook.standZ(scale, length);
+            float frontPixels = (centre - scale * length / 2F) * 16F + 8F;
+            assertEquals(StallLook.FRONT, frontPixels, 1e-3, "the front stands behind the gate's rail");
+            assertTrue(frontPixels > StallLook.GATE_RAIL_DEPTH, "the head stays behind the gate");
+            float backPixels = (centre + scale * length / 2F) * 16F + 8F;
+            assertTrue(backPixels <= 16F + 1.5F, "the tail ends about at the back wall");
+        }
     }
 }

@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallCrowd;
+import dev.silencebound.maxtech.farms.stall.StallIdle;
 import dev.silencebound.maxtech.farms.stall.StallLook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -37,18 +38,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a stall's animal (mockup V1, FM6 item 3b): a client-only copy of the specimen's animal, made once per specimen
- * and never added to the level, standing in the stall facing the aisle, its head over the gate, scaled to the cell by
- * {@link StallLook#fit} (it may overlap the half walls a little) and idling: it sways a little and bobs. A sheep is
- * drawn in its specimen's colour. Stalls further than {@code stalls.animalDistance} draw nothing, and a row draws at
- * most {@code stalls.animalsPerRow} animals, the nearest ({@link StallCrowd}). Nothing is ticked and nothing allocates
- * per frame. Client render thread only.
+ * and never added to the level, standing in the stall facing the aisle, its front behind the gate, scaled to the cell
+ * by {@link StallLook#fit} (it may overlap the half walls a little) and idling: now and then it turns its head or
+ * lowers it ({@link StallIdle}); it never sways or bobs. A sheep is drawn in its specimen's colour. Stalls further than
+ * {@code stalls.animalDistance} draw nothing, and a row draws at most {@code stalls.animalsPerRow} animals, the nearest
+ * ({@link StallCrowd}). Nothing is ticked and nothing allocates per frame. Client render thread only.
  */
 final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
-    /** Where the animal's middle stands: the stall's middle across, a little towards the open side. */
-    private static final float SPOT_Z = (StallLook.SPOT - 8F) / 16F;
-    private static final float FLOOR = StallLook.FLOOR / 16F;
-    private static final float SWAY_DEGREES = 9F;
-    private static final float BOB = 0.025F;
+    /** The animal's feet stand on the hay bedding. */
+    private static final float FEET = StallLook.FEET / 16F;
     private static final int MIN_LIGHT = 10;
 
     private static long frame;
@@ -74,7 +72,9 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         float centreX;
         float centreZ;
         float floorY;
-        float phase;
+        int seed;
+        boolean pecking;
+        float spotZ;
     }
 
     @Override
@@ -109,21 +109,20 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         if (animal == null || view.failed) {
             return;
         }
-        float seconds = (level.getGameTime() + partialTick) / 20F;
-        float swing = (float) Math.sin(seconds * 0.9F + view.phase);
-        float bob = (float) Math.sin(seconds * 2.6F + view.phase * 1.7F) * BOB;
+        float time = level.getGameTime() + partialTick;
         animal.tickCount = (int) level.getGameTime();
+        idle(animal, time, view);
         int light = LightTexture.pack(Math.max(LightTexture.block(packedLight), MIN_LIGHT),
                 LightTexture.sky(packedLight));
         EntityRenderer<? super Entity> renderer = entities.getRenderer(animal);
         pose.pushPose();
         try {
             // The block's model turns clockwise by the facing's angle (north is the unturned open side).
-            pose.translate(0.5F, FLOOR + Math.abs(bob), 0.5F);
+            pose.translate(0.5F, FEET, 0.5F);
             pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
-            pose.translate(0F, 0F, SPOT_Z);
-            // The animal faces the aisle (north of the unturned stall), swaying a little about its middle.
-            pose.mulPose(Axis.YP.rotationDegrees(180F - swing * SWAY_DEGREES));
+            pose.translate(0F, 0F, view.spotZ);
+            // The animal faces the aisle (north of the unturned stall), its front behind the gate.
+            pose.mulPose(Axis.YP.rotationDegrees(180F));
             pose.scale(view.scale, view.scale, view.scale);
             pose.translate(-view.centreX, -view.floorY, -view.centreZ);
             renderer.render(animal, 0F, partialTick, pose, buffers, light);
@@ -135,12 +134,28 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         }
     }
 
+    /**
+     * Sets the copy's head for the stall's idle move ({@link StallIdle}): a turn or a lowered head, through the vanilla
+     * model's own head yaw and pitch, so every animal's model follows without any entity AI.
+     */
+    private static void idle(Entity animal, float time, View view) {
+        float yaw = StallIdle.headYaw(time, view.seed);
+        float pitch = StallIdle.headPitch(time, view.seed, view.pecking);
+        animal.setXRot(pitch);
+        animal.xRotO = pitch;
+        if (animal instanceof LivingEntity living) {
+            living.yHeadRot = living.yBodyRot + yaw;
+            living.yHeadRotO = living.yHeadRot;
+        }
+    }
+
     /** Makes the animal copy for {@code id}, measures its model and fits it to the stall. */
     private void made(View view, ResourceLocation id, @Nullable DyeColor colour, Level level, BlockPos pos) {
         view.id = id;
         view.colour = colour;
         view.failed = false;
-        view.phase = (pos.getX() * 31 + pos.getZ() * 17 + pos.getY()) % 64 * 0.1F;
+        view.seed = pos.getX() * 31 + pos.getZ() * 17 + pos.getY();
+        view.pecking = id.equals(BuiltInRegistries.ENTITY_TYPE.getKey(EntityType.CHICKEN));
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
         Entity animal = type == null ? null : type.create(level);
         view.animal = animal;
@@ -177,6 +192,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
             height = animal.getBbHeight();
         }
         view.scale = StallLook.fit(width, length, height);
+        view.spotZ = StallLook.standZ(view.scale, length);
     }
 
     @Override
