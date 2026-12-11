@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.farms.mineral;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.breeding.BreedingParent;
+import dev.silencebound.maxtech.farms.breeding.BridgeHold;
+import dev.silencebound.maxtech.farms.breeding.GeneBridges;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
@@ -94,7 +97,7 @@ import org.jspecify.annotations.Nullable;
  * faced the player who placed it ({@link #placedFacing}), north for a vat placed by no one. Server thread only, but for
  * the values a client draws.
  */
-public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned {
+public final class MineralVatBlockEntity extends BlockEntity implements LabSpecimen, Owned, BreedingParent {
     private static final String SHOWN = "shown";
     private static final String PANEL = "panel";
     private static final String DISPLAY = "display";
@@ -155,6 +158,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     private long nextRoll = -1;
     private long placedAt = -1;
     private OwnerRecord owner = OwnerRecord.UNOWNED;
+    /** The Gene Bridge that breeds from this vat now, if any; the vat pauses meanwhile. */
+    private final BridgeHold bridgeHold = new BridgeHold();
     private @Nullable LabNetwork lab;
     /** False once the block is removed or its chunk unloads. */
     private boolean alive = true;
@@ -220,6 +225,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     }
 
     /** The specimen in the vat, possibly empty; live, read only. */
+    @Override
     public ItemStack specimen() {
         return slots.stack(SPECIMEN);
     }
@@ -344,6 +350,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
             if (at instanceof ServerLevel) {
                 // The renderer shows the culture; only its mineral goes to clients.
                 at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+                GeneBridges.parentChanged(at, worldPosition);
             }
         }
         // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running one is kept otherwise.
@@ -414,7 +421,23 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return hasCulture() && refreshResearch(pass.level()) && (redstone.pulseRunning() || redstone.tryStartRun());
+        return !bridgeHold.held() && hasCulture() && refreshResearch(pass.level())
+                && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    @Override
+    public BridgeHold bridgeHold() {
+        return bridgeHold;
+    }
+
+    @Override
+    public void bridgeHoldChanged() {
+        changed();
+        // A bridge waiting for this vat (another bridge held it) looks again.
+        Level at = level;
+        if (at != null) {
+            GeneBridges.parentChanged(at, worldPosition);
+        }
     }
 
     /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
@@ -998,8 +1021,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
                 setChanged();
             }
             redstone.start(server, worldPosition);
-            // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab.
+            // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab, and a bridge beside it
+            // finds it.
             LabTubes.neighbourChanged(server, worldPosition);
+            GeneBridges.parentChanged(server, worldPosition);
         }
     }
 

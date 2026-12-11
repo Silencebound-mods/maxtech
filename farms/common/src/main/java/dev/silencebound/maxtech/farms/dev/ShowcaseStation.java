@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS, BREEDING;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -42,6 +42,7 @@ public enum ShowcaseStation {
             case MINERALS -> "Minerals research";
             case CROPS -> "Crops research";
             case ANIMALS -> "Animals";
+            case BREEDING -> "Breeding";
         };
     }
 
@@ -58,6 +59,7 @@ public enum ShowcaseStation {
             case MINERALS -> List.of("Mineral vats earn", "Minerals points;", "bench: Minerals");
             case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
             case ANIMALS -> List.of("Stalls earn Animals", "points; bench:", "Animals");
+            case BREEDING -> List.of("Gene Bridges", "between two vats;", "click for status");
         };
     }
 
@@ -93,6 +95,12 @@ public enum ShowcaseStation {
                     + " and the five tool cards in the controller, owned by the player who built it, and an experiment"
                     + " bench. Clients draw each animal live, idling in its stall. The stalls earn Animals points and"
                     + " count towards the tab's rows; tool cards the tab has not unlocked stay locked.";
+            case BREEDING ->
+                "A lab on basic medium owned by the player who built it: a Gene Bridge with gel between two"
+                        + " phosphorite vats of different values and traits, which pause while it breeds one offspring into"
+                        + " its output slot (an empty hand takes it out), a second bridge between a phosphorite and a"
+                        + " cinderite vat that refuses them, and a chest with a gel bucket and a gel canister (sneak-use"
+                        + " puts the canister into a bridge's canister slot).";
         };
     }
 

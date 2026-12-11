@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
@@ -129,6 +130,13 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER).define('T', LabTubes.TUBE.item().get())
                 .define('I', Tags.Items.INGOTS_IRON).define('R', Tags.Items.DUSTS_REDSTONE)
                 .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
+        // The bench's frame around a gel canister, with a tube to each parent's side and a diamond for the splice.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, BreedingContent.GENE_BRIDGE_ITEM.get()).pattern("GKG")
+                .pattern("TDT").pattern("IRI").define('G', Tags.Items.GLASS_BLOCKS)
+                .define('K', FarmsContent.CANISTER_SMALL.get()).define('T', LabTubes.TUBE.item().get())
+                .define('D', Tags.Items.GEMS_DIAMOND).define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_canister", has(FarmsContent.CANISTER_SMALL.get())).save(output);
         // Cheap, as iron bars and glass are: a ghast's vat takes 64 blocks; the cost is in the medium and the cards.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.VAT_CAGE_ITEM.get(), 4).pattern("NGN")
                 .pattern("G G").pattern("NGN").define('G', Tags.Items.GLASS_BLOCKS).define('N', Tags.Items.NUGGETS_IRON)

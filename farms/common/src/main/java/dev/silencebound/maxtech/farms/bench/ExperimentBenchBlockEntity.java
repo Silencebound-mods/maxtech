@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabMachine;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.research.ExperimentOption;
@@ -68,7 +69,7 @@ import org.slf4j.Logger;
  * for MU (the hub has no MU event), and sleeps with no timer while the bench is idle. The run, the slots and the
  * selection are saved, and travel on the dropped item, so a broken bench loses nothing. Server thread only.
  */
-public final class ExperimentBenchBlockEntity extends BlockEntity {
+public final class ExperimentBenchBlockEntity extends BlockEntity implements LabMachine {
     /** The input slots, {@code 0} to {@code INPUTS - 1}. */
     public static final int INPUTS = 4;
     /** The specimen slot. */
@@ -237,6 +238,7 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
     }
 
     /** {@code network} found the bench beside its tubes ({@code joined}) or no longer does. Called by the lab only. */
+    @Override
     public void setLab(LabNetwork network, boolean joined) {
         if (joined) {
             lab = network;
@@ -247,6 +249,7 @@ public final class ExperimentBenchBlockEntity extends BlockEntity {
     }
 
     /** The lab's hub, its tank or the config changed: a run that waits for them looks again. Called by the lab. */
+    @Override
     public void labChanged() {
         wakeIfWaiting();
     }

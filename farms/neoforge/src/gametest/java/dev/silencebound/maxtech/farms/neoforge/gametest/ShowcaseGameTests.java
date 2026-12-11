@@ -8,6 +8,9 @@ import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.dev.Showcase;
 import dev.silencebound.maxtech.farms.dev.ShowcaseCommand;
+import dev.silencebound.maxtech.farms.breeding.BridgeStatus;
+import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
 import dev.silencebound.maxtech.farms.dev.ShowcaseStation;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.research.FarmsResearch;
@@ -74,6 +77,7 @@ public final class ShowcaseGameTests {
     private static final String BENCH = "research_showcase_bench_owned";
     private static final String CROPS = "showcase_crops_station";
     private static final String ANIMALS = "showcase_animals_station";
+    private static final String BREEDING = "showcase_breeding_station";
 
     private ShowcaseGameTests() {
     }
@@ -92,6 +96,8 @@ public final class ShowcaseGameTests {
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(CROPS), () -> ShowcaseGameTests::cropsStation);
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(ANIMALS),
                 () -> ShowcaseGameTests::animalsStation);
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(BREEDING),
+                () -> ShowcaseGameTests::breedingStation);
     }
 
     @SubscribeEvent
@@ -99,7 +105,7 @@ public final class ShowcaseGameTests {
         // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
                 new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
-        for (String name : List.of(OWNED, BENCH, CROPS, ANIMALS)) {
+        for (String name : List.of(OWNED, BENCH, CROPS, ANIMALS, BREEDING)) {
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -165,6 +171,33 @@ public final class ShowcaseGameTests {
             helper.assertTrue(rack.lab().isPresent(), "the rack is on the lab");
             helper.assertValueEqual(PlotStatus.of(wheat), PlotStatus.RUNNING, "the wheat zone runs");
             helper.assertValueEqual(PlotStatus.of(wart), PlotStatus.NEEDS_RESEARCH, "the wart waits for research");
+        }).thenExecute(() -> {
+            level.getServer().getPlayerList().remove(player);
+            Showcase.clear(level, build.bounds());
+        }).thenSucceed();
+    }
+
+    /**
+     * The breeding station builds without warnings: its first bridge, owned by the player who built it, runs and holds
+     * the two phosphorite vats beside it; the second refuses phosphorite and cinderite.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void breedingStation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.BREEDING), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        GeneBridgeBlockEntity breeder = entity(helper, origin.offset(4, 0, 6), GeneBridgeBlockEntity.class);
+        GeneBridgeBlockEntity refusing = entity(helper, origin.offset(9, 0, 6), GeneBridgeBlockEntity.class);
+        helper.assertValueEqual(breeder.ownerRecord().owner(), player.getUUID(), "the player owns the bridge");
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(breeder.isRunning(), "the first bridge runs: " + breeder.status());
+            helper.assertTrue(entity(helper, origin.offset(3, 0, 6), MineralVatBlockEntity.class).bridgeHold().held(),
+                    "and holds its parents");
+            helper.assertValueEqual(refusing.status(), BridgeStatus.DIFFERENT_TARGETS,
+                    "the second refuses phosphorite and cinderite");
         }).thenExecute(() -> {
             level.getServer().getPlayerList().remove(player);
             Showcase.clear(level, build.bounds());

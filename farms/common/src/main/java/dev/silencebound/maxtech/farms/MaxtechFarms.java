@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.farms.material.MaterialWorldgen;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.lab.MobDrops;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.mixer.MixerMenu;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
@@ -61,6 +62,7 @@ public final class MaxtechFarms {
         AnimalContent.init();
         BoosterContent.init();
         StallContent.init();
+        BreedingContent.init();
         MaterialWorldgen.init();
         NutrientFluids.init();
         MixerRecipes.init();
