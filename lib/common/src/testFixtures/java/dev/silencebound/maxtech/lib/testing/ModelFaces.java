@@ -11,19 +11,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Reads block model JSON into {@link Faces.Face}s, in blocks (model pixels / 16). Parents and texture variables are
- * resolved within one resources folder (a mod's {@code src/generated/resources} or its merged resources output); a
- * parent outside it (vanilla's {@code block/cube_all}) ends the chain, so its elements and textures are not read. As in
- * the game, the first model in the chain with {@code elements} supplies all of them. A face's key is its resolved
- * texture, plus {@code tint<N>} when it has a tint index. Elements with a non-zero rotation are skipped and listed in
- * {@link Model#skipped()}.
+ * resolved within one resources folder (a mod's {@code src/generated/resources} or its merged resources output). A
+ * parent in another namespace (vanilla's {@code block/cube_all}, another mod's) that is not in the folder ends the
+ * chain, so its elements and textures are not read; a missing parent in the model's own namespace fails. As in the
+ * game, the first model in the chain with {@code elements} supplies all of them. A face's key is its resolved texture
+ * (an unqualified id gets {@code minecraft:}), plus {@code tint<N>} when it has a tint index of 0 or more. Elements
+ * with a non-zero rotation are skipped and listed in {@link Model#skipped()}.
  *
  * <p>
  * Test fixture; not api. Reads files on the calling thread.
@@ -38,15 +41,25 @@ public final class ModelFaces {
     public record Model(String id, List<Faces.Face> faces, List<String> skipped) {
     }
 
-    /** Reads {@code modelId} ({@code "maxtech_lib:block/foo"}) from {@code resources}. */
+    /**
+     * Reads {@code modelId} ({@code "maxtech_lib:block/foo"}) from {@code resources}.
+     *
+     * @throws IllegalStateException
+     *             when the model or a parent in its own namespace is not in {@code resources}
+     */
     public static Model read(Path resources, String modelId) {
         Map<String, String> textures = new HashMap<>();
         @Nullable
         JsonArray elements = null;
-        String current = modelId;
+        String current = qualified(modelId);
+        String namespace = current.substring(0, current.indexOf(':'));
         for (int depth = 0; depth < MAX_CHAIN; depth++) {
             Path file = file(resources, current);
             if (!Files.isRegularFile(file)) {
+                if (current.startsWith(namespace + ":")) {
+                    throw new IllegalStateException(
+                            "Model " + current + " (in the chain of " + modelId + ") is not in " + resources);
+                }
                 break;
             }
             JsonObject json = parse(file);
@@ -61,7 +74,7 @@ public final class ModelFaces {
             if (!json.has("parent")) {
                 break;
             }
-            current = json.get("parent").getAsString();
+            current = qualified(json.get("parent").getAsString());
         }
         List<Faces.Face> faces = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
@@ -94,22 +107,26 @@ public final class ModelFaces {
 
     /**
      * Checks every block model of {@code modId} in {@code resources} and fails with all overlaps of all models at once.
-     * Skipped rotated elements are printed, not failed.
+     * Each allow is scoped to one model by its id ({@link Faces#allow(String, String, String, String)}); one that
+     * matches no overlap fails too. Skipped rotated elements are printed, not failed.
      *
      * @throws AssertionError
-     *             when two faces of one model would z-fight
+     *             when two faces of one model would z-fight or an allow is stale
      */
     public static void assertNoOverlaps(Path resources, String modId, Faces.Allow... allowed) {
         List<String> failures = new ArrayList<>();
+        List<Faces.Allow> allows = List.of(allowed);
+        Set<Faces.Allow> used = new HashSet<>();
         for (String id : blockModels(resources, modId)) {
             Model model = read(resources, id);
             for (String skip : model.skipped()) {
                 System.out.println(id + ": not checked, " + skip);
             }
-            try {
-                Faces.assertNoOverlaps("model " + id, model.faces(), 1.0E-4, allowed);
-            } catch (AssertionError e) {
-                failures.add(e.getMessage());
+            failures.addAll(Faces.problems(id, model.faces(), 1.0E-4, allows, used));
+        }
+        for (Faces.Allow allow : allowed) {
+            if (!used.contains(allow)) {
+                failures.add(Faces.stale(allow));
             }
         }
         if (!failures.isEmpty()) {
@@ -140,15 +157,19 @@ public final class ModelFaces {
             }
             JsonObject face = entry.getValue().getAsJsonObject();
             String key = resolve(face.get("texture").getAsString(), textures);
-            if (face.has("tintindex")) {
-                key += " tint" + face.get("tintindex").getAsInt();
+            int tint = face.has("tintindex") ? face.get("tintindex").getAsInt() : -1;
+            if (tint >= 0) {
+                key += " tint" + tint;
             }
             faces.add(Faces.Face.ofBox(name + " " + facing.getName(), facing, from[0], from[1], from[2], to[0], to[1],
                     to[2], key));
         }
     }
 
-    /** Follows {@code #variable} references through the merged texture map; an unbound one stays as it is. */
+    /**
+     * Follows {@code #variable} references through the merged texture map; an unbound one stays as it is, a resolved id
+     * is qualified.
+     */
     private static String resolve(String texture, Map<String, String> textures) {
         String current = texture;
         for (int depth = 0; depth < MAX_CHAIN && current.startsWith("#"); depth++) {
@@ -158,7 +179,11 @@ public final class ModelFaces {
             }
             current = next;
         }
-        return current;
+        return current.startsWith("#") ? current : qualified(current);
+    }
+
+    private static String qualified(String id) {
+        return id.indexOf(':') < 0 ? "minecraft:" + id : id;
     }
 
     private static double[] vector(JsonArray array) {

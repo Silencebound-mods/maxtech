@@ -17,13 +17,14 @@ import org.jspecify.annotations.Nullable;
  * A {@link MultiBufferSource} that records what a renderer draws, for z-fighting checks with {@link Faces}. Positions
  * are recorded after the pose (the default {@code addVertex(Pose, ...)} transforms them), so a face lies where the
  * renderer puts it. Every four vertices of a {@link VertexFormat.Mode#QUADS} render type make a quad; an axis-aligned
- * rectangle becomes a {@link Faces.Face} facing the way its winding faces, and any other quad is counted in
- * {@link #ignored()}. Render types in other modes (lines) are not recorded.
+ * rectangle becomes a {@link Faces.Face} facing the way its winding faces, two-sided when the render type draws without
+ * backface culling ({@code cull[false]} in its state). Any other quad, and vertices left over after the last full quad,
+ * count in {@link #ignored()}. Render types in other modes (lines) are not recorded.
  *
  * <p>
- * A face's key is its render type, the first vertex's colour and its sprite: the {@link SpriteLookup}'s name for the
- * quad's UV centre, or without one the quad's UV rectangle (so two different sprites of one atlas differ, and so do two
- * regions of one sprite).
+ * A face's key is its sprite, named by the {@link SpriteLookup} at the quad's UV centre, and its first vertex's colour.
+ * {@link #withUvKeys()} is the fallback for a renderer whose sprites a test cannot name: the key is then the render
+ * type, the colour and the quad's UV rectangle, so two regions of one sprite count as different looks.
  *
  * <p>
  * Test fixture; not api. Not thread-safe.
@@ -34,21 +35,61 @@ public final class RecordingBuffers implements MultiBufferSource {
     private final Map<RenderType, Recorder> recorders = new LinkedHashMap<>();
     private final @Nullable SpriteLookup sprites;
 
-    /** Names the sprite a UV coordinate lies in, so faces key by sprite instead of UV rectangle. */
+    /** Names the sprite a UV coordinate lies in, so faces key by sprite. */
     @FunctionalInterface
     public interface SpriteLookup {
-        /** The sprite's name at {@code (u, v)}. */
+        /** The sprite's id at {@code (u, v)}. */
         String spriteAt(float u, float v);
+
+        /**
+         * A lookup over UV regions, the first containing region wins; a coordinate outside all of them names
+         * {@code "unknown sprite at (u, v)"}. For a real {@code TextureAtlasSprite}:
+         * {@code add(sprite.contents().name().toString(), sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1())}.
+         */
+        static Regions regions() {
+            return new Regions();
+        }
     }
 
-    /** Keys faces by UV rectangle. */
-    public RecordingBuffers() {
-        this.sprites = null;
+    /** A {@link SpriteLookup} over named UV regions. */
+    public static final class Regions implements SpriteLookup {
+        private final List<String> ids = new ArrayList<>();
+        private final List<float[]> bounds = new ArrayList<>();
+
+        private Regions() {
+        }
+
+        /** Adds the sprite {@code id} covering {@code [u0, u1] x [v0, v1]}. */
+        public Regions add(String id, float u0, float v0, float u1, float v1) {
+            ids.add(id);
+            bounds.add(new float[]{Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1)});
+            return this;
+        }
+
+        @Override
+        public String spriteAt(float u, float v) {
+            for (int i = 0; i < ids.size(); i++) {
+                float[] b = bounds.get(i);
+                if (u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3]) {
+                    return ids.get(i);
+                }
+            }
+            return String.format(Locale.ROOT, "unknown sprite at (%.4f, %.4f)", u, v);
+        }
     }
 
     /** Keys faces by the sprite {@code sprites} names. */
     public RecordingBuffers(SpriteLookup sprites) {
         this.sprites = sprites;
+    }
+
+    private RecordingBuffers() {
+        this.sprites = null;
+    }
+
+    /** The fallback without sprite names: keys faces by render type, colour and UV rectangle. */
+    public static RecordingBuffers withUvKeys() {
+        return new RecordingBuffers();
     }
 
     @Override
@@ -65,7 +106,10 @@ public final class RecordingBuffers implements MultiBufferSource {
         return faces;
     }
 
-    /** How many complete quads were not axis-aligned rectangles (rotated, sloped or degenerate). */
+    /**
+     * How many quads were not axis-aligned rectangles (rotated, sloped or degenerate), plus one per render type whose
+     * vertices did not end on a full quad.
+     */
     public int ignored() {
         int ignored = 0;
         for (Recorder recorder : recorders.values()) {
@@ -90,12 +134,15 @@ public final class RecordingBuffers implements MultiBufferSource {
     private final class Recorder implements VertexConsumer {
         private final RenderType type;
         private final boolean quads;
+        private final boolean twoSided;
         private final List<Vertex> vertices = new ArrayList<>();
         private @Nullable Vertex current;
 
         Recorder(RenderType type) {
             this.type = type;
             this.quads = type.mode() == VertexFormat.Mode.QUADS;
+            // The cull state is package-private; a composite type's name lists it as cull[true] or cull[false].
+            this.twoSided = type.toString().contains("cull[false]");
         }
 
         /** Adds this buffer's faces to {@code out} and returns how many quads it ignored. */
@@ -112,7 +159,7 @@ public final class RecordingBuffers implements MultiBufferSource {
                     out.add(face);
                 }
             }
-            return ignored;
+            return vertices.size() % 4 == 0 ? ignored : ignored + 1;
         }
 
         private Faces.@Nullable Face face(List<Vertex> quad, int index) {
@@ -158,8 +205,15 @@ public final class RecordingBuffers implements MultiBufferSource {
             Direction.Axis[] axes = {Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z};
             Direction facing = Direction.fromAxisAndDirection(axes[axis],
                     normal > 0 ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
-            return Faces.Face.ofBox(type + " quad " + index, facing, min[0], min[1], min[2], max[0], max[1], max[2],
-                    key(quad));
+            return Faces.Face.ofBox(name() + " quad " + index, facing, min[0], min[1], min[2], max[0], max[1], max[2],
+                    key(quad), twoSided);
+        }
+
+        /** The render type's own name, without the state a composite type's {@code toString} appends. */
+        private String name() {
+            String full = type.toString();
+            int colon = full.indexOf(':');
+            return full.startsWith("RenderType[") && colon > 0 ? full.substring("RenderType[".length(), colon) : full;
         }
 
         private String key(List<Vertex> quad) {
@@ -173,10 +227,13 @@ public final class RecordingBuffers implements MultiBufferSource {
                 maxU = Math.max(maxU, vertex.u);
                 maxV = Math.max(maxV, vertex.v);
             }
-            String sprite = sprites != null
-                    ? sprites.spriteAt((minU + maxU) / 2, (minV + maxV) / 2)
-                    : String.format(Locale.ROOT, "uv(%.4f, %.4f)-(%.4f, %.4f)", minU, minV, maxU, maxV);
-            return String.format(Locale.ROOT, "%s #%08x %s", type, quad.get(0).argb, sprite);
+            SpriteLookup lookup = sprites;
+            if (lookup != null) {
+                return String.format(Locale.ROOT, "%s #%08x", lookup.spriteAt((minU + maxU) / 2, (minV + maxV) / 2),
+                        quad.get(0).argb);
+            }
+            return String.format(Locale.ROOT, "%s #%08x uv(%.4f, %.4f)-(%.4f, %.4f)", type, quad.get(0).argb, minU,
+                    minV, maxU, maxV);
         }
 
         private static boolean flat(List<Vertex> quad, int axis) {

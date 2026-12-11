@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "body": "maxtech_lib:block/body"
+  },
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#body"}, "south": {"texture": "#body"}}},
+    {"from": [4, 4, 0], "to": [12, 12, 1], "faces": {"north": {"texture": "#plate"}}}
+  ]
+}

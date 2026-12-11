@@ -330,6 +330,9 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   one, and the bulk `addVertex(..11 args)` calls the setters, so a recorder sees posed positions. `RenderType.mode()`,
   `RenderType.toString()` is its name; `RenderType.solid()` works in a unit test. Vanilla's `FaceInfo` corner order
   makes `(v1 - v0) x (v2 - v0)` the face's outward normal (patched 21.1.268 sources, Lib `RecordingBuffersTest`).
+  A `RenderType`'s cull state (`CompositeState.cullState`) is package-private; a composite type's `toString()` is
+  `RenderType[name:CompositeState[[..., cull[false], ...]]]`, which `RecordingBuffers` reads (`entityCutoutNoCull`
+  shows `cull[false]`).
 
 # NeoForge APIs
 

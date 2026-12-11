@@ -68,32 +68,76 @@ class ModelFacesTest {
     }
 
     @Test
+    void untintedFacesAndUnqualifiedIdsKeyLikeTheGame() throws IOException {
+        model("block/plain",
+                """
+                        {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+                          "north": {"texture": "block/stone", "tintindex": -1}, "south": {"texture": "minecraft:block/stone"}}}]}
+                        """);
+        ModelFaces.Model model = ModelFaces.read(resources, "test:block/plain");
+        assertEquals("minecraft:block/stone", model.faces().get(0).key());
+        assertEquals("minecraft:block/stone", model.faces().get(1).key());
+    }
+
+    @Test
+    void aMissingParentInTheModelsOwnNamespaceFails() throws IOException {
+        model("block/orphan", """
+                {"parent": "test:block/gone", "elements": []}
+                """);
+        model("block/vanilla_child", """
+                {"parent": "block/cube_all", "textures": {"all": "test:block/a"}}
+                """);
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> ModelFaces.read(resources, "test:block/orphan"));
+        assertTrue(String.valueOf(error.getMessage()).contains("test:block/gone"), error.getMessage());
+        assertTrue(ModelFaces.read(resources, "test:block/vanilla_child").faces().isEmpty());
+    }
+
+    @Test
     void overlappingElementsFailTheFolderCheck() throws IOException {
         model("block/fight", """
                 {"textures": {"a": "test:a", "b": "test:b"}, "elements": [
                   {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#a"}}},
                   {"from": [4, 4, 0], "to": [12, 12, 2], "faces": {"north": {"texture": "#b"}}}]}
                 """);
+        model("block/quiet", """
+                {"textures": {"a": "test:a", "b": "test:b"}, "elements": [
+                  {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#a"}}}]}
+                """);
         AssertionError error = assertThrows(AssertionError.class, () -> ModelFaces.assertNoOverlaps(resources, "test"));
         String message = String.valueOf(error.getMessage());
-        assertTrue(message.contains("model test:block/fight"), message);
-        assertTrue(message.contains("north plane z=0.0000"), message);
+        assertTrue(message.contains("test:block/fight: 1 overlapping"), message);
+        assertTrue(message.contains("plane z=0.0000"), message);
         ModelFaces.assertNoOverlaps(resources, "test",
-                Faces.allow("element 0 north", "element 1 north", "a plate drawn on the body"));
+                Faces.allow("test:block/fight", "element 0 north", "element 1 north", "a plate drawn on the body"));
+        // The same allow scoped to another model neither covers this one nor matches anything there.
+        AssertionError misplaced = assertThrows(AssertionError.class, () -> ModelFaces.assertNoOverlaps(resources,
+                "test", Faces.allow("test:block/quiet", "element 0 north", "element 1 north", "plate")));
+        String misplacedMessage = String.valueOf(misplaced.getMessage());
+        assertTrue(misplacedMessage.contains("test:block/fight: 1 overlapping"), misplacedMessage);
+        assertTrue(misplacedMessage.contains("Stale allow(test:block/quiet"), misplacedMessage);
     }
 
     /**
-     * Lib's own block models, generated and hand-written. Lib draws its blocks from code today (facade, cable layer),
-     * so there are none yet; the check covers any that are added.
+     * Lib's own block models: common's generated and hand-written ones (none yet; Lib draws its facade and cable layer
+     * from code) and the GameTest models in lib/neoforge, which have no elements of their own. A planted model with an
+     * overlap must fail the same check, so the check is not empty.
      */
     @Test
     void libBlockModelsDoNotZFight() {
         // Tests run in build/test-work (maxtech.java).
         Path project = Path.of("").toAbsolutePath().resolve("../..").normalize();
-        for (String folder : List.of("src/generated/resources", "src/main/resources")) {
-            Path root = project.resolve(folder);
+        Path gametests = project.resolve("../neoforge/src/gametest/resources").normalize();
+        assertEquals(4, ModelFaces.blockModels(gametests, "maxtech_lib").size());
+        for (Path root : List.of(project.resolve("src/generated/resources"), project.resolve("src/main/resources"),
+                gametests)) {
             assertTrue(Files.isDirectory(root.resolve("assets/maxtech_lib")), root + " has no Lib assets");
             ModelFaces.assertNoOverlaps(root, "maxtech_lib");
         }
+        Path planted = project.resolve("src/test/models");
+        AssertionError error = assertThrows(AssertionError.class,
+                () -> ModelFaces.assertNoOverlaps(planted, "maxtech_lib"));
+        assertTrue(String.valueOf(error.getMessage()).contains("maxtech_lib:block/planted_overlap: 1 overlapping"),
+                error.getMessage());
     }
 }
