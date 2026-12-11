@@ -23,6 +23,8 @@ public enum BridgeStatus implements MenuStatus {
     NO_GEL(6, Tone.WARN),
     /** The hub has too little MU for the next step. */
     NO_POWER(7, Tone.WARN),
+    /** The bridge owner's team has not researched the Gene Bridge. */
+    NEEDS_RESEARCH(10, Tone.ERROR),
     /** Breeding. */
     RUNNING(8, Tone.OK);
 

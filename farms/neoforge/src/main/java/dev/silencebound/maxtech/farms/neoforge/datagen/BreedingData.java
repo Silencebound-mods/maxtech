@@ -130,6 +130,7 @@ final class BreedingData {
                 case NO_LAB -> "Not connected to a lab hub";
                 case NO_GEL -> "Needs nucleotide gel";
                 case NO_POWER -> "Not enough MU in the hub";
+                case NEEDS_RESEARCH -> "Gene Bridge not researched";
                 case RUNNING -> "Breeding";
             });
         }

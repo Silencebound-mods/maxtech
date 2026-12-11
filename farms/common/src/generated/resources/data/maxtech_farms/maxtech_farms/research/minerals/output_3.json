@@ -32,6 +32,7 @@
   "unlocks": [
     "maxtech_farms:mineral_batch_3",
     "maxtech_farms:mineral_batch_4",
-    "maxtech_farms:mineral_vitrium"
+    "maxtech_farms:mineral_vitrium",
+    "maxtech_farms:catalyst_3"
   ]
 }

@@ -16,6 +16,8 @@
   "tier": 2,
   "unlocks": [
     "maxtech_farms:animal_scan_speed_1",
-    "maxtech_farms:animal_scan_speed_2"
+    "maxtech_farms:animal_scan_speed_2",
+    "maxtech_farms:gene_bridge",
+    "maxtech_farms:climate_card"
   ]
 }

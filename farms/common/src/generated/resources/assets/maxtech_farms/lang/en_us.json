@@ -211,6 +211,7 @@
   "gui.maxtech_farms.gene_bridge.status.different_targets": "Parents differ: both must be the same specimen",
   "gui.maxtech_farms.gene_bridge.status.empty_parent": "A parent holds no specimen",
   "gui.maxtech_farms.gene_bridge.status.needs_plots": "Needs a plot on both sides",
+  "gui.maxtech_farms.gene_bridge.status.needs_research": "Gene Bridge not researched",
   "gui.maxtech_farms.gene_bridge.status.no_gel": "Needs nucleotide gel",
   "gui.maxtech_farms.gene_bridge.status.no_lab": "Not connected to a lab hub",
   "gui.maxtech_farms.gene_bridge.status.no_parents": "Needs a parent on two opposite sides",

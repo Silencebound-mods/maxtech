@@ -33,6 +33,7 @@
     "maxtech_farms:mineral_batch_1",
     "maxtech_farms:mineral_batch_2",
     "maxtech_farms:mineral_rate_boost",
-    "maxtech_farms:mineral_rate_auto"
+    "maxtech_farms:mineral_rate_auto",
+    "maxtech_farms:catalyst_2"
   ]
 }

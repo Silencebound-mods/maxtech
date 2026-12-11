@@ -62,22 +62,22 @@ public final class ResearchEntries {
         cell(entries, MOBS, "output", 1, "lab_hub", null);
         cell(entries, MOBS, "output", 2, "vat_batch_upgrade_1",
                 experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:dusts/redstone", 16)),
-                "batch_1", "batch_2", "rate_boost", "rate_auto", "player_kill");
+                "batch_1", "batch_2", "rate_boost", "rate_auto", "player_kill", "catalyst_2");
         cell(entries, MOBS, "output", 3, "vat_batch_upgrade_3",
                 experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:ender_pearls", 8)),
-                "batch_3", "batch_4", "xp_store");
+                "batch_3", "batch_4", "xp_store", "catalyst_3");
 
         cell(entries, MOBS, "containment", 1, "vat_cage", null);
         cell(entries, MOBS, "containment", 2, "vat_cage",
                 experiment(1200, 20_000, 2000, need(2, 3), input("c:ingots/iron", 16), input("c:glass_blocks", 8)),
-                "class_3");
+                "class_3", "climate_card");
         cell(entries, MOBS, "containment", 3, "vat_cage",
                 experiment(2400, 100_000, 8000, need(3, 5), input("c:obsidians", 16), input("c:gems/diamond", 4)),
                 "class_4", "class_5");
 
         cell(entries, MOBS, "sampling", 1, "sampler", null);
         cell(entries, MOBS, "sampling", 2, "sampler_range_upgrade_2", new PointsOption(150), "sampler_range_2",
-                "scan_speed_1", "scan_speed_2");
+                "scan_speed_1", "scan_speed_2", "gene_bridge");
         cell(entries, MOBS, "sampling", 3, "sampler_range_upgrade_3", new PointsOption(750), "sampler_range_3",
                 "scan_speed_3");
 
@@ -94,22 +94,22 @@ public final class ResearchEntries {
         cell(entries, MINERALS, "output", 1, "mineral_vat", null);
         cell(entries, MINERALS, "output", 2, "vat_batch_upgrade_1",
                 experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:dusts/redstone", 16)),
-                "mineral_batch_1", "mineral_batch_2", "mineral_rate_boost", "mineral_rate_auto");
+                "mineral_batch_1", "mineral_batch_2", "mineral_rate_boost", "mineral_rate_auto", "catalyst_2");
         cell(entries, MINERALS, "output", 3, "vitrium_ingot",
                 experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:gems/amethyst", 16)),
-                "mineral_batch_3", "mineral_batch_4", "mineral_vitrium");
+                "mineral_batch_3", "mineral_batch_4", "mineral_vitrium", "catalyst_3");
 
         cell(entries, MINERALS, "containment", 1, "basic_medium_bucket", null);
         cell(entries, MINERALS, "containment", 2, "enriched_medium_bucket",
                 experiment(1200, 20_000, 2000, need(0, 3), input("c:ingots/iron", 16), input("c:gems/quartz", 16)),
-                "mineral_enriched");
+                "mineral_enriched", "climate_card");
         cell(entries, MINERALS, "containment", 3, "advanced_medium_bucket",
                 experiment(2400, 100_000, 8000, need(0, 5), input("c:obsidians", 16), input("c:ender_pearls", 8)),
                 "mineral_advanced");
 
         cell(entries, MINERALS, "sampling", 1, "sampler_mineral_upgrade_1", null);
         cell(entries, MINERALS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(400), "bed_scan_speed_1",
-                "bed_scan_speed_2");
+                "bed_scan_speed_2", "gene_bridge");
         cell(entries, MINERALS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(900), "bed_scan_speed_3");
 
         // Crops: a rack has many plots, so cycles and points come far faster than from vats; the rows ask for more
@@ -124,22 +124,22 @@ public final class ResearchEntries {
         cell(entries, CROPS, "output", 1, "soil_rack_controller", null);
         cell(entries, CROPS, "output", 2, "vat_batch_upgrade_1",
                 experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:crops", 32)),
-                "crop_batch_1", "crop_batch_2", "crop_rate_boost", "crop_rate_auto");
+                "crop_batch_1", "crop_batch_2", "crop_rate_boost", "crop_rate_auto", "catalyst_2");
         cell(entries, CROPS, "output", 3, "vat_batch_upgrade_3",
                 experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:seeds", 64)),
-                "crop_batch_3", "crop_batch_4");
+                "crop_batch_3", "crop_batch_4", "catalyst_3");
 
         cell(entries, CROPS, "containment", 1, "basic_medium_bucket", null);
         cell(entries, CROPS, "containment", 2, "enriched_medium_bucket",
                 experiment(1200, 20_000, 2000, need(0, 3), input("c:ingots/iron", 16), input("c:gems/quartz", 16)),
-                "crop_enriched");
+                "crop_enriched", "climate_card");
         cell(entries, CROPS, "containment", 3, "advanced_medium_bucket",
                 experiment(2400, 100_000, 8000, need(0, 5), input("c:obsidians", 16), input("c:ender_pearls", 8)),
                 "crop_advanced");
 
         cell(entries, CROPS, "sampling", 1, "sampler_botany_upgrade_1", null);
         cell(entries, CROPS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(2000), "plant_scan_speed_1",
-                "plant_scan_speed_2");
+                "plant_scan_speed_2", "gene_bridge");
         cell(entries, CROPS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(4500), "plant_scan_speed_3");
 
         // Animals: a stall is one animal at a time, so rows ask for between the vats' and the racks' numbers. The
@@ -156,10 +156,11 @@ public final class ResearchEntries {
         cell(entries, ANIMALS, "output", 1, "stall_row_controller", null);
         cell(entries, ANIMALS, "output", 2, "enriched_medium_bucket",
                 experiment(1200, 20_000, 2000, need(0, 2), input("c:ingots/gold", 8), input("c:leathers", 16)),
-                "animal_batch_1", "animal_batch_2", "animal_rate_boost", "animal_rate_auto", "animal_enriched");
+                "animal_batch_1", "animal_batch_2", "animal_rate_boost", "animal_rate_auto", "animal_enriched",
+                "catalyst_2");
         cell(entries, ANIMALS, "output", 3, "advanced_medium_bucket",
                 experiment(2400, 100_000, 8000, need(0, 4), input("c:gems/diamond", 4), input("c:eggs", 32)),
-                "animal_batch_3", "animal_batch_4", "animal_advanced");
+                "animal_batch_3", "animal_batch_4", "animal_advanced", "catalyst_3");
 
         cell(entries, ANIMALS, "products", 1, "shears_card", null);
         cell(entries, ANIMALS, "products", 2, "bucket_card", new PointsOption(1000), "animal_card_bucket",
@@ -169,7 +170,7 @@ public final class ResearchEntries {
 
         cell(entries, ANIMALS, "sampling", 1, "sampler_husbandry_upgrade_1", null);
         cell(entries, ANIMALS, "sampling", 2, "sampler_speed_upgrade_1", new PointsOption(1500), "animal_scan_speed_1",
-                "animal_scan_speed_2");
+                "animal_scan_speed_2", "gene_bridge", "climate_card");
         cell(entries, ANIMALS, "sampling", 3, "sampler_speed_upgrade_3", new PointsOption(3500), "animal_scan_speed_3");
         return entries;
     }

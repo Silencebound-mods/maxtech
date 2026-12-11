@@ -32,6 +32,7 @@
   "unlocks": [
     "maxtech_farms:batch_3",
     "maxtech_farms:batch_4",
-    "maxtech_farms:xp_store"
+    "maxtech_farms:xp_store",
+    "maxtech_farms:catalyst_3"
   ]
 }

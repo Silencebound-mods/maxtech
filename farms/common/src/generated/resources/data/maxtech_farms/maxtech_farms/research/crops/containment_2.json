@@ -30,6 +30,7 @@
   "tab": "crops",
   "tier": 2,
   "unlocks": [
-    "maxtech_farms:crop_enriched"
+    "maxtech_farms:crop_enriched",
+    "maxtech_farms:climate_card"
   ]
 }

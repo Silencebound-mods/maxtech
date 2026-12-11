@@ -22,7 +22,9 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -35,6 +37,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -89,6 +92,7 @@ public final class BreedingGameTests {
             Map.entry("breeding_drop_keeps_run", BreedingGameTests::dropKeepsRun),
             Map.entry("breeding_canister_slot", BreedingGameTests::canisterSlot),
             Map.entry("breeding_cap_by_row", BreedingGameTests::capByRow),
+            Map.entry("breeding_research_gate", BreedingGameTests::researchGate),
             Map.entry("breeding_parent_busy", BreedingGameTests::parentBusy),
             Map.entry("breeding_creative_break", BreedingGameTests::creativeBreak),
             Map.entry("breeding_finds_loaded_parent", BreedingGameTests::findsLoadedParent),
@@ -96,9 +100,9 @@ public final class BreedingGameTests {
             Map.entry("breeding_menu_syncs", BreedingGameTests::menuSyncs));
     /** Options some tests add to {@link #OPTIONS}, and their values. */
     private static final Map<String, String[]> EXTRA = Map.of("breeding_cap_by_row",
-            new String[]{";research.mode", ";tree"}, "breeding_gel_above_tank",
-            new String[]{";breeding.tankCapacity;breeding.gelPerOffspring", ";1000;5000"}, "breeding_menu_syncs",
-            new String[]{";breeding.tankCapacity", ";100000"});
+            new String[]{";research.mode", ";tree"}, "breeding_research_gate", new String[]{";research.mode", ";tree"},
+            "breeding_gel_above_tank", new String[]{";breeding.tankCapacity;breeding.gelPerOffspring", ";1000;5000"},
+            "breeding_menu_syncs", new String[]{";breeding.tankCapacity", ";100000"});
 
     private BreedingGameTests() {
     }
@@ -391,6 +395,9 @@ public final class BreedingGameTests {
         lab(helper, 100_000);
         parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
         GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        UUID team = UUID.randomUUID();
+        bridge.setOwner(GelVat.ownedBy(team));
+        grantBridge(helper, team);
         helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
                 .thenExecute(() -> {
                     Specimen child = SpecimenItem.data(bridge.slots().stack(GeneBridgeBlockEntity.OUTPUT));
@@ -398,6 +405,33 @@ public final class BreedingGameTests {
                     helper.assertValueEqual(child == null ? -1 : child.stability(),
                             FarmsServerConfig.breedingGenerationCap(1), "generation capped by row I");
                 }).thenSucceed();
+    }
+
+    /**
+     * With research on, a bridge of a team without the unlock says so and sleeps: no gel, no MU, no hold on the
+     * parents. Sampling II of any tab wakes it and it breeds.
+     */
+    private static void researchGate(GameTestHelper helper) {
+        lab(helper, 100_000);
+        MineralVatBlockEntity[] vats = parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        UUID team = UUID.randomUUID();
+        bridge.setOwner(GelVat.ownedBy(team));
+        helper.startSequence().thenIdle(40).thenExecute(() -> {
+            helper.assertValueEqual(bridge.status(), BridgeStatus.NEEDS_RESEARCH, "the status");
+            helper.assertFalse(bridge.isRunning(), "no run");
+            helper.assertValueEqual(bridge.gel().amount(), 1000L, "no gel used");
+            helper.assertValueEqual(bridge.progress(), 0, "no progress, so no MU used");
+            helper.assertFalse(vats[0].bridgeHold().held(), "the parents run on");
+            assertAsleep(helper, bridge);
+            grantBridge(helper, team);
+        }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring once researched"))
+                .thenSucceed();
+    }
+
+    private static void grantBridge(GameTestHelper helper, UUID team) {
+        helper.assertValueEqual(Research.grant(Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, team),
+                MaxtechFarms.id("minerals/sampling_2")), Research.Result.DONE, "granting minerals/sampling_2");
     }
 
     /**

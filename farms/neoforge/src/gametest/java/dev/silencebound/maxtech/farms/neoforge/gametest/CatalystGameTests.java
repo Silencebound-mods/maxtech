@@ -12,7 +12,9 @@ import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -26,6 +28,7 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import java.util.Set;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -79,6 +82,8 @@ public final class CatalystGameTests {
     private static final Map<String, Test> TESTS = Map.ofEntries(
             Map.entry("catalyst_tier_iii_opens_discs",
                     new Test(CatalystGameTests::tierThreeOpensDiscs, VAT, VAT_VALUES)),
+            Map.entry("catalyst_research_gates_tier_iii",
+                    new Test(CatalystGameTests::researchGatesTierThree, VAT + ";research.mode", VAT_VALUES + ";tree")),
             Map.entry("catalyst_tier_i_quarter", new Test(CatalystGameTests::tierOneQuarter, VAT, VAT_VALUES)),
             Map.entry("catalyst_tier_i_config_certain",
                     new Test(CatalystGameTests::tierOneConfigCertain, VAT + ";boosters.catalystPercentI",
@@ -147,6 +152,29 @@ public final class CatalystGameTests {
             helper.assertValueEqual(discs(drops), 5 * KILLS, "discs of 5 cycles at 100 %, none from the other vat");
             helper.assertTrue(drops.getOrDefault(Items.GUNPOWDER, 0) > 0, "gunpowder still rolls");
             helper.assertValueEqual(CatalystItem.uses(boosted.slots().stack(GelVat.CATALYST)), 5, "cycles counted");
+        });
+    }
+
+    /**
+     * With research on, a catalyst III in a vat of a team without Output III opens nothing and takes no wear; a once
+     * any tab's Output III is done the catalyst III opens every disc.
+     */
+    private static void researchGatesTierThree(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
+        UUID team = UUID.randomUUID();
+        GelVat gated = creeper(helper, RollGameTests.VAT, 3);
+        gated.setOwner(GelVat.ownedBy(team));
+        DropTierGameTests.whenRolling(helper, hub, () -> {
+            helper.assertValueEqual(discs(DropTierGameTests.passes(helper, hub, 3)), 0,
+                    "no discs from an unresearched catalyst III");
+            helper.assertValueEqual(CatalystItem.uses(gated.slots().stack(GelVat.CATALYST)), 0, "no wear");
+            helper.assertValueEqual(
+                    Research.grant(Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, team),
+                            MaxtechFarms.id("crops/output_3")),
+                    Research.Result.DONE, "granting crops/output_3");
+            helper.assertValueEqual(discs(DropTierGameTests.passes(helper, hub, 3)), 3 * gated.kills(),
+                    "discs once researched");
+            helper.assertValueEqual(CatalystItem.uses(gated.slots().stack(GelVat.CATALYST)), 3, "wear counted");
         });
     }
 
