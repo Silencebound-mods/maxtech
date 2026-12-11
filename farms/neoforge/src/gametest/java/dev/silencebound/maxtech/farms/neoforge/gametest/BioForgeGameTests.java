@@ -569,7 +569,7 @@ public final class BioForgeGameTests {
     }
 
     /** Places a forge at {@link #FORGE} with 20-tick smelts and biomass for four. */
-    private static BioForgeBlockEntity forge(GameTestHelper helper) {
+    static BioForgeBlockEntity forge(GameTestHelper helper) {
         helper.setBlock(FORGE, BioForgeContent.BIO_FORGE.get());
         BioForgeBlockEntity forge = loaded(helper);
         forge.useNumbers(() -> SMELT, () -> BURN);

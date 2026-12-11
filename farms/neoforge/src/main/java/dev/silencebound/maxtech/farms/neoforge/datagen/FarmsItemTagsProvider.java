@@ -26,5 +26,6 @@ final class FarmsItemTagsProvider extends ItemTagsProvider {
         BioForgeData.itemTags(this::tag);
         MineralVatData.itemTags(this::tag);
         StallData.itemTags(this::tag);
+        BoosterData.itemTags(this::tag);
     }
 }

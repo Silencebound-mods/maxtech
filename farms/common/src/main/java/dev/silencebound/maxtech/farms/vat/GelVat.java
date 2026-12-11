@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.breeding.BreedingParent;
 import dev.silencebound.maxtech.farms.breeding.BridgeHold;
 import dev.silencebound.maxtech.farms.breeding.GeneBridges;
@@ -92,19 +94,24 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
     public static final int UPGRADE_FIRST = 1;
     /** Upgrade slots per vat (FM2 decision, 2026-11-29). */
     public static final int UPGRADES = 4;
+    /** The catalyst slot, the first booster slot ({@link Boosters}). */
+    public static final int CATALYST = UPGRADE_FIRST + UPGRADES;
+    /** The climate card slot. */
+    public static final int CLIMATE = CATALYST + Boosters.CLIMATE;
     /** All slots. */
-    public static final int SIZE = UPGRADE_FIRST + UPGRADES;
+    public static final int SIZE = CATALYST + Boosters.COUNT;
     /** Ghost slots of the drop filter. */
     public static final int FILTER_SLOTS = 8;
     /** Tag slots of the drop filter. */
     public static final int FILTER_TAGS = 4;
     /**
      * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
-     * one gel vat upgrade card each ({@link VatUpgrades#SLOTS}).
+     * one gel vat upgrade card each ({@link VatUpgrades#SLOTS}), then the booster slots.
      */
-    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE).input(SPECIMEN, SPECIMEN + 1, GelVat::accepts)
-            .limit(SPECIMEN, SPECIMEN + 1, 1).input(UPGRADE_FIRST, SIZE, VatUpgrades.SLOTS::accepts)
-            .limit(UPGRADE_FIRST, SIZE, 1);
+    public static final ItemSlots.Builder SHAPE = Boosters.shape(
+            ItemSlots.builder(SIZE).input(SPECIMEN, SPECIMEN + 1, GelVat::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
+                    .input(UPGRADE_FIRST, CATALYST, VatUpgrades.SLOTS::accepts).limit(UPGRADE_FIRST, CATALYST, 1),
+            CATALYST);
     /** A new vat's filter: an empty deny list, which passes every drop. */
     public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
@@ -617,7 +624,18 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
         }
     }
 
-    /** The vat's slots: the specimen ({@link #SPECIMEN}) and the upgrades. */
+    /** The tier of the catalyst in the vat's catalyst slot, 0 for none. */
+    public int catalystTier() {
+        return CatalystItem.tierOf(slots.stack(CATALYST));
+    }
+
+    /** Whether the vat's catalyst opens drops in its mob's loot: it holds one, and the loot has conditional drops. */
+    public boolean catalystOpens() {
+        ServerLevel server = level;
+        return server != null && catalystTier() > 0 && MobRolls.opensWithCatalyst(this, server);
+    }
+
+    /** The vat's slots: the specimen ({@link #SPECIMEN}), the upgrades and the boosters. */
     public ItemSlots slots() {
         return slots;
     }
@@ -666,6 +684,11 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
 
     private void slotChanged(int slot) {
         markChanged();
+        if (slot >= CATALYST) {
+            // A booster changes the loot only, which each success reads from the slot: nothing else looks again, so a
+            // catalyst's wear per cycle costs no more than the save.
+            return;
+        }
         numbersKnown = false;
         upgrades.invalidate();
         gatedTotalsKnown = false;
@@ -1169,8 +1192,8 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
     }
 
     /**
-     * Drops what the vat holds (the specimen, the upgrade cards and anything waiting to go back in) at {@code pos}, and
-     * empties it; its settings stay. For a vat whose last block broke or which merged into another.
+     * Drops what the vat holds (the specimen, the upgrade cards, the boosters and anything waiting to go back in) at
+     * {@code pos}, and empties it; its settings stay. For a vat whose last block broke or which merged into another.
      */
     void dropContents(ServerLevel at, BlockPos pos) {
         slots.dropContents(at, pos);

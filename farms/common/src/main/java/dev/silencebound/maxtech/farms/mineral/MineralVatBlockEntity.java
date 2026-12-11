@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.mineral;
 
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.breeding.BreedingParent;
 import dev.silencebound.maxtech.farms.breeding.BridgeHold;
 import dev.silencebound.maxtech.farms.breeding.GeneBridges;
@@ -124,15 +125,20 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     public static final int UPGRADE_FIRST = 1;
     /** Upgrade slots per vat, as on the gel vat. */
     public static final int UPGRADES = 4;
+    /** The catalyst slot, the first booster slot ({@link Boosters}). */
+    public static final int CATALYST = UPGRADE_FIRST + UPGRADES;
     /** All slots. */
-    public static final int SIZE = UPGRADE_FIRST + UPGRADES;
+    public static final int SIZE = CATALYST + Boosters.COUNT;
     /** The upgrade slots: speed and batch cards; player-kill and shrink cards are for mobs. */
     public static final UpgradeSlots.Spec UPGRADE_SLOTS = UpgradeSlots.spec(UPGRADES).accept(VatUpgrades.SPEED)
             .accept(VatUpgrades.BATCH).reloadsWith(FarmsServerConfig::generation).build();
-    /** The slots' shape, from which a client menu builds its empty copy too. */
-    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
+    /**
+     * The slots' shape, from which a client menu builds its empty copy too: the specimen, the upgrades, the boosters. A
+     * mineral's output has no drops a catalyst opens; the slots are there as on every specimen block.
+     */
+    public static final ItemSlots.Builder SHAPE = Boosters.shape(ItemSlots.builder(SIZE)
             .input(SPECIMEN, SPECIMEN + 1, MineralVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
-            .input(UPGRADE_FIRST, SIZE, UPGRADE_SLOTS::accepts).limit(UPGRADE_FIRST, SIZE, 1);
+            .input(UPGRADE_FIRST, CATALYST, UPGRADE_SLOTS::accepts).limit(UPGRADE_FIRST, CATALYST, 1), CATALYST);
 
     private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceTypes.ITEM,
             GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS);
@@ -328,6 +334,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     private void slotChanged(int slot) {
         setChanged();
+        if (slot >= CATALYST) {
+            // A booster changes nothing the lab or the numbers read.
+            return;
+        }
         numbersKnown = false;
         upgrades.invalidate();
         gatedTotalsKnown = false;

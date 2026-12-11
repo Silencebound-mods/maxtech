@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.vat.VatUpgrades;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
+import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.research.Gate;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -41,6 +42,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -81,16 +83,21 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     public static final int INPUTS = 4;
     public static final int CARD_FIRST = UPGRADES;
     public static final int INPUT_FIRST = CARD_FIRST + CARDS;
-    public static final int SIZE = INPUT_FIRST + INPUTS;
+    /** The catalyst slot, the first booster slot ({@link Boosters}) the row's stalls share; the inputs end here. */
+    public static final int CATALYST = INPUT_FIRST + INPUTS;
+    /** All slots. */
+    public static final int SIZE = CATALYST + Boosters.COUNT;
     /** The output tanks. */
     public static final int TANKS = 2;
     /** The upgrade slots: speed and batch cards. */
     public static final UpgradeSlots.Spec UPGRADE_SLOTS = UpgradeSlots.spec(UPGRADES).accept(VatUpgrades.SPEED)
             .accept(VatUpgrades.BATCH).reloadsWith(FarmsServerConfig::generation).build();
-    /** The slots' shape: upgrades, tool cards, empties. */
-    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE).input(0, UPGRADES, UPGRADE_SLOTS::accepts)
-            .limit(0, UPGRADES, 1).input(CARD_FIRST, INPUT_FIRST, stack -> stack.getItem() instanceof ToolCardItem)
-            .limit(CARD_FIRST, INPUT_FIRST, 1).input(INPUT_FIRST, SIZE, stack -> stack.is(StallContent.CONTAINERS));
+    /** The slots' shape: upgrades, tool cards, empties, boosters. */
+    public static final ItemSlots.Builder SHAPE = Boosters.shape(ItemSlots.builder(SIZE)
+            .input(0, UPGRADES, UPGRADE_SLOTS::accepts).limit(0, UPGRADES, 1)
+            .input(CARD_FIRST, INPUT_FIRST, stack -> stack.getItem() instanceof ToolCardItem)
+            .limit(CARD_FIRST, INPUT_FIRST, 1).input(INPUT_FIRST, CATALYST, stack -> stack.is(StallContent.CONTAINERS)),
+            CATALYST);
     /** The Animals tab's gates. */
     private static final RackGates GATES = new RackGates(FarmsGates.ANIMAL_RATE_BOOST, FarmsGates.ANIMAL_RATE_AUTO,
             FarmsGates.ANIMAL_ENRICHED, FarmsGates.ANIMAL_ADVANCED, FarmsGates::ofAnimalCard);
@@ -210,7 +217,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
             return 0;
         }
         int moved = 0;
-        for (int slot = INPUT_FIRST; slot < SIZE && moved < stack.getCount(); slot++) {
+        for (int slot = INPUT_FIRST; slot < CATALYST && moved < stack.getCount(); slot++) {
             moved += slots().insert(slot, stack.copyWithCount(stack.getCount() - moved), false);
         }
         return moved;
@@ -218,7 +225,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
 
     /** Takes the last empty container stack, else the last tool card, else the last upgrade card; empty for none. */
     public ItemStack takeLastItem() {
-        ItemStack taken = takeLast(INPUT_FIRST, SIZE);
+        ItemStack taken = takeLast(INPUT_FIRST, CATALYST);
         if (taken.isEmpty()) {
             taken = takeLast(CARD_FIRST, INPUT_FIRST);
         }
@@ -244,6 +251,22 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         return cards;
     }
 
+    /** Whether the catalyst opens drops in the loot of an animal of one of the row's stalls. */
+    @Override
+    public boolean catalystOpens() {
+        if (catalystTier() == 0 || !(level instanceof ServerLevel server)) {
+            return false;
+        }
+        ObjectArrayList<StallBlockEntity> stalls = plots();
+        for (int i = 0; i < stalls.size(); i++) {
+            Entity animal = stalls.get(i).rollEntity(server);
+            if (animal != null && AnimalYield.opensWithCatalyst(server, animal)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** One bit per tool card slot whose card the owner's team has not researched, as last asked. */
     public int lockedToolCards() {
         ensureResearch();
@@ -259,7 +282,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
         } else if (slot >= INPUT_FIRST) {
             // Empties used by a cycle change the counts only; the products shown change when a kind runs out or comes.
             int key = 1;
-            for (int i = INPUT_FIRST; i < SIZE; i++) {
+            for (int i = INPUT_FIRST; i < CATALYST; i++) {
                 ItemStack stack = slots().stack(i);
                 key = key * 31 + (stack.isEmpty() ? 0 : stack.getItem().hashCode());
             }
@@ -306,7 +329,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     public int take(Item empty, int count) {
         int taken = 0;
         ItemSlots slots = slots();
-        for (int slot = INPUT_FIRST; slot < SIZE && taken < count; slot++) {
+        for (int slot = INPUT_FIRST; slot < CATALYST && taken < count; slot++) {
             ItemStack stack = slots.stack(slot);
             if (!slots.unknown(slot) && stack.is(empty)) {
                 int moved = slots.extract(slot, count - taken, false);
@@ -319,7 +342,7 @@ public final class StallRowControllerBlockEntity extends RackController<StallBlo
     /** How many of {@code empty} the input slots hold, for previews. */
     public int available(Item empty) {
         int sum = 0;
-        for (int slot = INPUT_FIRST; slot < SIZE; slot++) {
+        for (int slot = INPUT_FIRST; slot < CATALYST; slot++) {
             ItemStack stack = slots().stack(slot);
             if (stack.is(empty)) {
                 sum += stack.getCount();

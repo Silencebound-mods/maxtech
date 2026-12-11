@@ -256,8 +256,10 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
         double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
+        int catalyst = pass.catalystPercent(row.slots(), row.catalystSlot());
+        boolean opened = false;
         for (int i = 0; i < rolls; i++) {
-            AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, cycle);
+            opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, cycle);
             drop(pass, cycle.loot);
             drop(pass, cycle.products);
             for (int f = 0; f < cycle.fluids.size(); f++) {
@@ -265,6 +267,10 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
             }
         }
         cycle.clear();
+        if (opened) {
+            // The row's catalyst lasts so many successful cycles of its stalls that it opened drops in.
+            pass.wearCatalyst(row.slots(), row.catalystSlot());
+        }
         Specimen data = SpecimenItem.data(plantSpecimen());
         if (data != null) {
             pass.credit().animalCycle(pass.level().getServer(), row.ownerRecord(), data.target(),

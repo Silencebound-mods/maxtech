@@ -30,6 +30,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         HarvestData.translations(this::add);
         AnimalData.translations(this::add);
         StallData.translations(this::add);
+        BoosterData.translations(this::add);
         StallHologramData.translations(this::add);
         MaterialSwitchData.translations(this::add);
         BreedingData.translations(this::add);
@@ -468,7 +469,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
                 "Kills per cycle of batch upgrade IV; nutrient and MU per cycle scale with them.");
         add("maxtech_farms.configuration.upgrades.playerKillPercent", "Player-kill upgrade (%)");
         add("maxtech_farms.configuration.upgrades.playerKillPercent.tooltip",
-                "Chance in percent per kill that each player-kill drop (item tag maxtech_farms:player_kill_drops, skulls and heads by default) comes, per player-kill upgrade in a gel vat; the cards add up to at most 10. Drops that need something about the killer (a creeper's discs) never drop in a gel vat yet.");
+                "Chance in percent per kill that each player-kill drop (item tag maxtech_farms:player_kill_drops, skulls and heads by default) comes, per player-kill upgrade in a gel vat; the cards add up to at most 10. Drops that need something about the killer (a creeper's discs) need a catalyst instead.");
         add("maxtech_farms.configuration.drops", "Gel vat drops");
         add("maxtech_farms.configuration.drops.virtualKills", "Virtual kills");
         add("maxtech_farms.configuration.drops.virtualKills.tooltip",
@@ -492,6 +493,19 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.traits.hardySpeedPercent", "Hardy: dry speed (%)");
         add("maxtech_farms.configuration.traits.hardySpeedPercent.tooltip",
                 "Speed in percent of a Hardy specimen's cycles while the hub's tank cannot pay its nutrient; such a cycle takes MU only.");
+        add("maxtech_farms.configuration.boosters", "Boosters");
+        add("maxtech_farms.configuration.boosters.catalystPercentI", "Catalyst I: killer drop chance (%)");
+        add("maxtech_farms.configuration.boosters.catalystPercentI.tooltip",
+                "Chance in percent that a drop needing a killer (a creeper's discs) rolls as if its killer condition held, with a catalyst I in the block's catalyst slot.");
+        add("maxtech_farms.configuration.boosters.catalystPercentII", "Catalyst II: killer drop chance (%)");
+        add("maxtech_farms.configuration.boosters.catalystPercentII.tooltip",
+                "The same chance in percent with a catalyst II.");
+        add("maxtech_farms.configuration.boosters.catalystPercentIII", "Catalyst III: killer drop chance (%)");
+        add("maxtech_farms.configuration.boosters.catalystPercentIII.tooltip",
+                "The same chance in percent with a catalyst III.");
+        add("maxtech_farms.configuration.boosters.catalystCycles", "Catalyst: cycles it lasts");
+        add("maxtech_farms.configuration.boosters.catalystCycles.tooltip",
+                "Successful cycles one catalyst lasts, counting only cycles whose loot it opened something in; a used-up catalyst is gone.");
         add("gui.maxtech_farms.gel_vat.rate", "Rate: %s");
         add("gui.maxtech_farms.gel_vat.rate.normal", "Normal");
         add("gui.maxtech_farms.gel_vat.rate.normal.hint", "Standard speed and nutrient per cycle");

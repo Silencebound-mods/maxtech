@@ -4,6 +4,8 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
+import dev.silencebound.maxtech.farms.booster.BoosterContent;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
@@ -111,6 +113,9 @@ public final class CreativeTabGameTests {
         }
         for (RegistryEntry<Item, ToolCardItem> card : AnimalContent.cards()) {
             expected.add(card.get());
+        }
+        for (RegistryEntry<Item, CatalystItem> catalyst : BoosterContent.catalysts()) {
+            expected.add(catalyst.get());
         }
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
