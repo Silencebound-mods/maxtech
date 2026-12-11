@@ -34,6 +34,8 @@ public enum StallStatus implements RackStatus {
     NEEDS_ADVANCED(Tone.WARN),
     /** The row's output tanks are full: its stalls roll nothing until fluid is taken out. */
     TANK_FULL(Tone.WARN),
+    /** A Gene Bridge cell breeds from the stall: it pauses until the offspring is made. */
+    BREEDING(Tone.WARN),
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED(Tone.WARN),
     /** None of the above. */
@@ -90,6 +92,9 @@ public enum StallStatus implements RackStatus {
         }
         if (row.isTankBlocked()) {
             return TANK_FULL;
+        }
+        if (stall.bridgeHold().held()) {
+            return BREEDING;
         }
         return lab.rolls().isPaused() ? PAUSED : dry ? RUNNING_DRY : RUNNING;
     }

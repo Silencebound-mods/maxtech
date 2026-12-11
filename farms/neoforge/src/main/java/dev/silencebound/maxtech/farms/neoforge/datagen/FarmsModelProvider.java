@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
@@ -17,6 +18,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
@@ -51,8 +54,14 @@ final class FarmsModelProvider {
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
-            // Placeholder until FM7 item 3b's windows and helix.
-            cube(BreedingContent.GENE_BRIDGE.get());
+            // Placeholder until FM7 item 3b's windows and helix; a cell's upper half (FM7 item 4) has its own
+            // placeholder.
+            Block bridge = BreedingContent.GENE_BRIDGE.get();
+            ModelFile bridgeModel = cubeAll(bridge);
+            ModelFile bridgeTop = models().cubeAll("gene_bridge_top", blockTexture(bridge));
+            getVariantBuilder(bridge).forAllStates(state -> ConfiguredModel.builder()
+                    .modelFile(GeneBridgeBlock.isUpper(state) ? bridgeTop : bridgeModel).build());
+            simpleBlockItem(bridge, bridgeModel);
             // Concept placeholder: casing sides with vial slots, a screen front and a window on top.
             Block bench = FarmsContent.EXPERIMENT_BENCH.get();
             BlockModelBuilder benchModel = models().orientable("experiment_bench",

@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
+import dev.silencebound.maxtech.farms.breeding.BridgeHalf;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
@@ -112,10 +114,18 @@ final class FarmsDataGenerators {
             // Like the hub, the mixer adds what it holds in its own getDrops.
             add(FarmsContent.MIXER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(FarmsContent.MIXER.get()))));
-            // Like the mixer, the Gene Bridge adds its slots, gel and run in its own getDrops.
+            // Like the mixer, the Gene Bridge adds its slots, gel and run in its own getDrops. A cell's upper half
+            // drops
+            // nothing, as a door's.
             add(BreedingContent.GENE_BRIDGE.get(),
-                    LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                            .add(LootItem.lootTableItem(BreedingContent.GENE_BRIDGE.get()))));
+                    LootTable.lootTable()
+                            .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                                    .add(LootItem.lootTableItem(BreedingContent.GENE_BRIDGE.get())
+                                            .when(LootItemBlockStatePropertyCondition
+                                                    .hasBlockStateProperties(BreedingContent.GENE_BRIDGE.get())
+                                                    .setProperties(StatePropertiesPredicate.Builder.properties()
+                                                            .hasProperty(GeneBridgeBlock.HALF, BridgeHalf.UPPER))
+                                                    .invert()))));
             // Like the mixer, the bench adds its slots, selection and run in its own getDrops.
             add(FarmsContent.EXPERIMENT_BENCH.get(),
                     LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
