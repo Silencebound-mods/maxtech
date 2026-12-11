@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.breeding.BridgeStatus;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeMenu;
 import java.util.function.BiConsumer;
 import net.minecraft.core.Direction;
@@ -119,6 +120,9 @@ final class BreedingData {
         add.accept(gui + "gel_amount", "%s / %s mB \u00b7 %s mB per offspring");
         add.accept(gui + "canister", "Gel canister");
         add.accept(gui + "status_time", "%s \u00b7 %s s left");
+        add.accept(GeneBridgeBlockEntity.INFO_PROGRESS_KEY, "Breeding %s%%");
+        add.accept(GeneBridgeBlockEntity.INFO_PARENTS_KEY, "Parents: %s and %s");
+        add.accept(GeneBridgeBlockEntity.INFO_GEL_KEY, "Gel %s / %s mB");
         for (BridgeStatus status : BridgeStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case NO_PARENTS -> "Needs a parent on two opposite sides";

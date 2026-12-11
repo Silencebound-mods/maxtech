@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS, BREEDING, BOOSTERS;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS, BREEDING, BRIDGE_CELL, BOOSTERS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -43,6 +43,7 @@ public enum ShowcaseStation {
             case CROPS -> "Crops research";
             case ANIMALS -> "Animals";
             case BREEDING -> "Breeding";
+            case BRIDGE_CELL -> "Bridge cells";
             case BOOSTERS -> "Boosters";
         };
     }
@@ -61,6 +62,7 @@ public enum ShowcaseStation {
             case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
             case ANIMALS -> List.of("Stalls earn Animals", "points; bench:", "Animals");
             case BREEDING -> List.of("Gene Bridges", "between two vats;", "click for status");
+            case BRIDGE_CELL -> List.of("Bridge cells in", "a stall row and a", "soil rack");
             case BOOSTERS -> List.of("Catalysts open", "creeper discs;", "cards: biomes");
         };
     }
@@ -103,6 +105,11 @@ public enum ShowcaseStation {
                         + " its output slot (an empty hand takes it out), a second bridge between a phosphorite and a"
                         + " cinderite vat that refuses them, and a chest with a gel bucket and a gel canister (sneak-use"
                         + " puts the canister into a bridge's canister slot).";
+            case BRIDGE_CELL -> "A lab on basic medium owned by the player who built it, with Gene Bridge cells: a"
+                    + " stall row with two cows and a cell between them, a second cell at the row's end that waits for"
+                    + " a plot on its other side, and a soil rack with two wheat trays and a cell between them. Each"
+                    + " cell holds gel and breeds its two plots on the lab's MU, which pauses them while it runs; its"
+                    + " offspring waits in its output slot (an empty hand takes it out).";
             case BOOSTERS -> "Creeper vats without a catalyst, with catalyst I (a quarter of the discs) and with"
                     + " catalyst III (every disc), a creeper vat with a desert climate card (vanilla mob loot has no"
                     + " biome conditions, so it opens nothing there), and a chest of blank and recorded climate cards"

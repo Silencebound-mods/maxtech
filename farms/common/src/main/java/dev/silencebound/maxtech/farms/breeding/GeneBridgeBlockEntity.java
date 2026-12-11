@@ -16,6 +16,10 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
@@ -49,6 +53,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
@@ -78,7 +83,7 @@ import org.jspecify.annotations.Nullable;
  * waiting for MU or a lab keeps the parents paused. The slots, tank, run and progress are saved and travel on the
  * dropped item, so a broken bridge loses nothing; the owner (for the generation cap) stays behind. Server thread only.
  */
-public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachine, Owned {
+public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachine, Owned, BlockInfoProvider {
     /** The canister slot: its gel drains into the tank. */
     public static final int CANISTER = 0;
     /** The offspring slot. */
@@ -164,6 +169,45 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
     /** Why the bridge waits, or {@link BridgeStatus#RUNNING}, as of its last step. */
     public BridgeStatus status() {
         return status;
+    }
+
+    /** Lang key of the run's progress bar text: the percent done. */
+    public static final String INFO_PROGRESS_KEY = "info.maxtech_farms.gene_bridge.progress";
+    /** Lang key of the parents line (full detail): the two parents' names. */
+    public static final String INFO_PARENTS_KEY = "info.maxtech_farms.gene_bridge.parents";
+    /** Lang key of the gel bar text: the tank's gel against its capacity. */
+    public static final String INFO_GEL_KEY = "info.maxtech_farms.gene_bridge.gel";
+    private static final int GEL_RGB = 0x7FD6B2;
+
+    /**
+     * The overlay and scanner lines (a cell or the one-block bridge alike): the status, the run's progress while one
+     * goes on, the gel tank, and for the full detail the parents as of the last step. Reads fields only; nothing looks
+     * anything up.
+     */
+    @Override
+    public void addInfo(BlockInfoRequest request, BlockInfoSink sink) {
+        BridgeStatus current = status;
+        sink.status(switch (current.tone()) {
+            case OK -> BlockInfoSink.Tone.GOOD;
+            case WARN -> BlockInfoSink.Tone.WARN;
+            case ERROR -> BlockInfoSink.Tone.BAD;
+            case OFF -> BlockInfoSink.Tone.DIM;
+        }, Component.translatable(current.translationKey()));
+        int ticks = Math.max(1, FarmsServerConfig.breedingTicksPerOffspring());
+        if (running) {
+            sink.progress(Component.translatable(INFO_PROGRESS_KEY, InfoFormat.percent(progress, ticks)), progress,
+                    ticks, BlockInfoSink.Tone.GOOD.rgb());
+        }
+        sink.progress(Component.translatable(INFO_GEL_KEY, InfoFormat.number(gel.amount()),
+                InfoFormat.number(gel.capacity())), gel.amount(), gel.capacity(), GEL_RGB);
+        if (request.detail() == BlockInfoRequest.Detail.FULL) {
+            BreedingParent one = first;
+            BreedingParent other = second;
+            if (one != null && other != null) {
+                sink.line(Component.translatable(INFO_PARENTS_KEY, one.specimen().getHoverName(),
+                        other.specimen().getHoverName()));
+            }
+        }
     }
 
     /** Whether a run goes on (its gel paid, its offspring not yet out). */

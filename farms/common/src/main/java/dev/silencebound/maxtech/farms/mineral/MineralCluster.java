@@ -96,6 +96,11 @@ public final class MineralCluster {
      * grown or shrunk: the members' labs look again and the next look builds afresh. Asks at most once per game tick, a
      * few chunk lookups (a cluster spans few chunks); a cluster in one chunk with no unloaded chunk beside it asks only
      * for that chunk.
+     *
+     * <p>
+     * The per-tick recheck is deliberate: it runs only for a cluster that is asked (a busy one, rolling or showing a
+     * screen), and nothing tells a vat when its chunk's level drops below full status (the block entities stay and no
+     * {@code onLoad} fires; Lib has no event for chunk level changes).
      */
     boolean chunksChanged(Level level) {
         long now = level.getGameTime();
