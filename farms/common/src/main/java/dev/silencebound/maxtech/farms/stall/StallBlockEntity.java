@@ -253,10 +253,11 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         if (row == null || animal == null) {
             return;
         }
-        int rolls = CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random());
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
+        double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
         for (int i = 0; i < rolls; i++) {
-            AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), cycle);
+            AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, cycle);
             drop(pass, cycle.loot);
             drop(pass, cycle.products);
             for (int f = 0; f < cycle.fluids.size(); f++) {
@@ -297,7 +298,7 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         boolean sent = !Objects.equals(animal, shownAnimal) || colour != shownColour;
         int cycle = 0;
         long phase = -1;
-        if (status == StallStatus.RUNNING && nextRoll() >= 0 && hasPlant()) {
+        if (status.isRunning() && nextRoll() >= 0 && hasPlant()) {
             cycle = cycleTicks(isBoosting(), FarmsServerConfig.limitsMinCycleTicks());
             phase = Math.floorMod(nextRoll(), (long) cycle);
         }

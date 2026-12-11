@@ -75,6 +75,13 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   encodes a feature with `RegistryOps.create(JsonOps.INSTANCE, registryAccess)`. `StemBlock`'s and
   `AttachedStemBlock`'s `fruit` is private; their `CODEC` encodes it as `"fruit"`. `LootTable.getRandomItems(LootParams,
   RandomSource)` applies global loot modifiers and returns a new list.
+- Chance conditions on 1.21.1 (NeoForm `sourcesAndCompiledWithNeoForge` jar; Farms' Lucky trait, `TraitEffectsTest`):
+  `minecraft:random_chance` is `LootItemRandomChanceCondition(NumberProvider chance)`, field `"chance"`; a constant
+  encodes inline as a plain float (`ConstantValue.INLINE_CODEC`), other providers as `{"type": ...}` objects.
+  `minecraft:random_chance_with_enchanted_bonus` has `"unenchanted_chance"` (float 0 to 1, used when the attacker has
+  no level of the enchantment, so for any roll without a killer), `"enchanted_chance"` (a `LevelBasedValue`) and
+  `"enchantment"`. Vanilla's rare mob drops (a zombie's iron, carrots, potatoes at 0.025) use the enchanted-bonus form;
+  a cod's bone meal is a plain `random_chance` 0.05.
 
 ## Block events and stacks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar`; Farms' `soil_rack_*` GameTests)
 

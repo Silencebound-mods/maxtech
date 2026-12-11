@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.vat;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.ClassGate;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 
@@ -33,7 +34,9 @@ public enum VatStatus implements MenuStatus {
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED("paused", Tone.WARN),
     /** None of the above. */
-    RUNNING("running", Tone.OK);
+    RUNNING("running", Tone.OK),
+    /** A Hardy specimen that ran on medium before keeps running on MU alone while the hub's tank is empty. */
+    RUNNING_DRY("running_dry", Tone.OK);
 
     private final String key;
     private final Tone tone;
@@ -75,14 +78,28 @@ public enum VatStatus implements MenuStatus {
         if (vat.isClassLocked()) {
             return NEEDS_RESEARCH;
         }
-        DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
-        if (allowed == null || hub.storage().tank().amount() <= 0) {
+        MediumTier medium = hub.storage().mediumTier().orElse(null);
+        boolean dry = false;
+        if (medium == null || hub.storage().tank().amount() <= 0) {
+            medium = vat.hardyMedium();
+            if (medium == null) {
+                return NO_MEDIUM;
+            }
+            dry = true;
+        }
+        DangerClass allowed = ClassGate.maxClass(medium);
+        if (allowed == null) {
             return NO_MEDIUM;
         }
         if (danger.isAbove(allowed)) {
             return CLASS_TOO_HIGH;
         }
-        return lab.rolls().isPaused() ? PAUSED : RUNNING;
+        return lab.rolls().isPaused() ? PAUSED : dry ? RUNNING_DRY : RUNNING;
+    }
+
+    /** Whether the vat is cycling: {@link #RUNNING} or {@link #RUNNING_DRY}. */
+    public boolean isRunning() {
+        return this == RUNNING || this == RUNNING_DRY;
     }
 
     @Override

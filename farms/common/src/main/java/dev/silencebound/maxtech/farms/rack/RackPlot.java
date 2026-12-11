@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.rack;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
+import dev.silencebound.maxtech.farms.lab.TraitRuns;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.RateMode;
@@ -63,6 +64,10 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
     private int stability;
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
+    private int gain = Specimen.MIN_VALUE;
+    /** The specimen's traits as a mask of their bits. */
+    private int traits;
+    private final TraitRuns traitRuns = new TraitRuns(this::setChanged);
 
     protected RackPlot(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -178,6 +183,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
     private void plantChanged(ItemStack next) {
         plant = next.isEmpty() ? ItemStack.EMPTY : next.copyWithCount(1);
         nextRoll = -1;
+        traitRuns.reset();
         numbersKnown = false;
         forgetPlant();
         setChanged();
@@ -379,6 +385,23 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         return strength;
     }
 
+    /** The specimen's Gain, {@link Specimen#MIN_VALUE} without one. */
+    public int gain() {
+        readNumbers();
+        return gain;
+    }
+
+    @Override
+    public int traits() {
+        readNumbers();
+        return traits;
+    }
+
+    @Override
+    public TraitRuns traitRuns() {
+        return traitRuns;
+    }
+
     private void readNumbers() {
         if (numbersKnown) {
             return;
@@ -388,6 +411,8 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         stability = data == null ? 0 : data.stability();
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
+        gain = data == null ? Specimen.MIN_VALUE : data.gain();
+        traits = data == null ? 0 : data.traitMask();
     }
 
     // ---- life cycle
@@ -470,6 +495,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         if (nextRoll >= 0) {
             tag.putLong(NEXT_ROLL, nextRoll);
         }
+        traitRuns.save(tag);
         if (boosting) {
             tag.putBoolean(BOOSTING, true);
         }
@@ -493,6 +519,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         plant = specimen;
         plantResolved = false;
         nextRoll = tag.contains(NEXT_ROLL) ? tag.getLong(NEXT_ROLL) : -1;
+        traitRuns.load(tag);
         boosting = tag.getBoolean(BOOSTING);
         if (tag.contains(PLACED_AT)) {
             placedAt = tag.getLong(PLACED_AT);

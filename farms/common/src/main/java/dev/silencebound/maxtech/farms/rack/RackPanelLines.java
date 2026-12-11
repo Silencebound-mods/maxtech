@@ -51,7 +51,7 @@ public final class RackPanelLines {
         PlotStatus status = panel.status(index);
         lines.add(line(Kind.TITLE, plantName));
         lines.add(new Line(Kind.STATUS, Component.translatable(status.translationKey()), 0F, status.tone()));
-        if (status == PlotStatus.RUNNING) {
+        if (status.isRunning()) {
             lines.add(line(Kind.PROGRESS, Component.empty()));
         }
         return lines;

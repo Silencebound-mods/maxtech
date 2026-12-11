@@ -885,7 +885,7 @@ public final class StallRowGameTests {
     }
 
     /** Saves the stall and loads it again as its chunk would; returns the new block entity. */
-    private static StallBlockEntity reload(GameTestHelper helper, StallBlockEntity stall) {
+    static StallBlockEntity reload(GameTestHelper helper, StallBlockEntity stall) {
         ServerLevel level = helper.getLevel();
         CompoundTag saved = stall.saveWithFullMetadata(level.registryAccess());
         stall.onChunkUnloaded();

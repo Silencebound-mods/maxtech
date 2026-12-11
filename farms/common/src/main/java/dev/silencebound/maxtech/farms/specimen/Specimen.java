@@ -124,6 +124,11 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int stability
         return new Specimen(kind, target, stability, growth, gain, strength, traits, width, height, value);
     }
 
+    /** The traits as a mask of their {@link SpecimenTrait#bit()}s. */
+    public int traitMask() {
+        return toMask(traits);
+    }
+
     /** Whether the sampler recorded the mob's size. */
     public boolean hasSize() {
         return width > 0 && height > 0;

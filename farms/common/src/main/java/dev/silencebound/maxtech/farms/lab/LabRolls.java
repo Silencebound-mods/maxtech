@@ -4,13 +4,16 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -51,6 +54,12 @@ import org.jetbrains.annotations.VisibleForTesting;
  * {@code limits.yieldMultiplier} ({@link CycleNumbers#yieldBasisPoints}), the cost unchanged; {@code limits.xpDrops}
  * stores each kill's vanilla experience in the hub, and {@code limits.playerKillDrops} off turns the player-kill
  * upgrades off.
+ * <p>
+ * Traits (Farms PRD 7.1, owner 2026-12-11): a Frugal specimen's every {@code traits.frugalEvery}-th paid cycle quotes
+ * no nutrient, counted on its block ({@link TraitRuns}). A Hardy specimen runs dry when the hub's tank cannot pay its
+ * nutrient (empty or too little): it pays MU only and runs at the medium tier it last ran on (saved on its block; one
+ * that never ran waits), its cycles at {@code traits.hardySpeedPercent} of the speed. A cycle's speed is set when it
+ * starts, from the tank as the pass left it. Gain and Lucky act in each kind's own rolls.
  */
 public final class LabRolls extends ScheduledTask {
     private final LabNetwork lab;
@@ -60,6 +69,8 @@ public final class LabRolls extends ScheduledTask {
     private final ObjectArrayList<LabSpecimen> due = new ObjectArrayList<>();
     /** The specimens of {@link #due} the pass pays for. */
     private final ObjectArrayList<LabSpecimen> paid = new ObjectArrayList<>();
+    /** Whether each of {@link #paid} is a Hardy specimen running dry: no nutrient, at the tier it last ran on. */
+    private final BooleanArrayList paidDry = new BooleanArrayList();
     /** What the pass hands its specimens; its loot holds the pass's drops. */
     private final LabPass pass;
     /** The pass's drops merged into full stacks, so the output is searched once per stack, not once per drop. */
@@ -193,6 +204,7 @@ public final class LabRolls extends ScheduledTask {
             paused = false;
             boostAbove = FarmsServerConfig.ratesAutoBoostAbovePercent();
             normalBelow = FarmsServerConfig.ratesAutoNormalBelowPercent();
+            readTank(hub);
             long earliest = collectDue(gameTime, fillPercent(hub));
             if (due.isEmpty()) {
                 hub.setNextRoll(earliest);
@@ -203,6 +215,7 @@ public final class LabRolls extends ScheduledTask {
                 return WAIT;
             }
             rollBatch(hub, group, gameTime);
+            readTank(hub);
             int fill = fillPercent(hub);
             // The paid vats are a subsequence of the due ones, in order.
             int paidNext = 0;
@@ -220,7 +233,7 @@ public final class LabRolls extends ScheduledTask {
                 }
                 // Each cycle runs and pays at the rate chosen when it starts, from the tank as this pass left it.
                 vat.updateBoost(fill, boostAbove, normalBelow);
-                int cycle = vat.cycleTicks(pass);
+                int cycle = cycleOf(vat);
                 // The cadence follows the schedule, so a run the scheduler deferred a tick does not shift later
                 // cycles; after a pause the next cycle counts from now.
                 long following = vat.nextRoll() + cycle;
@@ -238,6 +251,7 @@ public final class LabRolls extends ScheduledTask {
             rolling.clear();
             due.clear();
             paid.clear();
+            paidDry.clear();
             merged.clear();
             open.clear();
             pass.endPass();
@@ -278,6 +292,77 @@ public final class LabRolls extends ScheduledTask {
         pass.baseYield = CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier());
         pass.xpDrops = FarmsServerConfig.limitsXpDrops();
         pass.playerKillDrops = FarmsServerConfig.limitsPlayerKillDrops();
+        pass.gainAtTen = FarmsServerConfig.traitsGainPercentAt10();
+        pass.luckyMultiplier = FarmsServerConfig.traitsLuckyMultiplier();
+        pass.frugalEvery = FarmsServerConfig.traitsFrugalEvery();
+        pass.hardySpeed = FarmsServerConfig.traitsHardySpeedPercent();
+        // The prices, which a Hardy specimen's cycle length asks for before the pass pays.
+        pass.nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
+        pass.muPerKill = FarmsServerConfig.rollsMuPerRoll();
+        pass.boostNutrient = FarmsServerConfig.ratesBoostNutrientPercent();
+        pass.strengthAtTen = FarmsServerConfig.traitsStrengthPercentAt10();
+    }
+
+    /** Reads the hub tank's nutrient and medium tier into the pass, and has the specimens see that tier. */
+    private void readTank(LabHubBlockEntity hub) {
+        FluidTank tank = hub.storage().tank();
+        boolean media = tank.resource().map(key -> key.fluid().is(NutrientTags.MEDIA)).orElse(false);
+        pass.hubMedium = media ? hub.storage().mediumTier().orElse(null) : null;
+        pass.nutrientLeft = pass.hubMedium == null ? 0 : tank.amount();
+        pass.useMedium(pass.hubMedium);
+    }
+
+    /**
+     * The cycle {@code vat} starts now: its own, or at {@code traits.hardySpeedPercent} of the speed for a Hardy
+     * specimen that would run dry ({@link #runsDry}).
+     */
+    private int cycleOf(LabSpecimen vat) {
+        int cycle = vat.cycleTicks(pass);
+        if (pass.hardySpeed >= 100 || !runsDry(vat)) {
+            return cycle;
+        }
+        return (int) Math.clamp((long) cycle * 100 / pass.hardySpeed, 1, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Prices one cycle of {@code vat} at the medium the pass shows ({@link LabSpecimen#quote}), the free cycle of a
+     * Frugal specimen at no nutrient; whether it quoted.
+     */
+    private boolean quote(LabSpecimen vat) {
+        if (!vat.quote(pass)) {
+            return false;
+        }
+        if ((vat.traits() & SpecimenTrait.FRUGAL.bit()) != 0 && vat.traitRuns().frugalFree(pass.frugalEvery)) {
+            pass.quotedNutrient = 0;
+        }
+        return true;
+    }
+
+    /**
+     * Whether {@code vat} is a Hardy specimen that runs dry now: the hub's tank cannot pay its nutrient (empty or too
+     * little), and it runs at the tier it last ran on, which allows it (owner 2026-12-11). A medium of another tier is
+     * not dry: the specimen waits as any other.
+     */
+    private boolean runsDry(LabSpecimen vat) {
+        if ((vat.traits() & SpecimenTrait.HARDY.bit()) == 0) {
+            return false;
+        }
+        MediumTier last = vat.traitRuns().lastMedium();
+        if (last == null) {
+            return false;
+        }
+        if (pass.hubMedium != null) {
+            if (!quote(vat)) {
+                return false;
+            }
+            if (pass.quotedNutrient <= pass.nutrientLeft) {
+                return false;
+            }
+        }
+        pass.useMedium(last);
+        boolean quoted = quote(vat);
+        pass.useMedium(pass.hubMedium);
+        return quoted;
     }
 
     /**
@@ -321,7 +406,7 @@ public final class LabRolls extends ScheduledTask {
             if (next < 0) {
                 vat.updateBoost(fill, boostAbove, normalBelow);
             }
-            int cycle = vat.cycleTicks(pass);
+            int cycle = cycleOf(vat);
             if (next < 0 || next > gameTime + cycle) {
                 next = gameTime + cycle;
                 vat.setNextRoll(next);
@@ -375,31 +460,37 @@ public final class LabRolls extends ScheduledTask {
     private void rollBatch(LabHubBlockEntity hub, TaskGroup group, long gameTime) {
         FluidTank tank = hub.storage().tank();
         FluidKey medium = tank.resource().filter(key -> key.fluid().is(NutrientTags.MEDIA)).orElse(null);
-        long nutrient = medium == null ? 0 : tank.amount();
+        long nutrient = pass.nutrientLeft;
         long mu = hub.energy().stored();
-        // The pass's config, read once; the same math as CycleNumbers' public numbers, which the screen shows.
-        pass.nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
-        pass.muPerKill = FarmsServerConfig.rollsMuPerRoll();
-        pass.boostNutrient = FarmsServerConfig.ratesBoostNutrientPercent();
-        pass.strengthAtTen = FarmsServerConfig.traitsStrengthPercentAt10();
-        // Without a medium nothing runs; each specimen asks whether the tier allows it.
-        pass.medium = hub.storage().mediumTier().orElse(null);
-        pass.maxClass = ClassGate.maxClass(pass.medium);
-        if (medium == null || pass.medium == null) {
-            return;
-        }
+        // Each specimen asks whether the tier allows it; without a medium only Hardy specimens run, dry.
+        MediumTier hubMedium = pass.hubMedium;
         long nutrientCost = 0;
         long muCost = 0;
         for (int i = 0; i < due.size(); i++) {
             LabSpecimen vat = due.get(i);
-            if (!vat.quote(pass)) {
-                continue;
-            }
+            boolean quoted = hubMedium != null && quote(vat);
             long nutrientEach = pass.quotedNutrient;
             long muEach = pass.quotedMu;
-            if (RollCost.fits(nutrientCost, nutrientEach, nutrient) && RollCost.fits(muCost, muEach, mu)) {
+            if (quoted && RollCost.fits(nutrientCost, nutrientEach, nutrient) && RollCost.fits(muCost, muEach, mu)) {
                 paid.add(vat);
+                paidDry.add(false);
                 nutrientCost += nutrientEach;
+                muCost += muEach;
+                continue;
+            }
+            // Hardy: the tank cannot pay its nutrient, so it runs on MU alone at the tier it last ran on.
+            boolean dry = quoted ? !RollCost.fits(nutrientCost, nutrientEach, nutrient) : hubMedium == null;
+            MediumTier last = vat.traitRuns().lastMedium();
+            if (!dry || last == null || (vat.traits() & SpecimenTrait.HARDY.bit()) == 0) {
+                continue;
+            }
+            pass.useMedium(last);
+            quoted = quote(vat);
+            pass.useMedium(hubMedium);
+            muEach = pass.quotedMu;
+            if (quoted && RollCost.fits(muCost, muEach, mu)) {
+                paid.add(vat);
+                paidDry.add(true);
                 muCost += muEach;
             }
         }
@@ -414,13 +505,20 @@ public final class LabRolls extends ScheduledTask {
         if (hub.energy().stored() < muCost) {
             return;
         }
-        try (Transaction transaction = Transaction.openRoot()) {
-            if (nutrientCost > 0 && !HubHandlers.extractExactly(tank, medium, nutrientCost, transaction)) {
-                return;
+        if (nutrientCost > 0) {
+            try (Transaction transaction = Transaction.openRoot()) {
+                if (medium == null || !HubHandlers.extractExactly(tank, medium, nutrientCost, transaction)) {
+                    return;
+                }
+                transaction.commit();
             }
-            transaction.commit();
         }
         hub.useEnergy(muCost);
+        for (int i = 0; i < paid.size(); i++) {
+            LabSpecimen vat = paid.get(i);
+            vat.traitRuns().paid(paidDry.getBoolean(i) ? null : hubMedium,
+                    (vat.traits() & SpecimenTrait.FRUGAL.bit()) != 0, pass.frugalEvery);
+        }
         // Paid: only now the specimens roll, so a pass that could not pay never rolls.
         pass.random.setSeed(passSeed(level.getSeed(), hub.getBlockPos().asLong(), gameTime));
         pass.curve = FarmsServerConfig.successCurve();
@@ -428,13 +526,17 @@ public final class LabRolls extends ScheduledTask {
         pass.maxPercent = FarmsServerConfig.successMaxPercent();
         for (int i = 0; i < paid.size(); i++) {
             LabSpecimen vat = paid.get(i);
-            int chance = vat.successChance(pass);
-            if (chance < 0) {
-                continue;
+            boolean dry = paidDry.getBoolean(i);
+            if (dry) {
+                pass.useMedium(vat.traitRuns().lastMedium());
             }
-            if (pass.random.nextInt(SuccessCurve.CERTAIN) < chance) {
+            int chance = vat.successChance(pass);
+            if (chance >= 0 && pass.random.nextInt(SuccessCurve.CERTAIN) < chance) {
                 vat.succeed(pass);
                 succeeded++;
+            }
+            if (dry) {
+                pass.useMedium(hubMedium);
             }
         }
         mergeLoot();

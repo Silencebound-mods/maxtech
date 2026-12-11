@@ -64,7 +64,7 @@ public final class StallPanelLines {
         StallStatus status = panel.status(index);
         lines.add(line(Kind.TITLE, panel.animal(index) == null ? Component.translatable(EMPTY_STALL_KEY) : animalName));
         lines.add(new Line(Kind.STATUS, Component.translatable(status.translationKey()), 0F, status.tone()));
-        if (status == StallStatus.RUNNING) {
+        if (status.isRunning()) {
             lines.add(line(Kind.PROGRESS, Component.empty()));
         }
         if (made(panel, index) > 0) {

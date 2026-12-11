@@ -187,7 +187,7 @@ public final class SoilTrayBlockEntity extends RackPlot<SoilRackControllerBlockE
         ResourceLocation plant = data == null ? null : data.target();
         int mode = status == PlotStatus.PAUSED
                 ? PlotGrowth.FULL
-                : status == PlotStatus.RUNNING ? PlotGrowth.GROWING : PlotGrowth.YOUNG;
+                : status.isRunning() ? PlotGrowth.GROWING : PlotGrowth.YOUNG;
         int cycle = 0;
         long phase = -1;
         if (mode == PlotGrowth.GROWING && nextRoll() >= 0) {
@@ -330,11 +330,12 @@ public final class SoilTrayBlockEntity extends RackPlot<SoilRackControllerBlockE
         if (known == null) {
             return;
         }
-        int rolls = CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random());
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
+        double lucky = pass.lucky(traits());
         rolling = pass;
         try {
             for (int i = 0; i < rolls; i++) {
-                known.roll(pass.level(), worldPosition, pass.random(), collect);
+                known.roll(pass.level(), worldPosition, pass.random(), lucky, collect);
             }
         } finally {
             rolling = null;

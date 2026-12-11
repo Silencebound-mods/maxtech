@@ -118,6 +118,10 @@ public final class FarmsServerConfig {
     private static final Supplier<VirtualKills.Mode> DROPS_VIRTUAL_KILLS;
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
+    private static final IntSupplier TRAITS_GAIN_AT_10;
+    private static final DoubleSupplier TRAITS_LUCKY_MULTIPLIER;
+    private static final IntSupplier TRAITS_FRUGAL_EVERY;
+    private static final IntSupplier TRAITS_HARDY_SPEED;
     private static final IntSupplier LIMITS_MAX_VATS;
     private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier LIMITS_MAX_STALLS;
@@ -407,6 +411,19 @@ public final class FarmsServerConfig {
                 .comment("Nutrient and MU per cycle of a specimen with Strength 10, in percent of the base; linear"
                         + " from 100 at Strength 1.")
                 .defineInRange("strengthPercentAt10", CONFIG.intDefault("traits.strengthPercentAt10"), 0, 100);
+        TRAITS_GAIN_AT_10 = BUILDER
+                .comment("Chance in percent that each roll of a successful cycle of a specimen with Gain 10 rolls once"
+                        + " more; linear from 0 at Gain 1.")
+                .defineInRange("gainPercentAt10", CONFIG.intDefault("traits.gainPercentAt10"), 0, 100);
+        TRAITS_LUCKY_MULTIPLIER = BUILDER
+                .comment("Lucky specimens roll drops whose chance is under 10 percent at this many times the chance.")
+                .defineInRange("luckyMultiplier", CONFIG.doubleDefault("traits.luckyMultiplier"), 1.0, 10.0);
+        TRAITS_FRUGAL_EVERY = BUILDER.comment("One cycle in this many of a Frugal specimen uses no nutrient.")
+                .defineInRange("frugalEvery", CONFIG.intDefault("traits.frugalEvery"), 2, 1000);
+        TRAITS_HARDY_SPEED = BUILDER
+                .comment("Speed in percent of a Hardy specimen's cycles while the hub's tank cannot pay its nutrient;"
+                        + " such a cycle takes MU only.")
+                .defineInRange("hardySpeedPercent", CONFIG.intDefault("traits.hardySpeedPercent"), 1, 100);
         BUILDER.pop();
         BUILDER.push("limits");
         LIMITS_MAX_VATS = BUILDER
@@ -1179,6 +1196,26 @@ public final class FarmsServerConfig {
     /** Nutrient and MU per cycle at Strength 10 in percent of the base ({@code traits.strengthPercentAt10}). */
     public static int traitsStrengthPercentAt10() {
         return loadedInt(TRAITS_STRENGTH_AT_10, "traits.strengthPercentAt10");
+    }
+
+    /** Bonus roll chance in percent per roll at Gain 10 ({@code traits.gainPercentAt10}). */
+    public static int traitsGainPercentAt10() {
+        return loadedInt(TRAITS_GAIN_AT_10, "traits.gainPercentAt10");
+    }
+
+    /** What Lucky multiplies a drop chance under 10 % by ({@code traits.luckyMultiplier}). */
+    public static double traitsLuckyMultiplier() {
+        return loadedDouble(TRAITS_LUCKY_MULTIPLIER, "traits.luckyMultiplier");
+    }
+
+    /** Every how many cycles a Frugal specimen uses no nutrient ({@code traits.frugalEvery}). */
+    public static int traitsFrugalEvery() {
+        return loadedInt(TRAITS_FRUGAL_EVERY, "traits.frugalEvery");
+    }
+
+    /** Cycle speed in percent of a Hardy specimen running dry ({@code traits.hardySpeedPercent}). */
+    public static int traitsHardySpeedPercent() {
+        return loadedInt(TRAITS_HARDY_SPEED, "traits.hardySpeedPercent");
     }
 
     private record ParsedCurve(String text, @Nullable SuccessCurve curve) {

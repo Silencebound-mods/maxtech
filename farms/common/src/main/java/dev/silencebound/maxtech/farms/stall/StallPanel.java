@@ -86,7 +86,7 @@ public final class StallPanel implements RackHologramPanel {
                 case FULL -> pause++;
                 case IDLE -> rest++;
                 default -> {
-                    if (state == StallStatus.RUNNING) {
+                    if (state.isRunning()) {
                         run++;
                     } else {
                         none++;
@@ -102,7 +102,7 @@ public final class StallPanel implements RackHologramPanel {
 
     /** The marker a stall in {@code status} gets: Full for a full output or tank, Idle for any other stop. */
     public static RackPanel.Marker marker(StallStatus status) {
-        if (status == StallStatus.EMPTY || status == StallStatus.RUNNING || status == StallStatus.NO_ROW) {
+        if (status == StallStatus.EMPTY || status.isRunning() || status == StallStatus.NO_ROW) {
             return RackPanel.Marker.NONE;
         }
         return status.lamp() == PlotLamp.FULL ? RackPanel.Marker.FULL : RackPanel.Marker.IDLE;
@@ -138,7 +138,7 @@ public final class StallPanel implements RackHologramPanel {
                 animal[i] = indexOf(animalPalette, data.target().toString());
                 cycle[i] = stall.cycleTicks(stall.isBoosting(), floor);
                 long next = stall.nextRoll();
-                if (state == StallStatus.RUNNING && next >= 0 && cycle[i] > 0) {
+                if (state.isRunning() && next >= 0 && cycle[i] > 0) {
                     phase[i] = Math.floorMod(next, (long) cycle[i]);
                 }
                 Entity roll = stall.getLevel() instanceof ServerLevel server ? stall.rollEntity(server) : null;
