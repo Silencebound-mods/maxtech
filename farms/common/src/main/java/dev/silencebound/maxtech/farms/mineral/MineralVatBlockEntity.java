@@ -329,6 +329,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (slot == SPECIMEN) {
             cultureKnown = false;
             nextRoll = -1;
+            traitRuns.reset();
             Level at = level;
             if (at instanceof ServerLevel) {
                 // The renderer shows the culture; only its mineral goes to clients.

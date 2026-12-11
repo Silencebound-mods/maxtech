@@ -29,7 +29,7 @@ public final class VatLook {
     static int of(GelVat vat, VatStatus status) {
         int tone = switch (status) {
             case EMPTY, REDSTONE_OFF -> IDLE;
-            case RUNNING -> RUNNING;
+            case RUNNING, RUNNING_DRY -> RUNNING;
             default -> WARN;
         };
         int look = vat.isFormedBox() ? tone | BOX : tone;

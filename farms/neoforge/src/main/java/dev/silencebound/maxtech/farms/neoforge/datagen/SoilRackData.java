@@ -491,6 +491,7 @@ final class SoilRackData {
                 case LAB_FULL -> "Lab full: over the server's plot limit";
                 case NEEDS_RESEARCH -> "Needs research for this plant's medium";
                 case NO_MEDIUM -> "No medium in the hub";
+                case RUNNING_DRY -> "Running dry (Hardy)";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
                 case NEEDS_ADVANCED -> "Needs advanced medium";
                 case PAUSED -> "Paused: hub output full";

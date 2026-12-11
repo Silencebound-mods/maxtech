@@ -569,7 +569,7 @@ public final class MineralVatGameTests {
     }
 
     /** The culture files of the server's datapacks, by id as the loader sees them. */
-    private static Map<ResourceLocation, JsonElement> loadedFiles(GameTestHelper helper) {
+    static Map<ResourceLocation, JsonElement> loadedFiles(GameTestHelper helper) {
         Map<ResourceLocation, JsonElement> files = new HashMap<>();
         String prefix = MineralCultures.DIRECTORY + "/";
         helper.getLevel().getServer().getResourceManager()

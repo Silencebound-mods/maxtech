@@ -89,12 +89,39 @@ class TraitEffectsTest {
 
     @Test
     void luckySplitKeepsThePlayerKillCardChance() {
-        LootTiers.Split split = new LootTiers.Split(JsonParser.parseString("{\"pools\": []}").getAsJsonObject(),
-                List.of(JsonParser.parseString("{\"rolls\": 1, \"entries\": []}").getAsJsonObject()), List.of(), false);
-        JsonObject table = LootTiers.withPlayerKill(LootTiers.lucky(split, 1.5), 2);
-        JsonObject card = table.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("conditions").get(0)
-                .getAsJsonObject();
-        assertEquals(0.02F, card.get("chance").getAsFloat(), 1e-6);
+        JsonObject table = JsonParser.parseString("""
+                {"pools": [
+                  {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:bone_meal"}],
+                   "conditions": [{"condition": "minecraft:random_chance", "chance": 0.05}]},
+                  {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:wither_skeleton_skull",
+                   "conditions": [{"condition": "minecraft:killed_by_player"},
+                     {"condition": "minecraft:random_chance", "chance": 0.025}]}]}
+                ]}""").getAsJsonObject();
+        LootTiers.Split split = LootTiers.split(table, "minecraft:wither_skeleton_skull"::equals);
+        JsonObject rolled = LootTiers.withPlayerKill(LootTiers.lucky(split, 1.5), 2);
+        assertEquals(2, rolled.getAsJsonArray("pools").size());
+        // The common pool's 5 % is raised to the Lucky value; the card's 2 % is the card's, not Lucky's.
+        assertEquals(0.075F, chance(rolled, 0).get("chance").getAsFloat(), 1e-6);
+        assertEquals(0.02F, chance(rolled, 1).get("chance").getAsFloat(), 1e-6);
+        // Without Lucky the same table keeps both.
+        JsonObject plain = LootTiers.withPlayerKill(split, 2);
+        assertEquals(0.05F, chance(plain, 0).get("chance").getAsFloat(), 1e-6);
+        assertEquals(0.02F, chance(plain, 1).get("chance").getAsFloat(), 1e-6);
+    }
+
+    @Test
+    void resetForgetsTheCountAndTheTier() {
+        int[] changes = new int[1];
+        TraitRuns runs = new TraitRuns(() -> changes[0]++);
+        runs.reset();
+        assertEquals(0, changes[0]);
+        runs.paid(MediumTier.BASIC, true, 4);
+        runs.paid(MediumTier.BASIC, true, 4);
+        int before = changes[0];
+        runs.reset();
+        assertEquals(0, runs.frugalCount());
+        assertNull(runs.lastMedium());
+        assertEquals(before + 1, changes[0]);
     }
 
     @Test

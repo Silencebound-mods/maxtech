@@ -183,6 +183,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
     private void plantChanged(ItemStack next) {
         plant = next.isEmpty() ? ItemStack.EMPTY : next.copyWithCount(1);
         nextRoll = -1;
+        traitRuns.reset();
         numbersKnown = false;
         forgetPlant();
         setChanged();

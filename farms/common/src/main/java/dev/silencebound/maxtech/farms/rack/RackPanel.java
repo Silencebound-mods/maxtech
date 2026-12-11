@@ -64,7 +64,7 @@ public final class RackPanel implements RackHologramPanel {
                 case FULL -> pause++;
                 case IDLE -> rest++;
                 default -> {
-                    if (state == PlotStatus.RUNNING) {
+                    if (state.isRunning()) {
                         run++;
                     } else {
                         none++;
@@ -118,7 +118,7 @@ public final class RackPanel implements RackHologramPanel {
                 plant[i] = at;
                 cycle[i] = tray.cycleTicks(tray.isBoosting(), floor);
                 long next = tray.nextRoll();
-                if (state == PlotStatus.RUNNING && next >= 0 && cycle[i] > 0) {
+                if (state.isRunning() && next >= 0 && cycle[i] > 0) {
                     phase[i] = Math.floorMod(next, (long) cycle[i]);
                 }
             }

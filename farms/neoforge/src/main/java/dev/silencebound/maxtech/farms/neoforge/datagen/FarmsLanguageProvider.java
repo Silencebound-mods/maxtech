@@ -189,6 +189,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
         add("gui.maxtech_farms.gel_vat.status.running", "Culturing");
+        add("gui.maxtech_farms.gel_vat.status.running_dry", "Running dry (Hardy)");
         add("gui.maxtech_farms.gel_vat.status.redstone_off", "Off by redstone");
         add(MachineTabs.HOLOGRAM_TAB_KEY, "Hologram");
         add(MachineTabs.HOLOGRAM_HEADER_KEY, "Shown in the world");

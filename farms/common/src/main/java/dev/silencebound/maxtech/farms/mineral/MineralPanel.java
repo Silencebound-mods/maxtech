@@ -78,7 +78,7 @@ public final class MineralPanel {
         int rolls = CycleNumbers.killsPerHour(batch, chance,
                 CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier()), cycle);
         long next = vat.nextRoll();
-        long cyclePhase = status == MineralVatStatus.RUNNING && next >= 0 ? Math.floorMod(next, cycle) : -1;
+        long cyclePhase = status.isRunning() && next >= 0 ? Math.floorMod(next, cycle) : -1;
         return set(id, status, vat.stability(), vat.growth(), vat.strength(), MineralVatMenu.chancePercent(vat), cycle,
                 rolls, cyclePhase);
     }

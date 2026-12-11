@@ -298,7 +298,7 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         boolean sent = !Objects.equals(animal, shownAnimal) || colour != shownColour;
         int cycle = 0;
         long phase = -1;
-        if (status == StallStatus.RUNNING && nextRoll() >= 0 && hasPlant()) {
+        if (status.isRunning() && nextRoll() >= 0 && hasPlant()) {
             cycle = cycleTicks(isBoosting(), FarmsServerConfig.limitsMinCycleTicks());
             phase = Math.floorMod(nextRoll(), (long) cycle);
         }

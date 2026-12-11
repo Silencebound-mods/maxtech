@@ -116,7 +116,7 @@ public final class VatPanel {
         int kills = CycleNumbers.killsPerHour(batch, chance,
                 CycleNumbers.yieldBasisPoints(FarmsServerConfig.limitsYieldMultiplier()), cycle);
         long next = vat.nextRoll();
-        long cyclePhase = status == VatStatus.RUNNING && next >= 0 ? Math.floorMod(next, cycle) : -1;
+        long cyclePhase = status.isRunning() && next >= 0 ? Math.floorMod(next, cycle) : -1;
         // A cycle that stops freezes the mob as far as it was built; a new specimen shows whole until it runs.
         int frozen;
         if (!data.target().equals(mob)) {

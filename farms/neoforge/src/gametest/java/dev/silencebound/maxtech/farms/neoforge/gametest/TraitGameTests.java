@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
@@ -9,9 +11,12 @@ import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import dev.silencebound.maxtech.farms.mineral.MineralVatBlockEntity;
+import dev.silencebound.maxtech.farms.mineral.MineralCultures;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
+import dev.silencebound.maxtech.farms.mineral.MineralVatStatus;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackPlot;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlockEntity;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
@@ -19,7 +24,9 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
+import dev.silencebound.maxtech.farms.stall.StallStatus;
 import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.farms.vat.VatStatus;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -58,6 +65,7 @@ public final class TraitGameTests {
     private static final BlockPos PLOT = new BlockPos(4, 1, 1);
     private static final long MU = 50_000;
     private static final int GAIN_PASSES = 50;
+    private static final int LUCKY_PASSES = 40;
     private static final String CERTAIN = "success.curve;success.maxPercent";
     private static final String CERTAIN_VALUES = "1=100;100";
 
@@ -88,7 +96,13 @@ public final class TraitGameTests {
                     new Test(helper -> frugal(helper, kind), CERTAIN + ";traits.frugalEvery", CERTAIN_VALUES + ";4"));
             tests.put("trait_hardy_" + kind.id(), new Test(helper -> hardy(helper, kind),
                     CERTAIN + ";traits.hardySpeedPercent", CERTAIN_VALUES + ";50"));
+            tests.put("trait_frugal_hardy_" + kind.id(), new Test(helper -> frugalHardy(helper, kind),
+                    CERTAIN + ";traits.frugalEvery", CERTAIN_VALUES + ";4"));
+            tests.put("trait_swap_resets_" + kind.id(), new Test(helper -> swapResets(helper, kind),
+                    CERTAIN + ";traits.frugalEvery", CERTAIN_VALUES + ";4"));
         }
+        tests.put("trait_lucky_mineral_vat",
+                new Test(TraitGameTests::luckyMineral, CERTAIN + ";traits.luckyMultiplier", CERTAIN_VALUES + ";10.0"));
         return Map.copyOf(tests);
     }
 
@@ -181,44 +195,181 @@ public final class TraitGameTests {
     }
 
     /**
-     * A Hardy specimen that never ran waits on an empty tank; once it ran on medium the block remembers the tier. With
-     * the tank emptied a plain specimen in the block pauses (no cycle, no MU), and a Hardy one runs dry: MU only, no
-     * nutrient, a success, its next cycle at {@code traits.hardySpeedPercent} (50 here) of the speed.
+     * A Hardy specimen that never ran waits on an empty tank (status No medium); once it ran on medium the block
+     * remembers the tier, over a save and load too. With the tank emptied it runs dry: status Running dry, MU only, no
+     * nutrient, a success, its next cycle at {@code traits.hardySpeedPercent} (50 here) of the speed. A tank with some
+     * nutrient but less than the cost counts as dry too. A plain specimen in the block pauses on an empty tank and
+     * shows No medium, even when the block remembers a tier.
      */
     private static void hardy(GameTestHelper helper, Kind kind) {
         LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 0, MU);
         place(helper, kind, specimen(kind, 1, Set.of(SpecimenTrait.HARDY)));
         long start = helper.getLevel().getGameTime() + 10;
+        LabSpecimen[] current = new LabSpecimen[1];
+        long[] normal = new long[1];
+        long[] cost = new long[1];
         helper.startSequence().thenWaitUntil(() -> ready(helper, kind)).thenExecute(() -> {
             LabRolls rolls = RollGameTests.rolls(helper);
             pass(rolls, start);
             helper.assertValueEqual(rolls.rolled(), 0L, "a Hardy block that never ran waits on an empty tank");
             helper.assertValueEqual(hub.energy().stored(), MU, "MU before the block ran");
+            helper.assertValueEqual(status(block(helper, kind)), "NO_MEDIUM", "status of a Hardy block that never ran");
             hub.storage().tank().set(FluidKey.of(NutrientFluids.of(MediumTier.BASIC).source().get()), 1000);
             pass(rolls, start + 1);
             helper.assertValueEqual(rolls.rolled(), 1L, "the cycle on medium");
             LabSpecimen block = block(helper, kind);
-            long normal = block.nextRoll() - (start + 1);
-            helper.assertValueEqual(block.traitRuns().lastMedium(), MediumTier.BASIC, "the tier it ran on");
+            normal[0] = block.nextRoll() - (start + 1);
+            cost[0] = 1000 - hub.storage().tank().amount();
+            helper.assertTrue(cost[0] > 1, "the cycle cost nutrient");
+            helper.assertValueEqual(tier(block), "BASIC", "the tier it ran on");
+            current[0] = reload(helper, kind, block);
+            helper.assertValueEqual(tier(current[0]), "BASIC", "the tier after the load");
+        }).thenWaitUntil(() -> helper.assertTrue(inLab(current[0]), "the loaded block is in the lab"))
+                .thenExecute(() -> {
+                    LabRolls rolls = RollGameTests.rolls(helper);
+                    LabSpecimen block = current[0];
+                    hub.storage().tank().clear();
+                    helper.assertValueEqual(status(block), "RUNNING_DRY", "status of a Hardy block on a dry tank");
+                    long mu = hub.energy().stored();
+                    pass(rolls, start + 2);
+                    helper.assertValueEqual(rolls.rolled(), 2L, "the Hardy specimen runs dry");
+                    helper.assertValueEqual(rolls.succeeded(), 2L, "the dry cycle succeeded");
+                    helper.assertTrue(hub.energy().stored() < mu, "the dry cycle took MU");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 0L, "no nutrient");
+                    helper.assertValueEqual(block.nextRoll() - (start + 2), normal[0] * 2,
+                            "the dry cycle at half speed");
 
-            setSpecimen(block, specimen(kind, 1, Set.of()));
+                    // Too little nutrient for the cost counts as dry: none is taken.
+                    long little = cost[0] - 1;
+                    hub.storage().tank().set(FluidKey.of(NutrientFluids.of(MediumTier.BASIC).source().get()), little);
+                    pass(rolls, start + 3);
+                    helper.assertValueEqual(rolls.rolled(), 3L, "the cycle on too little nutrient");
+                    helper.assertValueEqual(hub.storage().tank().amount(), little, "too little nutrient is left alone");
+                    helper.assertValueEqual(block.nextRoll() - (start + 3), normal[0] * 2,
+                            "the cycle on too little nutrient at half speed");
+
+                    // A plain specimen pauses even though the block remembers a tier.
+                    hub.storage().tank().clear();
+                    setSpecimen(block, specimen(kind, 1, Set.of()));
+                    block.traitRuns().paid(MediumTier.BASIC, false, 4);
+                    helper.assertValueEqual(status(block), "NO_MEDIUM", "status of a plain specimen on a dry tank");
+                    mu = hub.energy().stored();
+                    int output = MineralVatGameTests.outputTotal(hub);
+                    pass(rolls, start + 4);
+                    helper.assertValueEqual(rolls.rolled(), 3L, "a plain specimen pauses on an empty tank");
+                    helper.assertValueEqual(hub.energy().stored(), mu, "MU of the paused cycle");
+                    helper.assertValueEqual(MineralVatGameTests.outputTotal(hub), output, "output of the paused cycle");
+                }).thenSucceed();
+    }
+
+    /**
+     * A Frugal and Hardy specimen: a cycle run dry pays no nutrient but counts for Frugal like any paid cycle (agreed:
+     * Frugal counts every cycle that pays, in MU alone too). Wet, dry, wet, then the fourth is free: it is free only if
+     * the dry cycle counted.
+     */
+    private static void frugalHardy(GameTestHelper helper, Kind kind) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 10_000, MU);
+        place(helper, kind, specimen(kind, 1, Set.of(SpecimenTrait.FRUGAL, SpecimenTrait.HARDY)));
+        long start = helper.getLevel().getGameTime() + 10;
+        helper.startSequence().thenWaitUntil(() -> ready(helper, kind)).thenExecute(() -> {
+            LabRolls rolls = RollGameTests.rolls(helper);
+            long cost = paidNutrient(hub, rolls, start);
+            helper.assertTrue(cost > 0, "the first cycle pays nutrient");
+            long left = hub.storage().tank().amount();
             hub.storage().tank().clear();
-            long mu = hub.energy().stored();
-            int output = MineralVatGameTests.outputTotal(hub);
-            pass(rolls, start + 2);
-            helper.assertValueEqual(rolls.rolled(), 1L, "a plain specimen pauses on an empty tank");
-            helper.assertValueEqual(hub.energy().stored(), mu, "MU of the paused cycle");
-            helper.assertValueEqual(MineralVatGameTests.outputTotal(hub), output, "output of the paused cycle");
-            helper.assertValueEqual(block.nextRoll() - (start + 2), normal, "the paused block's next cycle");
-
-            setSpecimen(block, specimen(kind, 1, Set.of(SpecimenTrait.HARDY)));
-            pass(rolls, start + 3);
-            helper.assertValueEqual(rolls.rolled(), 2L, "the Hardy specimen runs dry");
-            helper.assertValueEqual(rolls.succeeded(), 2L, "the dry cycle succeeded");
-            helper.assertTrue(hub.energy().stored() < mu, "the dry cycle took MU");
-            helper.assertValueEqual(hub.storage().tank().amount(), 0L, "no nutrient");
-            helper.assertValueEqual(block.nextRoll() - (start + 3), normal * 2, "the dry cycle at half speed");
+            helper.assertValueEqual(paidNutrient(hub, rolls, start + 1), 0L, "the dry cycle pays no nutrient");
+            helper.assertValueEqual(rolls.rolled(), 2L, "the dry cycle ran");
+            helper.assertValueEqual(block(helper, kind).traitRuns().frugalCount(), 2, "the dry cycle counted");
+            hub.storage().tank().set(FluidKey.of(NutrientFluids.of(MediumTier.BASIC).source().get()), left);
+            helper.assertValueEqual(paidNutrient(hub, rolls, start + 2), cost, "the third cycle pays");
+            helper.assertValueEqual(paidNutrient(hub, rolls, start + 3), 0L, "the fourth cycle is free");
+            helper.assertValueEqual(paidNutrient(hub, rolls, start + 4), cost, "the fifth cycle pays");
         }).thenSucceed();
+    }
+
+    /** A specimen put into a block that held another starts with no Frugal count and no remembered tier. */
+    private static void swapResets(GameTestHelper helper, Kind kind) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 10_000, MU);
+        place(helper, kind, specimen(kind, 1, Set.of(SpecimenTrait.FRUGAL, SpecimenTrait.HARDY)));
+        long start = helper.getLevel().getGameTime() + 10;
+        helper.startSequence().thenWaitUntil(() -> ready(helper, kind)).thenExecute(() -> {
+            LabRolls rolls = RollGameTests.rolls(helper);
+            pass(rolls, start);
+            pass(rolls, start + 1);
+            LabSpecimen block = block(helper, kind);
+            helper.assertValueEqual(block.traitRuns().frugalCount(), 2, "the count before the swap");
+            helper.assertValueEqual(tier(block), "BASIC", "the tier before the swap");
+            setSpecimen(block, specimen(kind, 2, Set.of(SpecimenTrait.FRUGAL, SpecimenTrait.HARDY)));
+            helper.assertValueEqual(block.traitRuns().frugalCount(), 0, "the count after the swap");
+            helper.assertValueEqual(tier(block), "none", "the tier after the swap");
+            hub.storage().tank().clear();
+            long rolled = rolls.rolled();
+            pass(rolls, start + 2);
+            helper.assertValueEqual(rolls.rolled(), rolled, "the new Hardy specimen has not run, so it waits");
+        }).thenSucceed();
+    }
+
+    /**
+     * A mineral culture whose one output has a 9 % chance per roll, with {@code traits.luckyMultiplier} 10: a Lucky
+     * specimen gets 90 %, a plain one stays at 9 %. The pass's random is seeded from the world seed, so the counts over
+     * {@value #LUCKY_PASSES} passes are noise around 4 (plain) and 36 (Lucky); the asserts sit more than four standard
+     * deviations away from both (plain at most 12, Lucky at least 20).
+     */
+    private static void luckyMineral(GameTestHelper helper) {
+        LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 16_000, MU);
+        ResourceLocation target = MaxtechFarms.id("lucky_test");
+        Map<ResourceLocation, JsonElement> original = MineralVatGameTests.loadedFiles(helper);
+        Map<ResourceLocation, JsonElement> files = new HashMap<>(original);
+        files.put(target,
+                JsonParser.parseString("{\"specimen\": \"" + target
+                        + "\", \"medium\": \"basic\", \"outputs\": [{\"item\": \"maxtech_farms:phosphorite\","
+                        + " \"chance\": 0.09}]}"));
+        MineralCultures.load(files);
+        helper.setBlock(MINERAL, MineralVatContent.MINERAL_VAT.get());
+        MineralVatGameTests.vat(helper, MINERAL).setSpecimen(luckySpecimen(target, Set.of()));
+        long start = helper.getLevel().getGameTime() + 10;
+        helper.startSequence().thenWaitUntil(() -> ready(helper, Kind.MINERAL_VAT)).thenExecute(() -> {
+            try {
+                LabRolls rolls = RollGameTests.rolls(helper);
+                int plain = 0;
+                for (int i = 0; i < LUCKY_PASSES; i++) {
+                    pass(rolls, start + i);
+                    plain += takeOutput(hub);
+                }
+                helper.assertValueEqual(rolls.succeeded(), (long) LUCKY_PASSES, "successes of the plain specimen");
+                setSpecimen(block(helper, Kind.MINERAL_VAT), luckySpecimen(target, Set.of(SpecimenTrait.LUCKY)));
+                int lucky = 0;
+                for (int i = 0; i < LUCKY_PASSES; i++) {
+                    pass(rolls, start + LUCKY_PASSES + i);
+                    lucky += takeOutput(hub);
+                }
+                helper.assertTrue(plain <= 12, "the plain specimen's hits at 9 %: " + plain);
+                helper.assertTrue(lucky >= 20, "the Lucky specimen's hits at 90 %: " + lucky);
+            } finally {
+                MineralCultures.load(original);
+            }
+        }).thenSucceed();
+    }
+
+    private static ItemStack luckySpecimen(ResourceLocation target, Set<SpecimenTrait> traits) {
+        return SpecimenItem.of(new Specimen(SpecimenKind.MINERAL, target, 1, 1, 1, 1, traits));
+    }
+
+    /** The tier {@code block} last ran on, as its name; "none" for no tier. */
+    private static String tier(LabSpecimen block) {
+        MediumTier tier = block.traitRuns().lastMedium();
+        return tier == null ? "none" : tier.name();
+    }
+
+    /** The state name of {@code block}'s status line. */
+    private static String status(LabSpecimen block) {
+        return switch (block) {
+            case GelVat vat -> VatStatus.of(vat).name();
+            case MineralVatBlockEntity vat -> MineralVatStatus.of(vat).name();
+            case SoilTrayBlockEntity tray -> PlotStatus.of(tray).name();
+            case StallBlockEntity stall -> StallStatus.of(stall).name();
+            default -> throw new GameTestAssertException("no status for " + block);
+        };
     }
 
     /** Runs one pass of the lab at {@code gameTime} with every specimen due. */

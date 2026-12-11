@@ -187,7 +187,7 @@ public final class SoilTrayBlockEntity extends RackPlot<SoilRackControllerBlockE
         ResourceLocation plant = data == null ? null : data.target();
         int mode = status == PlotStatus.PAUSED
                 ? PlotGrowth.FULL
-                : status == PlotStatus.RUNNING ? PlotGrowth.GROWING : PlotGrowth.YOUNG;
+                : status.isRunning() ? PlotGrowth.GROWING : PlotGrowth.YOUNG;
         int cycle = 0;
         long phase = -1;
         if (mode == PlotGrowth.GROWING && nextRoll() >= 0) {

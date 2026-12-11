@@ -650,6 +650,7 @@ public final class GelVat implements Owned, LabSpecimen {
         rollEntity = null;
         rollEntityKnown = false;
         nextRoll = -1;
+        traitRuns.reset();
         changed();
     }
 

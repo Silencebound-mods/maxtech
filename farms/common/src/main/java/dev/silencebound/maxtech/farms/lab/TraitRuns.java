@@ -58,6 +58,15 @@ public final class TraitRuns {
         }
     }
 
+    /** Forgets the count and the tier: another specimen is in the block. */
+    public void reset() {
+        if (frugalCount != 0 || lastMedium != null) {
+            frugalCount = 0;
+            lastMedium = null;
+            onChange.run();
+        }
+    }
+
     /** Writes the runs into {@code tag}, nothing for empty ones. */
     public void save(CompoundTag tag) {
         if (frugalCount != 0) {

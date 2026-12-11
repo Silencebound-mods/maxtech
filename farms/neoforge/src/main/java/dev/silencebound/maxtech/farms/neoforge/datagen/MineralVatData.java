@@ -125,6 +125,7 @@ final class MineralVatData {
                 case NEEDS_ADVANCED -> "Needs advanced medium";
                 case PAUSED -> "Paused: hub output full";
                 case RUNNING -> "Culturing";
+                case RUNNING_DRY -> "Running dry (Hardy)";
             });
         }
         for (MineralVatMineral line : MineralVatMineral.values()) {
