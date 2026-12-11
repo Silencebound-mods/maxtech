@@ -13,6 +13,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -36,12 +38,13 @@ import org.jspecify.annotations.Nullable;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidUtil;
 
 /**
- * The Gene Bridge block ({@link GeneBridgeBlockEntity}); a plain placeholder until its look and screen (FM7 item 3b).
- * Placed beside a soil tray or a stall's front it becomes a two-block cell of the rack or row ({@link BridgeHalf},
- * {@link BridgeCells}; FM7 item 4): the upper half goes on the block above, as a door's, and placing fails without room
- * for it; breaking either half breaks both and drops one bridge. Registers no ticker. A click with a gel bucket or
- * canister fills the tank; sneaking puts a canister into the canister slot instead; an empty hand takes the offspring
- * out, else the canister, else shows the status. Drops itself with everything it holds, creative breaking included.
+ * The Gene Bridge block ({@link GeneBridgeBlockEntity}): a casing with windows and an animated helix, and the screen
+ * {@link GeneBridgeMenu}. Placed beside a soil tray or a stall's front it becomes a two-block cell of the rack or row
+ * ({@link BridgeHalf}, {@link BridgeCells}; FM7 item 4): the upper half goes on the block above, as a door's, and
+ * placing fails without room for it; breaking either half breaks both and drops one bridge. Registers no ticker. A
+ * click with a gel bucket or canister fills the tank; sneaking puts a canister into the canister slot instead; an empty
+ * hand opens the screen (of the lower half for a cell). Drops itself with everything it holds, creative breaking
+ * included.
  */
 public final class GeneBridgeBlock extends Block implements EntityBlock {
     private static final MapCodec<GeneBridgeBlock> CODEC = simpleCodec(GeneBridgeBlock::new);
@@ -214,23 +217,15 @@ public final class GeneBridgeBlock extends Block implements EntityBlock {
         }
         if (!level.isClientSide()
                 && level.getBlockEntity(bridgePos(state, pos)) instanceof GeneBridgeBlockEntity bridge) {
-            ItemSlots slots = bridge.slots();
-            int slot = !slots.stack(GeneBridgeBlockEntity.OUTPUT).isEmpty()
-                    ? GeneBridgeBlockEntity.OUTPUT
-                    : GeneBridgeBlockEntity.CANISTER;
-            ItemStack taken = slots.stack(slot).copy();
-            if (!taken.isEmpty() && slots.extract(slot, taken.getCount(), false) == taken.getCount()) {
-                if (!player.getInventory().add(taken)) {
-                    player.drop(taken, false);
-                }
-            } else {
-                player.displayClientMessage(Component
-                        .translatable(GeneBridgeBlockEntity.GEL_LINE_KEY, bridge.gel().amount(),
-                                bridge.gel().capacity())
-                        .append(" ").append(Component.translatable(bridge.status().translationKey())), true);
-            }
+            player.openMenu(menu(bridge));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** The screen of {@code bridge}. */
+    public static MenuProvider menu(GeneBridgeBlockEntity bridge) {
+        return new SimpleMenuProvider((id, inventory, opener) -> new GeneBridgeMenu(id, inventory, bridge),
+                Component.translatable(GeneBridgeMenu.TITLE_KEY));
     }
 
     /** The loot table's bridge, carrying what it holds. */

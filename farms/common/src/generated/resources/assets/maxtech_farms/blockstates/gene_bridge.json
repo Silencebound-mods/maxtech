@@ -1,7 +1,7 @@
 {
   "variants": {
     "half=lower": {
-      "model": "maxtech_farms:block/gene_bridge"
+      "model": "maxtech_farms:block/gene_bridge_lower"
     },
     "half=single": {
       "model": "maxtech_farms:block/gene_bridge"
