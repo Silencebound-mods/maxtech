@@ -12,10 +12,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.biome.Biome;
 
 /**
  * The boosters' content (FM7 item 5a): the three catalyst vials, the component that counts a catalyst's cycles, and the
- * tag of what a climate card slot takes ({@code maxtech_farms:climate_cards}, empty until climate cards come).
+ * tag of what a climate card slot takes ({@code maxtech_farms:climate_cards}); the climate card and the biome tag it
+ * records (item 5b).
  */
 public final class BoosterContent {
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechFarms.MOD_ID, Registries.ITEM);
@@ -31,9 +33,21 @@ public final class BoosterContent {
                     () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, Integer.MAX_VALUE))
                             .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
+    /** The biome tag a climate card has recorded; absent on a blank card. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<TagKey<Biome>>> CLIMATE = COMPONENTS
+            .register("climate",
+                    () -> DataComponentType.<TagKey<Biome>>builder().persistent(TagKey.codec(Registries.BIOME))
+                            .networkSynchronized(ResourceLocation.STREAM_CODEC
+                                    .map(id -> TagKey.create(Registries.BIOME, id), TagKey::location))
+                            .build());
+
     public static final RegistryEntry<Item, CatalystItem> CATALYST_I = catalyst(1);
     public static final RegistryEntry<Item, CatalystItem> CATALYST_II = catalyst(2);
     public static final RegistryEntry<Item, CatalystItem> CATALYST_III = catalyst(3);
+
+    /** The climate card, blank or recorded ({@link ClimateCardItem}). */
+    public static final RegistryEntry<Item, ClimateCardItem> CLIMATE_CARD = ITEMS.register("climate_card",
+            (ResourceLocation id) -> new ClimateCardItem(new Item.Properties()));
 
     /** What a specimen block's climate card slot takes. */
     public static final TagKey<Item> CLIMATE_CARDS = TagKey.create(Registries.ITEM, MaxtechFarms.id("climate_cards"));
