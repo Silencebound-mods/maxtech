@@ -445,7 +445,7 @@ public final class VatCageGameTests {
     /** Upgrade cards in {@code vat}. */
     private static int cards(GelVat vat) {
         int total = 0;
-        for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.SIZE; slot++) {
+        for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.CATALYST; slot++) {
             total += vat.slots().stack(slot).getCount();
         }
         return total;

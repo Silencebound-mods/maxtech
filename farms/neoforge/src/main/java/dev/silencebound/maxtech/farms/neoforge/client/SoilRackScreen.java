@@ -30,6 +30,8 @@ public final class SoilRackScreen extends RackScreen<SoilRackMenu> {
         tabs().upgrades(UPGRADES_ORDER, Icon.sprite(BOLT, 12, 12),
                 Component.translatable("gui.maxtech_lib.tab.upgrades"), menu.upgradeSlots(), menu.upgradesShown(), null,
                 () -> 0);
+        // Crops have no drops that need a killer: a catalyst here opens nothing.
+        boostersTab(() -> -1);
     }
 
     @Override

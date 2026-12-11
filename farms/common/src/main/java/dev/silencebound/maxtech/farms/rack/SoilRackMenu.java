@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
 import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
@@ -50,7 +51,7 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
 
     /** The client's menu. */
     public SoilRackMenu(int containerId, Inventory inventory) {
-        this(containerId, inventory, new SimpleContainer(SoilRackControllerBlockEntity.UPGRADES),
+        this(containerId, inventory, new SimpleContainer(SoilRackControllerBlockEntity.SIZE),
                 new SimpleContainerData(DATA), null, null, -1);
     }
 
@@ -61,6 +62,7 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
             upgradeSlots.add(addSlot(new UpgradeSlot(upgrades, i, SideTabLayout.slotX(WIDTH, i), SideTabLayout.slotY(i),
                     upgradesShown)));
         }
+        addBoosterSlots(upgrades, SoilRackControllerBlockEntity.CATALYST);
         addPlayerSlots(inventory);
     }
 
@@ -133,13 +135,17 @@ public final class SoilRackMenu extends RackMenu<SoilRackControllerBlockEntity, 
         }
         ItemStack stack = slot.getItem();
         ItemStack before = stack.copy();
-        int upgrades = SoilRackControllerBlockEntity.UPGRADES;
-        if (index < upgrades) {
-            if (!moveItemStackTo(stack, upgrades, upgrades + PLAYER_SLOTS, true)) {
+        int size = SoilRackControllerBlockEntity.SIZE;
+        if (index < size) {
+            if (!moveItemStackTo(stack, size, size + PLAYER_SLOTS, true)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (Boosters.isCatalyst(stack) || Boosters.isClimateCard(stack)) {
+            if (!moveItemStackTo(stack, SoilRackControllerBlockEntity.CATALYST, size, false)) {
                 return ItemStack.EMPTY;
             }
         } else if (!SoilRackControllerBlockEntity.UPGRADE_SLOTS.accepts(stack)
-                || !moveItemStackTo(stack, 0, upgrades, false)) {
+                || !moveItemStackTo(stack, 0, SoilRackControllerBlockEntity.UPGRADES, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {

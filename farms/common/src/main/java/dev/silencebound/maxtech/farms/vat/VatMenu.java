@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.BoosterNote;
+import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
@@ -27,12 +29,13 @@ import net.minecraft.world.inventory.MenuType;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat's screen: the specimen slot, the four upgrade slots, the drop filter (items and tags, allow or deny), the
- * status line, the specimen's danger class, how many upgrade cards still need research, chance, cycle time and cost per
- * cycle, the rate switch and the player's inventory, with the Hologram, Machine, Label and Guide side tabs
- * ({@link MachineTabs}). Shift-clicked stacks go to the specimen slot, then the upgrade slots. A menu's layout cannot
- * depend on config, so there are two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it,
- * for packs that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
+ * The gel vat's screen: the specimen slot, the four upgrade slots, the booster slots with the line saying what the
+ * catalyst unlocks, the drop filter (items and tags, allow or deny), the status line, the specimen's danger class, how
+ * many upgrade cards still need research, chance, cycle time and cost per cycle, the rate switch and the player's
+ * inventory, with the Hologram, Machine, Label and Guide side tabs ({@link MachineTabs}). Shift-clicked stacks go to
+ * the specimen slot, then the upgrade slots, then the boosters. A menu's layout cannot depend on config, so there are
+ * two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs that lock the rate
+ * ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
  */
 public final class VatMenu {
     public static final String SPECIMEN_KEY = "gui.maxtech_farms.gel_vat.specimen";
@@ -52,6 +55,7 @@ public final class VatMenu {
     private static final int SLOT_COLUMN = GelVat.UPGRADES * Layout.SLOT;
     private static final int FILTER_COLUMNS = 4;
     private static final int INFO_WIDTH = 136;
+    private static final int LEFT_WIDTH = SLOT_COLUMN + Layout.GAP + FILTER_COLUMNS * Layout.SLOT;
 
     /** The screen with the rate switch. */
     public static final VatMenu SWITCH = new VatMenu("gel_vat", true);
@@ -60,6 +64,10 @@ public final class VatMenu {
 
     public final MenuSlots specimen;
     public final MenuSlots upgrades;
+    /** The catalyst and climate card slots. */
+    public final MenuSlots boosters;
+    /** What the catalyst unlocks ({@link BoosterNote}). */
+    public final EnumValue<BoosterNote> boosterNote;
     /** Dims the cards the owner's team has not researched. */
     public final SlotNotes<VatCardNote> cardNotes;
     public final FilterValue filter;
@@ -99,8 +107,11 @@ public final class VatMenu {
         definition = Menus.define(MaxtechFarms.MOD_ID, name, GelVat.class, m -> {
             MenuItems<GelVat> items = m.items(GelVat::slots, GelVat.SHAPE);
             h.specimen = m.slots(items, GelVat.SPECIMEN, GelVat.SPECIMEN + 1);
-            h.upgrades = m.slots(items, GelVat.UPGRADE_FIRST, GelVat.SIZE);
+            h.upgrades = m.slots(items, GelVat.UPGRADE_FIRST, GelVat.CATALYST);
             h.cardNotes = m.slotNotes(h.upgrades, VatCardNote.class, VatCardNote::of);
+            h.boosters = m.slots(items, GelVat.CATALYST, GelVat.SIZE);
+            h.boosterNote = m.enumValue(BoosterNote.class,
+                    vat -> BoosterNote.of(vat.catalystTier(), vat.catalystOpens()));
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, GelVat::filter, GelVat::setFilter);
             h.status = m.enumValue(VatStatus.class, VatStatus::of);
             h.dangerClass = m.enumValue(VatClassLine.class, vat -> VatClassLine.of(vat.dangerClass()));
@@ -122,17 +133,21 @@ public final class VatMenu {
             h.machine = MachineTabs.machineTab(m, GelVat::redstone, GelVat::display, GelVat::setDisplay);
             h.label = m.labelTab(MachineTabs.LABEL_ORDER, GelVat::label, GelVat::setLabel);
             m.guideTab(MachineTabs.GUIDE_ORDER, MachineTabs.GUIDE, MachineTabs.guidePage("gel_vat"));
-            m.shiftClick(h.specimen, h.upgrades);
+            m.shiftClick(h.specimen, h.upgrades, h.boosters);
             m.validWhile(VatMenu::stillValid);
             m.theme(HubMenu.THEME);
             m.title(TITLE_KEY);
             m.layout(Layout.column(
-                    Layout.row(
-                            Layout.column(Layout.SMALL_GAP, Layout.label(SPECIMEN_KEY, SLOT_COLUMN),
+                    Layout.row(Layout.column(Layout.SMALL_GAP,
+                            Layout.row(Layout.column(Layout.SMALL_GAP, Layout.label(SPECIMEN_KEY, SLOT_COLUMN),
                                     Layout.slots(h.specimen, 1, 1), Layout.label(UPGRADES_KEY, SLOT_COLUMN),
-                                    Layout.slots(h.upgrades, GelVat.UPGRADES, 1)),
-                            Layout.column(Layout.SMALL_GAP, Layout.label(FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
-                                    Layout.filter(h.filter, FILTER_COLUMNS)),
+                                    Layout.slots(h.upgrades, GelVat.UPGRADES, 1),
+                                    Layout.label(BoosterNote.SLOTS_KEY, SLOT_COLUMN),
+                                    Layout.slots(h.boosters, Boosters.COUNT, 1)),
+                                    Layout.column(Layout.SMALL_GAP,
+                                            Layout.label(FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
+                                            Layout.filter(h.filter, FILTER_COLUMNS))),
+                            Layout.status(h.boosterNote, LEFT_WIDTH)),
                             Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
                                     Layout.status(h.dangerClass, INFO_WIDTH),
                                     Layout.value(h.lockedCards, LOCKED_CARDS_KEY, INFO_WIDTH, h.lockedCards),
@@ -146,6 +161,8 @@ public final class VatMenu {
         });
         specimen = h.specimen;
         upgrades = h.upgrades;
+        boosters = h.boosters;
+        boosterNote = h.boosterNote;
         cardNotes = h.cardNotes;
         filter = h.filter;
         status = h.status;
@@ -234,6 +251,8 @@ public final class VatMenu {
     private static final class Handles {
         MenuSlots specimen;
         MenuSlots upgrades;
+        MenuSlots boosters;
+        EnumValue<BoosterNote> boosterNote;
         SlotNotes<VatCardNote> cardNotes;
         FilterValue filter;
         EnumValue<VatStatus> status;

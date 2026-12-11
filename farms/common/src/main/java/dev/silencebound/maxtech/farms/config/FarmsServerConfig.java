@@ -122,6 +122,10 @@ public final class FarmsServerConfig {
     private static final DoubleSupplier TRAITS_LUCKY_MULTIPLIER;
     private static final IntSupplier TRAITS_FRUGAL_EVERY;
     private static final IntSupplier TRAITS_HARDY_SPEED;
+    private static final IntSupplier BOOSTERS_CATALYST_I;
+    private static final IntSupplier BOOSTERS_CATALYST_II;
+    private static final IntSupplier BOOSTERS_CATALYST_III;
+    private static final IntSupplier BOOSTERS_CATALYST_CYCLES;
     private static final IntSupplier LIMITS_MAX_VATS;
     private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier LIMITS_MAX_STALLS;
@@ -391,7 +395,7 @@ public final class FarmsServerConfig {
                 "Chance in percent per kill that each player-kill drop (item tag maxtech_farms:player_kill_drops,"
                         + " skulls and heads by default) comes, per player-kill upgrade in a gel vat; the cards add up to"
                         + " at most " + CycleNumbers.PLAYER_KILL_CAP + ". Drops that need something about the killer"
-                        + " (a creeper's discs) never drop in a gel vat yet.")
+                        + " (a creeper's discs) need a catalyst instead.")
                 .defineInRange("playerKillPercent", CONFIG.intDefault("upgrades.playerKillPercent"), 0,
                         CycleNumbers.PLAYER_KILL_CAP);
         BUILDER.pop();
@@ -424,6 +428,20 @@ public final class FarmsServerConfig {
                 .comment("Speed in percent of a Hardy specimen's cycles while the hub's tank cannot pay its nutrient;"
                         + " such a cycle takes MU only.")
                 .defineInRange("hardySpeedPercent", CONFIG.intDefault("traits.hardySpeedPercent"), 1, 100);
+        BUILDER.pop();
+        BUILDER.push("boosters");
+        BOOSTERS_CATALYST_I = BUILDER
+                .comment("Chance in percent that a drop needing a killer (a creeper's discs) rolls as if its killer"
+                        + " condition held, with a catalyst I in the block's catalyst slot.")
+                .defineInRange("catalystPercentI", CONFIG.intDefault("boosters.catalystPercentI"), 0, 100);
+        BOOSTERS_CATALYST_II = BUILDER.comment("The same chance in percent with a catalyst II.")
+                .defineInRange("catalystPercentII", CONFIG.intDefault("boosters.catalystPercentII"), 0, 100);
+        BOOSTERS_CATALYST_III = BUILDER.comment("The same chance in percent with a catalyst III.")
+                .defineInRange("catalystPercentIII", CONFIG.intDefault("boosters.catalystPercentIII"), 0, 100);
+        BOOSTERS_CATALYST_CYCLES = BUILDER
+                .comment("Successful cycles one catalyst lasts, counting only cycles whose loot it opened something"
+                        + " in; a used-up catalyst is gone.")
+                .defineInRange("catalystCycles", CONFIG.intDefault("boosters.catalystCycles"), 1, 100000);
         BUILDER.pop();
         BUILDER.push("limits");
         LIMITS_MAX_VATS = BUILDER
@@ -1216,6 +1234,24 @@ public final class FarmsServerConfig {
     /** Cycle speed in percent of a Hardy specimen running dry ({@code traits.hardySpeedPercent}). */
     public static int traitsHardySpeedPercent() {
         return loadedInt(TRAITS_HARDY_SPEED, "traits.hardySpeedPercent");
+    }
+
+    /**
+     * The chance in percent that a catalyst of {@code tier} (1 to 3) opens a conditional drop
+     * ({@code boosters.catalystPercentI} to {@code III}); 0 for another tier.
+     */
+    public static int boostersCatalystPercent(int tier) {
+        return switch (tier) {
+            case 1 -> loadedInt(BOOSTERS_CATALYST_I, "boosters.catalystPercentI");
+            case 2 -> loadedInt(BOOSTERS_CATALYST_II, "boosters.catalystPercentII");
+            case 3 -> loadedInt(BOOSTERS_CATALYST_III, "boosters.catalystPercentIII");
+            default -> 0;
+        };
+    }
+
+    /** Successful cycles one catalyst lasts ({@code boosters.catalystCycles}). */
+    public static int boostersCatalystCycles() {
+        return loadedInt(BOOSTERS_CATALYST_CYCLES, "boosters.catalystCycles");
     }
 
     private record ParsedCurve(String text, @Nullable SuccessCurve curve) {

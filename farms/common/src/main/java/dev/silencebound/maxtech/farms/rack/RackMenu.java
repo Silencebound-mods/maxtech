@@ -1,12 +1,16 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.machine.PanelSide;
 import dev.silencebound.maxtech.farms.vat.RateLock;
 import dev.silencebound.maxtech.farms.vat.RateMode;
+import dev.silencebound.maxtech.lib.api.menu.SideTabLayout;
+import dev.silencebound.maxtech.lib.api.menu.UpgradeSlot;
 import dev.silencebound.maxtech.lib.api.net.Payloads;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -15,6 +19,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -87,6 +92,8 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
     private long nextCheck;
     /** Whether a shape went out: only the first carries the focus. */
     private boolean sentShapeOnce;
+    private final UpgradeSlot.Shown boostersShown = new UpgradeSlot.Shown();
+    private final List<Slot> boosterSlots = new ArrayList<>();
 
     /**
      * A menu of {@code type}; {@code controller}, {@code openedAt} and {@code focus} are null and -1 on the client. The
@@ -102,6 +109,32 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
         this.data = data;
         this.view = new RackView(statuses);
         addDataSlots(data);
+    }
+
+    /**
+     * Adds the booster slots over {@code container}'s slot {@code first} and the next, for the screen's boosters tab;
+     * the kind adds them right after its own slots, so the player's slots follow them.
+     */
+    protected final void addBoosterSlots(Container container, int first) {
+        for (int i = 0; i < Boosters.COUNT; i++) {
+            boosterSlots.add(addSlot(new UpgradeSlot(container, first + i, SideTabLayout.slotX(WIDTH, i),
+                    SideTabLayout.slotY(i), boostersShown)));
+        }
+    }
+
+    /** The catalyst and climate card slots, for the screen's boosters tab. */
+    public List<Slot> boosterSlots() {
+        return boosterSlots;
+    }
+
+    /** The flag the booster slots read: whether the screen shows them. */
+    public UpgradeSlot.Shown boostersShown() {
+        return boostersShown;
+    }
+
+    /** The tier of the catalyst in the booster slots, 0 for none; from the synced slot. */
+    public int catalystTier() {
+        return boosterSlots.isEmpty() ? 0 : CatalystItem.tierOf(boosterSlots.get(Boosters.CATALYST).getItem());
     }
 
     /** Adds the player's inventory and hotbar at the screens' place. */

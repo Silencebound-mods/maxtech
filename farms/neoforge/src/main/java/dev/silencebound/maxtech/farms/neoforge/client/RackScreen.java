@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.silencebound.maxtech.farms.booster.BoosterContent;
+import dev.silencebound.maxtech.farms.booster.BoosterNote;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -190,6 +193,29 @@ public abstract class RackScreen<M extends RackMenu<?, ?>> extends TabbedScreen<
     /** The colour of zone {@code id}; the empty plot's grey for none. */
     static int colourOf(int id) {
         return id <= 0 || id >= ZONE_COLOURS ? NONE_COLOUR : ZONE_COLOUR[id];
+    }
+
+    // ---- the Boosters tab
+
+    /** The Boosters tab's place: after the upgrades, before the guide. */
+    protected static final int BOOSTERS_ORDER = 3;
+
+    /**
+     * Declares the Boosters tab over the menu's catalyst and climate card slots, with the line saying what the catalyst
+     * unlocks: {@code chance} gives the catalyst's chance in percent while it opens drops, -1 while it opens none.
+     */
+    protected final void boostersTab(IntSupplier chance) {
+        M menu = this.menu;
+        tabs().upgrades(BOOSTERS_ORDER, Icon.item(new ItemStack(BoosterContent.CATALYST_I.get())),
+                Component.translatable(BoosterNote.SLOTS_KEY), menu.boosterSlots(), menu.boostersShown(), () -> {
+                    if (menu.catalystTier() == 0) {
+                        return null;
+                    }
+                    int percent = chance.getAsInt();
+                    return percent > 0
+                            ? Component.translatable(BoosterNote.CHANCE_KEY, percent)
+                            : Component.translatable(BoosterNote.NOTHING.translationKey());
+                }, () -> chance.getAsInt() > 0 ? Accent.GREEN : Accent.AMBER);
     }
 
     // ---- the Hologram tab

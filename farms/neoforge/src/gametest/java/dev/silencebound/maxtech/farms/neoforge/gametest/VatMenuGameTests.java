@@ -133,7 +133,7 @@ public final class VatMenuGameTests {
             helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 1, "one left");
             helper.assertTrue(menu.getSlot(GelVat.SPECIMEN).getItem().is(FarmsContent.SPECIMEN.get()),
                     "specimen shown");
-            for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.SIZE; slot++) {
+            for (int slot = GelVat.UPGRADE_FIRST; slot < GelVat.CATALYST; slot++) {
                 helper.assertFalse(vat.slots().accepts(slot, new ItemStack(Items.REDSTONE)), "upgrade slot takes");
                 helper.assertFalse(vat.slots().accepts(slot, RollGameTests.specimen("cow")), "upgrade slot takes");
             }

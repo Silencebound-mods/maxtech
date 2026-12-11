@@ -140,9 +140,29 @@ public final class AnimalYield {
      */
     public static void roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
             RandomSource random, double lucky, Cycle out) {
+        roll(level, animal, cards, containers, random, lucky, 0, out);
+    }
+
+    /**
+     * {@link #roll(ServerLevel, Entity, Set, Containers, RandomSource, double, Cycle)} with a catalyst of
+     * {@code catalystPercent} (0 for none) opening the loot's conditional drops; returns whether it opened any in the
+     * table (whether the roll wears it).
+     */
+    public static boolean roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
+            RandomSource random, double lucky, int catalystPercent, Cycle out) {
         out.clear();
-        rollLoot(level, animal, lucky, out);
+        boolean opened = rollLoot(level, animal, lucky, catalystPercent, out);
         rollProducts(animal, cards, containers, random, out);
+        return opened;
+    }
+
+    /** Whether {@code animal}'s loot has drops a catalyst opens ({@link DropTiers.Tables#opensWithCatalyst}). */
+    public static boolean opensWithCatalyst(ServerLevel level, Entity animal) {
+        if (!(animal instanceof LivingEntity living)) {
+            return false;
+        }
+        ResourceKey<LootTable> key = living.getLootTable();
+        return DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key)).opensWithCatalyst();
     }
 
     /**
@@ -150,8 +170,16 @@ public final class AnimalYield {
      * 10 % at {@code lucky} times (1 for a specimen that is not Lucky); a missing table rolls nothing.
      */
     public static void rollLoot(ServerLevel level, Entity animal, double lucky, Cycle out) {
+        rollLoot(level, animal, lucky, 0, out);
+    }
+
+    /**
+     * {@link #rollLoot(ServerLevel, Entity, double, Cycle)} with a catalyst of {@code catalystPercent} (0 for none);
+     * returns whether the catalyst opened anything in the table.
+     */
+    public static boolean rollLoot(ServerLevel level, Entity animal, double lucky, int catalystPercent, Cycle out) {
         if (!(animal instanceof LivingEntity living)) {
-            return;
+            return false;
         }
         ResourceKey<LootTable> key = living.getLootTable();
         DropTiers.Tables tiers = DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key));
@@ -161,7 +189,7 @@ public final class AnimalYield {
                 .create(LootContextParamSets.ENTITY);
         ObjectArrayList<ItemStack> loot = out.loot;
         int first = loot.size();
-        tiers.table(level, 0, lucky).getRandomItems(params, out.collect);
+        tiers.table(level, 0, lucky, catalystPercent).getRandomItems(params, out.collect);
         // Loot functions can leave a stack at 0 (a cow's leather); it is nothing.
         int kept = first;
         for (int i = first; i < loot.size(); i++) {
@@ -171,6 +199,7 @@ public final class AnimalYield {
             }
         }
         loot.size(kept);
+        return catalystPercent > 0 && tiers.opensWithCatalyst();
     }
 
     /** Adds {@code animal}'s products for one cycle to {@code out}, without its loot and without clearing it. */

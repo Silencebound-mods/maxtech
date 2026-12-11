@@ -1,0 +1,28 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "maxtech_farms:biomass"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "maxtech_farms:nucleotide_gel_bucket"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:catalyst_i"
+      }
+    },
+    {
+      "item": {
+        "id": "minecraft:bucket"
+      }
+    }
+  ]
+}

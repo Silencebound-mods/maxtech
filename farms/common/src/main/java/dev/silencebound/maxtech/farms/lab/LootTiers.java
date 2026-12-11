@@ -15,8 +15,8 @@ import java.util.function.Predicate;
  * holds. No killer, so no looting and no enchanted chance bonus.</li>
  * <li><b>Conditional</b> entries need something about the killer ({@code entity_properties} or {@code entity_scores} on
  * an entity other than {@code this}, or {@code damage_source_properties}), such as a creeper's discs that need a
- * skeleton's kill. Those conditions never hold, so these entries never drop until boosters or climate cards arrive
- * (FM7).</li>
+ * skeleton's kill. Those conditions never hold, so these entries never drop without a catalyst; with one, each such
+ * entry (or pool) rolls as if its killer conditions held, at the catalyst's chance ({@link #withCatalyst}).</li>
  * <li><b>Player-kill</b> entries are {@code minecraft:item} entries of a pool whose item is in
  * {@code maxtech_farms:player_kill_drops} (skulls and heads by default). They leave their pool and each gets one of its
  * own whose chance per kill is the vat's player-kill card bonus, replacing the entry's own chance and the
@@ -50,9 +50,26 @@ public final class LootTiers {
      * @param empty
      *            whether the table has no pools at all (a missing table is empty too), which is when the vat falls back
      *            to a virtual kill
+     * @param boosted
+     *            the common table as a catalyst rolls it: in each conditional entry or pool the killer conditions hold
+     *            and a {@link #CATALYST} placeholder stands for the catalyst's chance ({@link #withCatalyst}); the
+     *            common table itself when nothing is conditional
+     * @param opens
+     *            whether a catalyst opens anything in the table: it has a conditional entry or pool
      */
-    public record Split(JsonObject common, List<JsonObject> playerKill, List<Classified> entries, boolean empty) {
+    public record Split(JsonObject common, List<JsonObject> playerKill, List<Classified> entries, boolean empty,
+            JsonObject boosted, boolean opens) {
+        /** A split without conditional entries, which a catalyst leaves as it is. */
+        public Split(JsonObject common, List<JsonObject> playerKill, List<Classified> entries, boolean empty) {
+            this(common, playerKill, entries, empty, common, false);
+        }
     }
+
+    /**
+     * The condition type that stands for a catalyst's chance in {@link Split#boosted()}; {@link #withCatalyst} replaces
+     * it, so it never reaches a decoded table.
+     */
+    public static final String CATALYST = "maxtech_farms:catalyst";
 
     private static final String CONDITION = "condition";
     private static final String CONDITIONS = "conditions";
@@ -76,9 +93,12 @@ public final class LootTiers {
                 : new JsonArray();
         boolean empty = pools.isEmpty();
         JsonArray kept = new JsonArray();
+        JsonArray boostedPools = new JsonArray();
+        boolean opens = false;
         for (JsonElement poolElement : pools) {
             if (!poolElement.isJsonObject()) {
                 kept.add(poolElement);
+                boostedPools.add(poolElement.deepCopy());
                 continue;
             }
             JsonObject pool = poolElement.getAsJsonObject();
@@ -87,9 +107,11 @@ public final class LootTiers {
                     ? pool.getAsJsonArray("entries")
                     : new JsonArray();
             JsonArray left = new JsonArray();
+            JsonArray boostedLeft = new JsonArray();
             for (JsonElement entryElement : poolEntries) {
                 if (!entryElement.isJsonObject()) {
                     left.add(entryElement);
+                    boostedLeft.add(entryElement.deepCopy());
                     continue;
                 }
                 JsonObject entry = entryElement.getAsJsonObject();
@@ -102,6 +124,17 @@ public final class LootTiers {
                 blockNestedPlayerKill(entry, playerKillItem, entries);
                 entries.add(new Classified(nameOf(entry), needsKiller ? Tier.CONDITIONAL : Tier.COMMON));
                 left.add(entry);
+                if (needsKiller && !poolNeedsKiller) {
+                    // The entry's own conditions ask about the killer: the catalyst's chance goes on the entry.
+                    JsonObject boostedEntry = killersHold(entry).getAsJsonObject();
+                    JsonArray conditions = conditionsOf(boostedEntry);
+                    conditions.add(catalystPlaceholder());
+                    boostedEntry.add(CONDITIONS, conditions);
+                    boostedLeft.add(boostedEntry);
+                    opens = true;
+                } else {
+                    boostedLeft.add(poolNeedsKiller ? killersHold(entry) : entry.deepCopy());
+                }
             }
             if (left.isEmpty() && !poolEntries.isEmpty()) {
                 // Its only entries were player-kill drops, which now have pools of their own.
@@ -109,16 +142,103 @@ public final class LootTiers {
             }
             pool.add("entries", left);
             kept.add(pool);
+            JsonObject boostedPool = pool.deepCopy();
+            boostedPool.add("entries", boostedLeft);
+            if (poolNeedsKiller) {
+                // The pool's conditions ask about the killer: the catalyst's chance goes on the pool, once per roll.
+                JsonArray conditions = killersHold(conditionsOf(pool)).getAsJsonArray();
+                conditions.add(catalystPlaceholder());
+                boostedPool.add(CONDITIONS, conditions);
+                opens = true;
+            }
+            boostedPools.add(boostedPool);
         }
+        JsonObject boostedTable = common.deepCopy();
         if (common.has("pools")) {
             common.add("pools", kept);
+            boostedTable.add("pools", boostedPools);
         }
         JsonObject replaced = replaceConditions(common).getAsJsonObject();
+        JsonObject boosted = opens ? replaceConditions(boostedTable).getAsJsonObject() : replaced;
         List<JsonObject> playerKillReplaced = new ArrayList<>(playerKill.size());
         for (JsonObject pool : playerKill) {
             playerKillReplaced.add(replaceConditions(pool).getAsJsonObject());
         }
-        return new Split(replaced, List.copyOf(playerKillReplaced), List.copyOf(entries), empty);
+        return new Split(replaced, List.copyOf(playerKillReplaced), List.copyOf(entries), empty, boosted, opens);
+    }
+
+    /**
+     * The table a block with a catalyst of {@code catalystPercent} (0 to 100) rolls: {@link Split#boosted()}, each
+     * conditional entry or pool rolling at that chance as if its killer conditions held (certainly at 100), with the
+     * player-kill pools at {@code playerKillPercent} as {@link #withPlayerKill} adds them. Just {@link #withPlayerKill}
+     * for 0 and for a table a catalyst does not open. A chance below 100 draws a random number per conditional entry or
+     * pool, so the rolls after it differ from a roll without the catalyst.
+     */
+    public static JsonObject withCatalyst(Split split, int catalystPercent, int playerKillPercent) {
+        if (catalystPercent <= 0 || !split.opens()) {
+            return withPlayerKill(split, playerKillPercent);
+        }
+        JsonObject chance;
+        if (catalystPercent >= 100) {
+            chance = constant(true);
+        } else {
+            chance = new JsonObject();
+            chance.addProperty(CONDITION, "minecraft:random_chance");
+            chance.addProperty("chance", catalystPercent / 100.0F);
+        }
+        JsonObject table = withCatalyst(split.boosted(), chance).getAsJsonObject();
+        return withPlayerKill(table, split.playerKill(), playerKillPercent);
+    }
+
+    /** A copy of {@code element} with each {@link #CATALYST} placeholder replaced by {@code chance}. */
+    private static JsonElement withCatalyst(JsonElement element, JsonObject chance) {
+        if (element.isJsonArray()) {
+            JsonArray copy = new JsonArray();
+            for (JsonElement item : element.getAsJsonArray()) {
+                copy.add(withCatalyst(item, chance));
+            }
+            return copy;
+        }
+        if (!element.isJsonObject()) {
+            return element.deepCopy();
+        }
+        if (CATALYST.equals(stringOf(element.getAsJsonObject(), CONDITION))) {
+            return chance.deepCopy();
+        }
+        JsonObject copy = new JsonObject();
+        for (var field : element.getAsJsonObject().entrySet()) {
+            copy.add(field.getKey(), withCatalyst(field.getValue(), chance));
+        }
+        return copy;
+    }
+
+    private static JsonObject catalystPlaceholder() {
+        JsonObject placeholder = new JsonObject();
+        placeholder.addProperty(CONDITION, CATALYST);
+        return placeholder;
+    }
+
+    /** A copy of {@code element} with every killer condition made true, as a catalyst has them hold. */
+    private static JsonElement killersHold(JsonElement element) {
+        if (element.isJsonArray()) {
+            JsonArray copy = new JsonArray();
+            for (JsonElement item : element.getAsJsonArray()) {
+                copy.add(killersHold(item));
+            }
+            return copy;
+        }
+        if (!element.isJsonObject()) {
+            return element.deepCopy();
+        }
+        JsonObject object = element.getAsJsonObject();
+        if (isKillerCondition(object)) {
+            return constant(true);
+        }
+        JsonObject copy = new JsonObject();
+        for (var field : object.entrySet()) {
+            copy.add(field.getKey(), killersHold(field.getValue()));
+        }
+        return copy;
     }
 
     /**
@@ -126,12 +246,16 @@ public final class LootTiers {
      * table for 0.
      */
     public static JsonObject withPlayerKill(Split split, int percent) {
-        JsonObject table = split.common().deepCopy();
-        if (percent <= 0 || split.playerKill().isEmpty()) {
+        return withPlayerKill(split.common(), split.playerKill(), percent);
+    }
+
+    private static JsonObject withPlayerKill(JsonObject base, List<JsonObject> playerKill, int percent) {
+        JsonObject table = base.deepCopy();
+        if (percent <= 0 || playerKill.isEmpty()) {
             return table;
         }
         JsonArray pools = table.has("pools") ? table.getAsJsonArray("pools") : new JsonArray();
-        for (JsonObject source : split.playerKill()) {
+        for (JsonObject source : playerKill) {
             JsonObject pool = source.deepCopy();
             JsonObject chance = new JsonObject();
             chance.addProperty(CONDITION, "minecraft:random_chance");
@@ -157,8 +281,9 @@ public final class LootTiers {
         for (JsonObject pool : split.playerKill()) {
             playerKill.add(lucky(pool, multiplier).getAsJsonObject());
         }
-        return new Split(lucky(split.common(), multiplier).getAsJsonObject(), List.copyOf(playerKill), split.entries(),
-                split.empty());
+        JsonObject common = lucky(split.common(), multiplier).getAsJsonObject();
+        return new Split(common, List.copyOf(playerKill), split.entries(), split.empty(),
+                split.opens() ? lucky(split.boosted(), multiplier).getAsJsonObject() : common, split.opens());
     }
 
     /** A copy of {@code element} with its rare chances raised, as {@link #lucky(Split, double)} describes. */

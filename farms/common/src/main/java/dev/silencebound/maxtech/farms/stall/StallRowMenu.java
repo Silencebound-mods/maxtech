@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.stall;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.rack.PlotState;
@@ -64,7 +66,9 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
     public static final int DATA_OVERFLOW = DATA_CAPACITY + 2;
     /** Data slot: one bit per tool card slot whose card still needs research. */
     public static final int DATA_LOCKED_TOOLS = DATA_OVERFLOW + 2;
-    private static final int DATA = DATA_LOCKED_TOOLS + 1;
+    /** Data slot: the catalyst's chance in percent while it opens drops, -1 while it opens none, 0 without one. */
+    public static final int DATA_BOOSTER = DATA_LOCKED_TOOLS + 1;
+    private static final int DATA = DATA_BOOSTER + 1;
     /** The Row page's slots: first tool card and first input, in panel pixels. */
     public static final int CARD_X = 7;
     public static final int CARD_Y = 24;
@@ -107,6 +111,7 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
                     addSlot(new RowSlot(slots, StallRowControllerBlockEntity.INPUT_FIRST + i, INPUT_X + i * SLOT_STEP,
                             INPUT_Y, rowShown, stack -> stack.is(StallContent.CONTAINERS), INPUT_STACK)));
         }
+        addBoosterSlots(slots, StallRowControllerBlockEntity.CATALYST);
         addPlayerSlots(inventory);
     }
 
@@ -201,6 +206,11 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
         return data(DATA_LOCKED_TOOLS);
     }
 
+    /** The catalyst's chance in percent while it opens drops in the row's animals' loot, -1 while none, 0 without. */
+    public int boosterChance() {
+        return data(DATA_BOOSTER);
+    }
+
     /** What tank {@code i} holds, kept between calls; empty for nothing. Client side. */
     public Optional<FluidKey> tankFluid(int i) {
         int id = data(DATA_TANKS + 3 * i) - 1;
@@ -252,7 +262,9 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
         } else if (stack.getItem() instanceof ToolCardItem) {
             moveInto(stack, StallRowControllerBlockEntity.CARD_FIRST, StallRowControllerBlockEntity.INPUT_FIRST);
         } else if (stack.is(StallContent.CONTAINERS)) {
-            moveInto(stack, StallRowControllerBlockEntity.INPUT_FIRST, size);
+            moveInto(stack, StallRowControllerBlockEntity.INPUT_FIRST, StallRowControllerBlockEntity.CATALYST);
+        } else if (Boosters.isCatalyst(stack) || Boosters.isClimateCard(stack)) {
+            moveInto(stack, StallRowControllerBlockEntity.CATALYST, size);
         }
         if (stack.getCount() == before.getCount()) {
             return ItemStack.EMPTY;
@@ -363,8 +375,18 @@ public final class StallRowMenu extends RackMenu<StallRowControllerBlockEntity, 
                 case DATA_OVERFLOW -> overflow() & 0xFFFF;
                 case DATA_OVERFLOW + 1 -> overflow() >>> 16 & 0xFFFF;
                 case DATA_LOCKED_TOOLS -> rack.lockedToolCards();
+                case DATA_BOOSTER -> booster();
                 default -> 0;
             };
+        }
+
+        private int booster() {
+            int tier = rack.catalystTier();
+            if (tier == 0) {
+                return 0;
+            }
+            int percent = FarmsServerConfig.boostersCatalystPercent(tier);
+            return percent > 0 && rack.catalystOpens() ? percent : -1;
         }
 
         private int overflow() {
