@@ -11,8 +11,9 @@ import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtension
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
 /**
- * The media's look: vanilla's water sprites with a tint per tier (pale green, orange, violet), a placeholder until the
- * FM8 textures pass. Lib's tank gauges read the same textures, so the gauges are pale green too. Client only.
+ * The media's look: vanilla's water sprites with a tint per tier (pale green, orange, violet; deep violet for
+ * nucleotide gel), a placeholder until the FM8 textures pass. Lib's tank gauges read the same textures, so the gauges
+ * are pale green too. Client only.
  * <p>
  * One client fluid type extension per medium's fluid type, with the same sprites and a constant tint.
  */
@@ -27,12 +28,13 @@ final class NutrientClientSetup {
 
     @SubscribeEvent
     static void registerFluidModels(RegisterClientExtensionsEvent event) {
-        register(event, MediumTier.BASIC, NutrientFluids.BASIC_TINT);
-        register(event, MediumTier.ENRICHED, NutrientFluids.ENRICHED_TINT);
-        register(event, MediumTier.ADVANCED, NutrientFluids.ADVANCED_TINT);
+        register(event, NutrientFluids.of(MediumTier.BASIC), NutrientFluids.BASIC_TINT);
+        register(event, NutrientFluids.of(MediumTier.ENRICHED), NutrientFluids.ENRICHED_TINT);
+        register(event, NutrientFluids.of(MediumTier.ADVANCED), NutrientFluids.ADVANCED_TINT);
+        register(event, NutrientFluids.GEL, NutrientFluids.GEL_TINT);
     }
 
-    private static void register(RegisterClientExtensionsEvent event, MediumTier tier, int tint) {
+    private static void register(RegisterClientExtensionsEvent event, NutrientFluids.Medium medium, int tint) {
         event.registerFluidType(new IClientFluidTypeExtensions() {
             @Override
             public ResourceLocation getStillTexture() {
@@ -53,6 +55,6 @@ final class NutrientClientSetup {
             public int getTintColor() {
                 return tint;
             }
-        }, NutrientFluids.of(tier).type().get());
+        }, medium.type().get());
     }
 }

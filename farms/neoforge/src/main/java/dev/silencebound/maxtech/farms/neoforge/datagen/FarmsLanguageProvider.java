@@ -35,6 +35,22 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");
         add("block.maxtech_farms.advanced_medium", "Advanced Medium");
+        add("block.maxtech_farms.nucleotide_gel", "Nucleotide Gel");
+        add("fluid_type.maxtech_farms.nucleotide_gel", "Nucleotide Gel");
+        add("item.maxtech_farms.nucleotide_gel_bucket", "Nucleotide Gel Bucket");
+        add("item.maxtech_farms.nucleotide_mix", "Nucleotide Mix");
+        add("maxtech_farms.configuration.mixer.gelItemsPerRun", "Gel: nucleotide mix per run");
+        add("maxtech_farms.configuration.mixer.gelItemsPerRun.tooltip", "Nucleotide mix one gel mixer run uses.");
+        add("maxtech_farms.configuration.mixer.gelWaterPerRun", "Gel: water per run (mB)");
+        add("maxtech_farms.configuration.mixer.gelWaterPerRun.tooltip",
+                "Water one gel mixer run uses, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.gelPerRun", "Gel per run (mB)");
+        add("maxtech_farms.configuration.mixer.gelPerRun.tooltip",
+                "Nucleotide gel one gel mixer run makes, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.gelDurationTicks", "Gel run time (ticks)");
+        add("maxtech_farms.configuration.mixer.gelDurationTicks.tooltip", "Ticks one gel mixer run takes.");
+        add("maxtech_farms.configuration.mixer.gelMuPerTick", "Gel MU per tick");
+        add("maxtech_farms.configuration.mixer.gelMuPerTick.tooltip", "MU the mixer draws each tick of a gel run.");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
         add("block.maxtech_farms.vat_cage", "Gel Vat Cage");
         add("block.maxtech_farms.vat_controller", "Gel Vat Controller");

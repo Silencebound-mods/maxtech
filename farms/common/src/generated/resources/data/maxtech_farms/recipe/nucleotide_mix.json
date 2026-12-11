@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "maxtech_farms:biomass"
+    },
+    {
+      "type": "maxtech_farms:material",
+      "tag": "c:gems/phosphorite"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:nucleotide_mix"
+  }
+}
