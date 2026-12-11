@@ -81,7 +81,8 @@ final class BreedingData {
         add.accept(gui + "gain", "Gain");
         add.accept(gui + "strength", "Strength");
         add.accept(gui + "offspring", "Offspring \u00b7 Gen %s");
-        add.accept(gui + "cap_up", "Lab cap %s \u00b7 +1 %s %%");
+        add.accept(gui + "cap", "Lab cap: gen %s");
+        add.accept(gui + "up_tooltip", "Each value has a %s %% chance of +1");
         add.accept(gui + "no_traits", "No traits");
         add.accept(gui + "source.both", "both");
         add.accept(gui + "source.one", "one");
