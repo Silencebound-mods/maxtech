@@ -75,23 +75,39 @@ enum ShowcaseLabel {
                                                                             "Gene Bridge", "Different", "minerals:",
                                                                             "refused"), BREEDING_CHEST("Chest",
                                                                                     "Gel bucket",
-                                                                                    "and canister"), BOOSTERS_NONE(
-                                                                                            "Creeper", "No catalyst:",
-                                                                                            "no discs"), BOOSTERS_I(
-                                                                                                    "Creeper",
-                                                                                                    "Catalyst I:",
-                                                                                                    "a quarter",
-                                                                                                    "of the discs"), BOOSTERS_III(
-                                                                                                            "Creeper",
-                                                                                                            "Catalyst III:",
-                                                                                                            "every disc"), BOOSTERS_CLIMATE(
-                                                                                                                    "Creeper",
-                                                                                                                    "Desert card:",
-                                                                                                                    "biome drops",
-                                                                                                                    "(none here)"), BOOSTERS_CHEST(
-                                                                                                                            "Chest",
-                                                                                                                            "Climate cards",
-                                                                                                                            "and catalysts");
+                                                                                    "and canister"), BRIDGE_CELL_HUB(
+                                                                                            "Lab hub",
+                                                                                            "Powers the cells",
+                                                                                            "through their",
+                                                                                            "rack"), BRIDGE_CELL_STALLS(
+                                                                                                    "Stall row cell",
+                                                                                                    "Breeds the two",
+                                                                                                    "cows beside it;",
+                                                                                                    "they pause"), BRIDGE_CELL_END(
+                                                                                                            "Row-end cell",
+                                                                                                            "Needs a plot",
+                                                                                                            "on both sides"), BRIDGE_CELL_RACK(
+                                                                                                                    "Soil rack cell",
+                                                                                                                    "Breeds the two",
+                                                                                                                    "wheat trays",
+                                                                                                                    "beside it"), BOOSTERS_NONE(
+                                                                                                                            "Creeper",
+                                                                                                                            "No catalyst:",
+                                                                                                                            "no discs"), BOOSTERS_I(
+                                                                                                                                    "Creeper",
+                                                                                                                                    "Catalyst I:",
+                                                                                                                                    "a quarter",
+                                                                                                                                    "of the discs"), BOOSTERS_III(
+                                                                                                                                            "Creeper",
+                                                                                                                                            "Catalyst III:",
+                                                                                                                                            "every disc"), BOOSTERS_CLIMATE(
+                                                                                                                                                    "Creeper",
+                                                                                                                                                    "Desert card:",
+                                                                                                                                                    "biome drops",
+                                                                                                                                                    "(none here)"), BOOSTERS_CHEST(
+                                                                                                                                                            "Chest",
+                                                                                                                                                            "Climate cards",
+                                                                                                                                                            "and catalysts");
 
     private final List<String> lines;
 

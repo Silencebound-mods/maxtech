@@ -75,6 +75,8 @@ public final class ClusterGameTests {
             Map.entry("cluster_brought_cards", new Test(ClusterGameTests::broughtCards, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_drops_once", new Test(ClusterGameTests::dropsOnce, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_screen", new Test(ClusterGameTests::screen, SUCCEED, SUCCEED_VALUES, 200)),
+            Map.entry("cluster_screen_holder_changes",
+                    new Test(ClusterGameTests::screenHolderChanges, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_one_tube",
                     new Test(ClusterGameTests::oneTube, SUCCEED + ";clusters.bonusPercentPerBlock",
                             SUCCEED_VALUES + ";0", 3 * MineralVatGameTests.cycle() + 200)),
@@ -299,6 +301,36 @@ public final class ClusterGameTests {
                     "the screen shows the cluster");
             helper.getLevel().destroyBlock(helper.absolutePos(A), true);
             helper.assertFalse(menu.stillValid(player), "the screen over the broken holder's slots closes");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A vat placed earlier than the holder joins the cluster and becomes the holder (nothing holds a card, so the first
+     * in placement order does): no block broke, yet a screen bound to the old holder's slots closes.
+     */
+    @SuppressWarnings("removal") // see screen
+    private static void screenHolderChanges(GameTestHelper helper) {
+        MineralVatBlockEntity a = vat(helper, A);
+        MineralVatBlockEntity b = vat(helper, B);
+        a.setPlacedAt(2);
+        b.setPlacedAt(3);
+        helper.assertTrue(b.cluster().holder() == a, "the first placed vat holds the shared slots");
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos at = helper.absolutePos(B);
+        player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+        try (MenuTesting.Session<MineralVatBlockEntity> session = MenuTesting.open(MineralVatMenu.SWITCH.definition,
+                player, b)) {
+            helper.assertTrue(session.menu().stillValid(player), "the screen is open");
+            // Beside B on the far side from A, placed before both.
+            MineralVatBlockEntity c = vat(helper, C);
+            c.setPlacedAt(1);
+            helper.assertTrue(b.cluster().holder() == c, "the earlier vat holds the shared slots now");
+            helper.assertValueEqual(b.cluster().size(), 3, "all three in one cluster");
+            helper.assertFalse(session.menu().stillValid(player), "the screen over the old holder's slots closes");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }

@@ -37,6 +37,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -420,11 +421,12 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     }
 
     /**
-     * Adds the formed rack's Gene Bridge cells (FM7 item 4) to {@code out} for the lab's look at its tubes, each once,
-     * after {@link #collectPlots}: a cell runs on the MU of the lab its rack's controller joins, without a tube of its
-     * own (owner 2026-12-11). Cells in chunks that are not present are skipped. Called by the lab only.
+     * Adds the formed rack's Gene Bridge cells (FM7 item 4) to {@code out} for the lab's look at its tubes, each once
+     * ({@code seen} holds what {@code out} has already), after {@link #collectPlots}: a cell runs on the MU of the lab
+     * its rack's controller joins, without a tube of its own (owner 2026-12-11). Cells in chunks that are not present
+     * are skipped. Called by the lab only.
      */
-    public void collectBridges(ObjectArrayList<LabMachine> out) {
+    public void collectBridges(ObjectArrayList<LabMachine> out, Set<LabMachine> seen) {
         if (!shape.formed() || !(level instanceof ServerLevel server)) {
             return;
         }
@@ -433,7 +435,7 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
             long pos = cells.getLong(i);
             if (Conduits.isChunkPresent(server, BlockPos.getX(pos), BlockPos.getZ(pos))
                     && server.getBlockEntity(BlockPos.of(pos)) instanceof LabMachine bridge && !bridge.isRemoved()
-                    && !out.contains(bridge)) {
+                    && seen.add(bridge)) {
                 out.add(bridge);
             }
         }

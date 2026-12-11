@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.farms.dev;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
+import dev.silencebound.maxtech.farms.breeding.BridgeHalf;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.animal.AnimalContent;
@@ -198,6 +200,7 @@ public final class Showcase {
                 case CROPS -> crops(pad);
                 case ANIMALS -> animals(pad);
                 case BREEDING -> breeding(pad);
+                case BRIDGE_CELL -> bridgeCells(pad);
                 case BOOSTERS -> boosters(pad);
             }
             pads.put(station, pad.origin);
@@ -547,6 +550,52 @@ public final class Showcase {
     }
 
     /**
+     * A lab on basic medium owned by the player who built it, its tubes running south along x 2 to a stall row and a
+     * soil rack (FM7 item 4): two cows with a bridge cell between them, a second cell at the row's end with a plot on
+     * one side only, and two wheat trays with a cell between them. Every cell holds gel and runs on the lab's MU.
+     */
+    private static void bridgeCells(Pad pad) {
+        pad.lab(WEST, 4, 2, MediumTier.BASIC, 16_000);
+        for (int z = 5; z <= CELLS_RACK_Z; z++) {
+            pad.place(2, z, LabTubes.TUBE.block().get());
+        }
+        pad.sign(WEST, 3, ShowcaseLabel.BRIDGE_CELL_HUB);
+        StallRowControllerBlockEntity row = pad.entity(pad.place(3, CELLS_ROW_Z, StallContent.CONTROLLER.get()),
+                StallRowControllerBlockEntity.class);
+        pad.stall(StallContent.STALL.get(), 4, CELLS_ROW_Z, Direction.SOUTH, EntityType.COW, null);
+        pad.stall(StallContent.STALL.get(), 6, CELLS_ROW_Z, Direction.SOUTH, EntityType.COW, null);
+        pad.cell(5, CELLS_ROW_Z, ShowcaseLabel.BRIDGE_CELL_STALLS, CELLS_ROW_Z - 2);
+        pad.cell(7, CELLS_ROW_Z, ShowcaseLabel.BRIDGE_CELL_END, CELLS_ROW_Z - 1);
+        SoilRackControllerBlockEntity rack = pad.entity(pad.place(3, CELLS_RACK_Z, SoilRackContent.CONTROLLER.get()),
+                SoilRackControllerBlockEntity.class);
+        pad.unit(4, 0, CELLS_RACK_Z);
+        pad.unit(6, 0, CELLS_RACK_Z);
+        pad.plot(4, 0, CELLS_RACK_Z, SpecimenKind.CROP, Blocks.WHEAT);
+        pad.plot(6, 0, CELLS_RACK_Z, SpecimenKind.CROP, Blocks.WHEAT);
+        pad.cell(5, CELLS_RACK_Z, ShowcaseLabel.BRIDGE_CELL_RACK, CELLS_RACK_Z - 1);
+        if (pad.owner != null) {
+            if (row != null) {
+                row.setOwner(GelVat.ownedBy(pad.owner.getUUID()));
+            }
+            if (rack != null) {
+                rack.setOwner(GelVat.ownedBy(pad.owner.getUUID()));
+            }
+        }
+        if (row == null || !row.ensureFormed() || row.bridges().size() != 2) {
+            pad.warnings.add("the stall row did not form with its two cells: "
+                    + (row == null ? "no controller" : row.statusLine().getString()));
+        }
+        if (rack == null || !rack.ensureFormed() || rack.bridges().size() != 1) {
+            pad.warnings.add("the soil rack did not form with its cell: "
+                    + (rack == null ? "no controller" : rack.statusLine().getString()));
+        }
+    }
+
+    /** The bridge cell station's stall row and soil rack, along x from the controller at x 3. */
+    private static final int CELLS_ROW_Z = 6;
+    private static final int CELLS_RACK_Z = 11;
+
+    /**
      * Creeper vats without a catalyst, with catalyst I and with III (discs need a skeleton's kill), a creeper vat with
      * a desert climate card, and a chest of blank and recorded climate cards and catalysts.
      */
@@ -829,6 +878,26 @@ public final class Showcase {
                 bridge.gel().set(FluidKey.of(NutrientFluids.GEL_SOURCE.get()), 1_000);
             }
             sign(x, z - 1, label);
+        }
+
+        /**
+         * A Gene Bridge cell (two blocks tall) at ({@code x}, {@code z}) with 1000 mB of gel, owned by the builder,
+         * with {@code label} on a sign at {@code signZ}.
+         */
+        void cell(int x, int z, ShowcaseLabel label, int signZ) {
+            BlockPos at = pos(x, 0, z);
+            BlockState lower = BreedingContent.GENE_BRIDGE.get().defaultBlockState().setValue(GeneBridgeBlock.HALF,
+                    BridgeHalf.LOWER);
+            level.setBlockAndUpdate(at, lower);
+            GeneBridgeBlock.placeTop(level, at, lower);
+            GeneBridgeBlockEntity bridge = entity(at, GeneBridgeBlockEntity.class);
+            if (bridge != null) {
+                if (owner != null) {
+                    bridge.setOwner(GelVat.ownedBy(owner.getUUID()));
+                }
+                bridge.gel().set(FluidKey.of(NutrientFluids.GEL_SOURCE.get()), 1_000);
+            }
+            sign(x, signZ, label);
         }
 
         /** A soil tray shelf unit with its tray at ({@code x}, {@code y}, {@code z}) and its frame above. */

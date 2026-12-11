@@ -78,6 +78,7 @@ public final class ShowcaseGameTests {
     private static final String CROPS = "showcase_crops_station";
     private static final String ANIMALS = "showcase_animals_station";
     private static final String BREEDING = "showcase_breeding_station";
+    private static final String CELLS = "showcase_bridge_cell_station";
 
     private ShowcaseGameTests() {
     }
@@ -98,6 +99,8 @@ public final class ShowcaseGameTests {
                 () -> ShowcaseGameTests::animalsStation);
         event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(BREEDING),
                 () -> ShowcaseGameTests::breedingStation);
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(CELLS),
+                () -> ShowcaseGameTests::bridgeCellStation);
     }
 
     @SubscribeEvent
@@ -105,7 +108,7 @@ public final class ShowcaseGameTests {
         // Research on, in a batch of its own: its build is cleared by area, so the other test's clear never meets it.
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase_owned"),
                 new FarmsConfigEnvironment("showcase_owned", "research.mode", "tree"));
-        for (String name : List.of(OWNED, BENCH, CROPS, ANIMALS, BREEDING)) {
+        for (String name : List.of(OWNED, BENCH, CROPS, ANIMALS, BREEDING, CELLS)) {
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -201,6 +204,34 @@ public final class ShowcaseGameTests {
                     "and holds its parents");
             helper.assertValueEqual(refusing.status(), BridgeStatus.DIFFERENT_TARGETS,
                     "the second refuses phosphorite and cinderite");
+        }).thenExecute(() -> {
+            level.getServer().getPlayerList().remove(player);
+            Showcase.clear(level, build.bounds());
+        }).thenSucceed();
+    }
+
+    /**
+     * The bridge cell station builds without warnings: the cell between the two cows and the one between the two wheat
+     * trays run and hold their plots; the cell at the row's end waits for a plot on its other side.
+     */
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static void bridgeCellStation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
+        BlockPos origin = ShowcaseCommand.origin(helper.absolutePos(new BlockPos(0, 1, 0)), false);
+        Showcase.Build build = Showcase.build(level, origin, List.of(ShowcaseStation.BRIDGE_CELL), player);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        GeneBridgeBlockEntity stalls = entity(helper, origin.offset(5, 0, 6), GeneBridgeBlockEntity.class);
+        GeneBridgeBlockEntity end = entity(helper, origin.offset(7, 0, 6), GeneBridgeBlockEntity.class);
+        GeneBridgeBlockEntity rack = entity(helper, origin.offset(5, 0, 11), GeneBridgeBlockEntity.class);
+        helper.assertValueEqual(stalls.ownerRecord().owner(), player.getUUID(), "the player owns the cell");
+        Research.grant(Research.team(level.getServer(), FarmsResearch.TREE, player.getUUID()),
+                MaxtechFarms.id("mobs/sampling_2"));
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(stalls.isRunning(), "the stall row's cell runs: " + stalls.status());
+            helper.assertTrue(rack.isRunning(), "the soil rack's cell runs: " + rack.status());
+            helper.assertValueEqual(end.status(), BridgeStatus.NEEDS_PLOTS, "the row-end cell waits for a plot");
         }).thenExecute(() -> {
             level.getServer().getPlayerList().remove(player);
             Showcase.clear(level, build.bounds());

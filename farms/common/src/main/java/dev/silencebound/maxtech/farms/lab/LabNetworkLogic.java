@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -42,6 +43,8 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
     private final ObjectArrayList<LabMachine> benches = new ObjectArrayList<>();
+    /** What {@link #benches} holds, so a bench found twice (a rack's cells, a tube beside one) is listed once. */
+    private final ReferenceOpenHashSet<LabMachine> benchSet = new ReferenceOpenHashSet<>();
     private final ObjectArrayList<RackController<?>> racks = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
@@ -131,6 +134,7 @@ final class LabNetworkLogic implements NetworkLogic {
         mixers.clear();
         specimens.clear();
         benches.clear();
+        benchSet.clear();
         racks.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
@@ -148,6 +152,7 @@ final class LabNetworkLogic implements NetworkLogic {
         mixers.clear();
         specimens.clear();
         benches.clear();
+        benchSet.clear();
         racks.clear();
         lab.refreshContents(graph());
     }
@@ -192,7 +197,7 @@ final class LabNetworkLogic implements NetworkLogic {
                 }
             } else if (neighbour instanceof LabMachine bench && !bench.isRemoved()) {
                 faces |= bit;
-                if (!benches.contains(bench)) {
+                if (benchSet.add(bench)) {
                     benches.add(bench);
                 }
             } else if (neighbour instanceof RackController<?> rack && !rack.isRemoved()) {
@@ -203,7 +208,7 @@ final class LabNetworkLogic implements NetworkLogic {
                 }
                 rack.collectPlots(specimens);
                 // Its Gene Bridge cells run on this lab too, without a tube of their own (FM7 item 4).
-                rack.collectBridges(benches);
+                rack.collectBridges(benches, benchSet);
             } else if ((neighbour == null || neighbour instanceof VatControllerBlockEntity)
                     && VatCage.isVatBlock(level.getBlockState(BlockPos.of(next)))) {
                 // Any block of a vat joins it (cages have no block entity); a lab counts each vat once, however many

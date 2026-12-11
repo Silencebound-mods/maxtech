@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.neoforge;
 
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.stall.StallContent;
@@ -10,6 +12,7 @@ import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -20,6 +23,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
@@ -36,6 +40,10 @@ import org.jspecify.annotations.Nullable;
 final class LabHubSetup {
     private static final BlockCapability<EnergyEndpoint, @Nullable Direction> ENDPOINT = BlockCapability
             .createSided(EnergyNetworks.ENDPOINT_CAPABILITY, EnergyEndpoint.class);
+
+    /** Lib's block info capability, which its Jade plugin and scanner read; a bridge cell's upper half answers too. */
+    private static final BlockCapability<BlockInfoProvider, @Nullable Direction> INFO = BlockCapability
+            .createSided(BlockInfoProvider.BLOCK_CAPABILITY, BlockInfoProvider.class);
 
     private LabHubSetup() {
     }
@@ -83,6 +91,10 @@ final class LabHubSetup {
                 (bridge, side) -> bridge.fluidHandler());
         event.registerBlockEntity(Capabilities.Item.BLOCK, BreedingContent.GENE_BRIDGE_ENTITY.get(),
                 (bridge, side) -> bridge.itemHandler());
+        event.registerBlock(INFO, (level, pos, state, entity, side) -> {
+            BlockEntity bridge = GeneBridgeBlock.isUpper(state) ? level.getBlockEntity(pos.below()) : entity;
+            return bridge instanceof GeneBridgeBlockEntity found ? found : null;
+        }, BreedingContent.GENE_BRIDGE.get());
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, StallContent.CONTROLLER_ENTITY.get(),
                 (row, side) -> row.fluidHandler());
         event.registerBlockEntity(Capabilities.Item.BLOCK, StallContent.CONTROLLER_ENTITY.get(),

@@ -12,8 +12,10 @@ import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.rack.PlotStatus;
 import dev.silencebound.maxtech.farms.rack.RackScan;
+import dev.silencebound.maxtech.farms.rack.RackZones;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackControllerBlockEntity;
+import dev.silencebound.maxtech.farms.rack.SoilTrayBlock;
 import dev.silencebound.maxtech.farms.rack.SoilTrayBlockEntity;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
@@ -23,6 +25,8 @@ import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallStatus;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
+import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -30,11 +34,13 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -55,7 +61,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Gene Bridge cells in soil racks and stall rows (FM7 item 4, M2): a bridge placed between two plots becomes a
@@ -88,14 +96,23 @@ public final class BridgeCellGameTests {
             Map.entry("breeding_cell_two_trays", new Test(BridgeCellGameTests::twoTrays, SMALL,
                     OPTIONS + ";success.curve;success.maxPercent;crops.cropCycleTicks", VALUES + ";1=100;100;20")),
             Map.entry("breeding_cell_two_stalls",
-                    new Test(BridgeCellGameTests::twoStalls, SMALL, OPTIONS + ";limits.maxStallsPerLab",
-                            VALUES + ";2")),
+                    new Test(BridgeCellGameTests::twoStalls, SMALL,
+                            OPTIONS + ";animals.maxStallsPerRow;limits.maxStallsPerLab", VALUES + ";2;2")),
             Map.entry("breeding_cell_big_stall", new Test(BridgeCellGameTests::bigStall, LARGE, OPTIONS, VALUES)),
             Map.entry("breeding_cell_different_targets",
                     new Test(BridgeCellGameTests::differentTargets, SMALL, OPTIONS, VALUES)),
             Map.entry("breeding_cell_save_mid_run", new Test(BridgeCellGameTests::saveMidRun, SMALL, OPTIONS, VALUES)),
             Map.entry("breeding_cell_break_drops_one",
-                    new Test(BridgeCellGameTests::breakDropsOne, SMALL, OPTIONS, VALUES)));
+                    new Test(BridgeCellGameTests::breakDropsOne, SMALL, OPTIONS, VALUES)),
+            Map.entry("breeding_cell_break_lower_drops_one",
+                    new Test(BridgeCellGameTests::breakLowerDropsOne, SMALL, OPTIONS, VALUES)),
+            Map.entry("breeding_cell_zone_specimen",
+                    new Test(BridgeCellGameTests::zoneSpecimen, SMALL, OPTIONS, VALUES)),
+            Map.entry("breeding_cell_loads_before_plots",
+                    new Test(BridgeCellGameTests::loadsBeforePlots, SMALL, OPTIONS, VALUES)),
+            Map.entry("breeding_cell_info", new Test(BridgeCellGameTests::info, SMALL, OPTIONS, VALUES)),
+            Map.entry("breeding_cell_rack_unforms_mid_run",
+                    new Test(BridgeCellGameTests::unformsMidRun, SMALL, OPTIONS, VALUES)));
 
     private BridgeCellGameTests() {
     }
@@ -139,10 +156,13 @@ public final class BridgeCellGameTests {
         helper.assertValueEqual(rack.bridges().size(), 1, "the rack has the cell");
         helper.assertTrue(rack.plotAt(helper.absolutePos(BRIDGE)) == null, "no plot at the cell");
         int zone = rack.createZone("Wheat");
+        helper.assertTrue(zone != RackZones.NONE, "a zone was made");
+        // The same layer, one zone: the trays take it, the cell between them does not (and no plot is there to take).
+        helper.assertTrue(rack.assignZone(helper.absolutePos(FIRST), zone), "the first tray takes the zone");
         helper.assertFalse(rack.assignZone(helper.absolutePos(BRIDGE), zone), "the cell takes no zone");
-        helper.assertTrue(
-                rack.assignZone(helper.absolutePos(FIRST), zone) && rack.assignZone(helper.absolutePos(SECOND), zone),
-                "the trays do");
+        helper.assertFalse(rack.assignZone(helper.absolutePos(BRIDGE.above()), zone), "nor its upper half");
+        helper.assertTrue(rack.assignZone(helper.absolutePos(SECOND), zone), "the second tray takes the zone");
+        helper.assertValueEqual(rack.zoneAt(helper.absolutePos(BRIDGE)), RackZones.NONE, "the cell is in no zone");
         helper.assertValueEqual(rack.zones().plotCount(zone), 2, "plots in the zone");
         // Without plots beside it a bridge is the one-block bridge.
         BlockPos alone = new BlockPos(1, 1, 3);
@@ -214,8 +234,9 @@ public final class BridgeCellGameTests {
     }
 
     /**
-     * Two cows in stalls of one row breed through the cell between them, with the stalls paused; the stall limit of two
-     * holds both stalls, so the cell counts for no stall limit either.
+     * Two cows in stalls of one row breed through the cell between them, with the stalls paused. The row's and the
+     * lab's stall limits are exactly two, so the row only forms, and both stalls only roll, while the cell counts for
+     * no stall.
      */
     private static void twoStalls(GameTestHelper helper) {
         MineralVatGameTests.lab(helper, MediumTier.BASIC, 100_000, 100_000);
@@ -223,8 +244,13 @@ public final class BridgeCellGameTests {
         StallBlockEntity one = stall(helper, FIRST, false);
         StallBlockEntity other = stall(helper, SECOND, false);
         GeneBridgeBlockEntity bridge = cell(helper, BRIDGE, 1000);
+        StallRowControllerBlockEntity row = StallRowGameTests.controller(helper, CONTROLLER);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.isRunning(), "a run started"))
                 .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(FarmsServerConfig.animalsMaxStallsPerRow(), 2,
+                            "the row limit is the count");
+                    helper.assertValueEqual(row.result(), RackScan.Result.FORMED, "the row forms with the cell");
+                    helper.assertValueEqual(row.plots().size(), 2, "the cell is no stall");
                     helper.assertTrue(one.bridgeHold().held() && other.bridgeHold().held(), "both stalls held");
                     helper.assertValueEqual(StallStatus.of(other), StallStatus.BREEDING, "the stall's status");
                 }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
@@ -325,6 +351,155 @@ public final class BridgeCellGameTests {
         helper.succeed();
     }
 
+    /**
+     * A survival player breaking a cell's lower half breaks both halves and drops one bridge, which holds the gel (the
+     * upper half's loot must not drop a second one).
+     */
+    private static void breakLowerDropsOne(GameTestHelper helper) {
+        helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+        RackUnits.place(helper, FIRST);
+        RackUnits.place(helper, SECOND);
+        cell(helper, BRIDGE, 1000);
+        ServerPlayer player = RollGameTests.player(helper);
+        player.gameMode.destroyBlock(helper.absolutePos(BRIDGE));
+        helper.assertBlockPresent(Blocks.AIR, BRIDGE);
+        helper.assertBlockPresent(Blocks.AIR, BRIDGE.above());
+        ItemStack dropped = onlyDrop(helper);
+        helper.assertTrue(dropped.is(BreedingContent.GENE_BRIDGE_ITEM.get()) && dropped.getCount() == 1, "one bridge");
+        helper.setBlock(BRIDGE.below(), Blocks.STONE);
+        RollGameTests.use(helper, player, dropped, BRIDGE.below());
+        assertCell(helper, BRIDGE);
+        helper.assertValueEqual(
+                GameTestHelpers.getBlockEntity(helper, BRIDGE, GeneBridgeBlockEntity.class).gel().amount(), 1000L,
+                "the dropped bridge kept its gel");
+        helper.succeed();
+    }
+
+    /**
+     * Two empty trays painted into a wheat zone breed through the cell: the parents are the zone's specimen, not the
+     * trays' own (they have none). A tray with an own carrot specimen then wins over its zone and the cell refuses.
+     */
+    private static void zoneSpecimen(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 100_000, 100_000);
+        helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+        RackUnits.place(helper, FIRST);
+        RackUnits.place(helper, SECOND);
+        SoilTrayBlockEntity one = SoilRackGameTests.tray(helper, FIRST);
+        SoilTrayBlockEntity other = SoilRackGameTests.tray(helper, SECOND);
+        SoilRackControllerBlockEntity rack = SoilRackGameTests.controller(helper, CONTROLLER);
+        int zone = rack.createZone("Wheat");
+        rack.zones().swapSpecimen(zone, SpecimenItem.of(new Specimen(SpecimenKind.CROP,
+                BuiltInRegistries.BLOCK.getKey(Blocks.WHEAT), 2, 1, 1, 1, EnumSet.noneOf(SpecimenTrait.class))));
+        helper.assertTrue(rack.assignZone(helper.absolutePos(FIRST), zone), "the first tray joined the zone");
+        helper.assertTrue(rack.assignZone(helper.absolutePos(SECOND), zone), "the second tray joined the zone");
+        helper.assertTrue(one.specimen().isEmpty() && other.specimen().isEmpty(),
+                "the trays hold nothing of their own");
+        GeneBridgeBlockEntity bridge = cell(helper, BRIDGE, 1000);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.isRunning(), "a run started"))
+                .thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
+                .thenExecute(() -> {
+                    Specimen child = SpecimenItem.data(bridge.slots().stack(GeneBridgeBlockEntity.OUTPUT));
+                    helper.assertTrue(
+                            child != null && child.stability() == 3 && child.kind() == SpecimenKind.CROP
+                                    && child.target().equals(BuiltInRegistries.BLOCK.getKey(Blocks.WHEAT)),
+                            "a wheat offspring of generation 3 from the zone's specimen");
+                    // The output slot is full now, so the cell waits; an own specimen of another crop makes it refuse.
+                    withPlant(other, Blocks.CARROTS, 1);
+                    bridge.slots().set(GeneBridgeBlockEntity.OUTPUT, ItemStack.EMPTY);
+                }).thenIdle(5).thenExecute(() -> helper.assertValueEqual(bridge.status(),
+                        BridgeStatus.DIFFERENT_TARGETS, "an own specimen wins over the zone's"))
+                .thenSucceed();
+    }
+
+    /**
+     * A cell that loaded before its plots (chunk order: the cell's chunk first) joins the rack when the plots and the
+     * controller arrive, takes the rack's lab and breeds.
+     */
+    private static void loadsBeforePlots(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 100_000, 100_000);
+        GeneBridgeBlockEntity bridge = cell(helper, BRIDGE, 1000);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            helper.assertFalse(bridge.isRunning(), "no run without plots");
+            helper.assertValueEqual(bridge.status(), BridgeStatus.NEEDS_PLOTS, "the cell waits for plots");
+            helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+            // Placed without neighbour updates, as chunk loading does: nothing tells the cell's block.
+            quietTray(helper, FIRST);
+            quietTray(helper, SECOND);
+        }).thenWaitUntil(() -> helper.assertTrue(bridge.isRunning(), "the cell took the plots that came after it"))
+                .thenExecute(() -> helper.assertTrue(bridge.lab().isPresent(), "on the rack's lab"))
+                .thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
+                .thenSucceed();
+    }
+
+    /**
+     * The rack's controller breaks mid-run: the cell stops (no progress, trays released) and loses neither the gel it
+     * paid nor the run; with the controller back it finishes with exactly one offspring and no second payment.
+     */
+    private static void unformsMidRun(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 100_000, 100_000);
+        helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+        SoilTrayBlockEntity one = tray(helper, FIRST, Blocks.WHEAT, 1);
+        SoilTrayBlockEntity other = tray(helper, SECOND, Blocks.WHEAT, 1);
+        GeneBridgeBlockEntity bridge = cell(helper, BRIDGE, 1000);
+        long paid = 1000L - FarmsServerConfig.breedingGelPerOffspring();
+        int[] progress = new int[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.progress() >= TICKS / 4, "a quarter in"))
+                .thenExecute(() -> helper.setBlock(CONTROLLER, Blocks.AIR))
+                .thenExecuteAfter(GeneBridgeBlockEntity.STEP * 2, () -> {
+                    helper.assertValueEqual(bridge.status(), BridgeStatus.NEEDS_PLOTS, "the cell lost its rack");
+                    helper.assertTrue(bridge.isRunning(), "the run is kept");
+                    helper.assertFalse(one.bridgeHold().held() || other.bridgeHold().held(), "the trays are free");
+                    helper.assertValueEqual(bridge.gel().amount(), paid, "the paid gel is kept");
+                    progress[0] = bridge.progress();
+                    helper.assertTrue(progress[0] < TICKS, "not finished");
+                }).thenExecuteAfter(GeneBridgeBlockEntity.STEP * 3, () -> {
+                    helper.assertValueEqual(bridge.progress(), progress[0], "the run stands still");
+                    helper.assertValueEqual(bridge.offspringMade(), 0L, "no offspring");
+                    helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+                }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "the run finished"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(bridge.gel().amount(), paid, "one offspring's gel in all");
+                    helper.assertFalse(bridge.slots().stack(GeneBridgeBlockEntity.OUTPUT).isEmpty(), "the offspring");
+                }).thenSucceed();
+    }
+
+    /**
+     * The overlay's lines (Lib's block info capability, found at either half of a cell): the status first, the run's
+     * progress and the gel bar in the brief, the parents only in the full detail; the one-block bridge answers too.
+     */
+    private static void info(GameTestHelper helper) {
+        MineralVatGameTests.lab(helper, MediumTier.BASIC, 100_000, 100_000);
+        helper.setBlock(CONTROLLER, SoilRackContent.CONTROLLER.get());
+        tray(helper, FIRST, Blocks.WHEAT, 1);
+        tray(helper, SECOND, Blocks.WHEAT, 1);
+        GeneBridgeBlockEntity bridge = cell(helper, BRIDGE, 1000);
+        BlockPos lower = helper.absolutePos(BRIDGE);
+        BlockCapability<BlockInfoProvider, @Nullable Direction> capability = BlockCapability
+                .createSided(BlockInfoProvider.BLOCK_CAPABILITY, BlockInfoProvider.class);
+        helper.assertTrue(helper.getLevel().getCapability(capability, lower, null) == bridge, "the lower half answers");
+        helper.assertTrue(helper.getLevel().getCapability(capability, lower.above(), null) == bridge,
+                "the upper half answers for the lower");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.progress() > 0, "a run is going"))
+                .thenExecute(() -> {
+                    List<String> brief = lines(helper, bridge, BlockInfoRequest.Detail.BRIEF);
+                    helper.assertValueEqual(brief.size(), 3, "status, progress and gel in the brief: " + brief);
+                    helper.assertTrue(brief.get(0).contains(BridgeStatus.RUNNING.translationKey()), "the status first");
+                    helper.assertTrue(brief.get(1).contains(GeneBridgeBlockEntity.INFO_PROGRESS_KEY), "the progress");
+                    helper.assertTrue(brief.get(2).contains(GeneBridgeBlockEntity.INFO_GEL_KEY), "the gel");
+                    List<String> full = lines(helper, bridge, BlockInfoRequest.Detail.FULL);
+                    helper.assertValueEqual(full.size(), 4, "the parents in the full detail: " + full);
+                    helper.assertTrue(full.get(3).contains(GeneBridgeBlockEntity.INFO_PARENTS_KEY), "the parents");
+                }).thenSucceed();
+    }
+
+    private static List<String> lines(GameTestHelper helper, GeneBridgeBlockEntity bridge,
+            BlockInfoRequest.Detail detail) {
+        List<String> out = new ArrayList<>();
+        bridge.addInfo(new BlockInfoRequest(helper.getLevel(), bridge.getBlockPos(), null, null, detail),
+                line -> out.add(line.toString()));
+        return out;
+    }
+
     // ---- helpers
 
     private static void assertCell(GameTestHelper helper, BlockPos pos) {
@@ -363,6 +538,15 @@ public final class BridgeCellGameTests {
         SoilTrayBlockEntity tray = SoilRackGameTests.tray(helper, pos);
         withPlant(tray, plant, generation);
         return tray;
+    }
+
+    /** A unit with a wheat tray at {@code pos}, set without neighbour updates. */
+    private static void quietTray(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(pos);
+        level.setBlock(at, SoilRackContent.SOIL_TRAY.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        SoilTrayBlock.placeFrame(level, at, level.getBlockState(at));
+        withPlant(SoilRackGameTests.tray(helper, pos), Blocks.WHEAT, 1);
     }
 
     private static void withPlant(SoilTrayBlockEntity tray, Block plant, int generation) {
