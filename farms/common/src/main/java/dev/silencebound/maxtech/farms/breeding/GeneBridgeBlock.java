@@ -7,6 +7,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,10 +27,10 @@ import org.jspecify.annotations.Nullable;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidUtil;
 
 /**
- * The Gene Bridge block ({@link GeneBridgeBlockEntity}); a plain placeholder until its look and screen (FM7 item 3b).
- * Registers no ticker. A click with a gel bucket or canister fills the tank; sneaking puts a canister into the canister
- * slot instead; an empty hand takes the offspring out, else the canister, else shows the status. Drops itself with
- * everything it holds, creative breaking included.
+ * The Gene Bridge block ({@link GeneBridgeBlockEntity}): a casing with windows and an animated helix, and the screen
+ * {@link GeneBridgeMenu}. Registers no ticker. A click with a gel bucket or canister fills the tank; sneaking puts a
+ * canister into the canister slot instead; an empty hand opens the screen. Drops itself with everything it holds,
+ * creative breaking included.
  */
 public final class GeneBridgeBlock extends Block implements EntityBlock {
     private static final MapCodec<GeneBridgeBlock> CODEC = simpleCodec(GeneBridgeBlock::new);
@@ -98,23 +100,15 @@ public final class GeneBridgeBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GeneBridgeBlockEntity bridge) {
-            ItemSlots slots = bridge.slots();
-            int slot = !slots.stack(GeneBridgeBlockEntity.OUTPUT).isEmpty()
-                    ? GeneBridgeBlockEntity.OUTPUT
-                    : GeneBridgeBlockEntity.CANISTER;
-            ItemStack taken = slots.stack(slot).copy();
-            if (!taken.isEmpty() && slots.extract(slot, taken.getCount(), false) == taken.getCount()) {
-                if (!player.getInventory().add(taken)) {
-                    player.drop(taken, false);
-                }
-            } else {
-                player.displayClientMessage(Component
-                        .translatable(GeneBridgeBlockEntity.GEL_LINE_KEY, bridge.gel().amount(),
-                                bridge.gel().capacity())
-                        .append(" ").append(Component.translatable(bridge.status().translationKey())), true);
-            }
+            player.openMenu(menu(bridge));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** The screen of {@code bridge}. */
+    public static MenuProvider menu(GeneBridgeBlockEntity bridge) {
+        return new SimpleMenuProvider((id, inventory, opener) -> new GeneBridgeMenu(id, inventory, bridge),
+                Component.translatable(GeneBridgeMenu.TITLE_KEY));
     }
 
     /** The loot table's bridge, carrying what it holds. */

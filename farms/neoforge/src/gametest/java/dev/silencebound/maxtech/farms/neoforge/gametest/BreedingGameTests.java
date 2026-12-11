@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.breeding.BridgeStatus;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeMenu;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -46,6 +47,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -89,11 +92,13 @@ public final class BreedingGameTests {
             Map.entry("breeding_parent_busy", BreedingGameTests::parentBusy),
             Map.entry("breeding_creative_break", BreedingGameTests::creativeBreak),
             Map.entry("breeding_finds_loaded_parent", BreedingGameTests::findsLoadedParent),
-            Map.entry("breeding_gel_above_tank", BreedingGameTests::gelAboveTank));
+            Map.entry("breeding_gel_above_tank", BreedingGameTests::gelAboveTank),
+            Map.entry("breeding_menu_syncs", BreedingGameTests::menuSyncs));
     /** Options some tests add to {@link #OPTIONS}, and their values. */
     private static final Map<String, String[]> EXTRA = Map.of("breeding_cap_by_row",
             new String[]{";research.mode", ";tree"}, "breeding_gel_above_tank",
-            new String[]{";breeding.tankCapacity;breeding.gelPerOffspring", ";1000;5000"});
+            new String[]{";breeding.tankCapacity;breeding.gelPerOffspring", ";1000;5000"}, "breeding_menu_syncs",
+            new String[]{";breeding.tankCapacity", ";100000"});
 
     private BreedingGameTests() {
     }
@@ -481,6 +486,54 @@ public final class BreedingGameTests {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.isRunning(), "a run started"))
                 .thenExecute(() -> helper.assertValueEqual(bridge.gel().amount(), 0L, "the whole tank paid it"))
                 .thenSucceed();
+    }
+
+    /**
+     * A server menu's changes, carried to a client menu as the packets would, show the parents' specimens (values and
+     * traits), the gel, the progress and the status, and follow a change.
+     */
+    private static void menuSyncs(GameTestHelper helper) {
+        lab(helper, 100_000);
+        MineralVatBlockEntity[] vats = parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        ServerPlayer player = RollGameTests.player(helper);
+        GeneBridgeMenu server = new GeneBridgeMenu(1, player.getInventory(), bridge);
+        GeneBridgeMenu client = new GeneBridgeMenu(2, player.getInventory());
+        server.addSlotListener(new ContainerListener() {
+            @Override
+            public void slotChanged(AbstractContainerMenu menu, int slot, ItemStack stack) {
+                client.getSlot(slot).set(stack.copy());
+            }
+
+            @Override
+            public void dataChanged(AbstractContainerMenu menu, int id, int value) {
+                client.setData(id, value);
+            }
+        });
+        helper.startSequence().thenWaitUntil(
+                () -> helper.assertTrue(bridge.progress() >= GeneBridgeBlockEntity.STEP, "the run has made progress"))
+                .thenExecute(() -> {
+                    server.broadcastChanges();
+                    Specimen a = client.parent(0);
+                    Specimen b = client.parent(1);
+                    helper.assertTrue(a != null && b != null, "both parents shown");
+                    if (a == null || b == null) {
+                        return;
+                    }
+                    helper.assertValueEqual(a, SpecimenItem.data(vats[0].specimen()), "parent A as in its vat");
+                    helper.assertValueEqual(b, SpecimenItem.data(vats[1].specimen()), "parent B as in its vat");
+                    helper.assertValueEqual(a.traits(), EnumSet.of(SpecimenTrait.LUCKY), "parent A's traits");
+                    helper.assertValueEqual(b.traits(), EnumSet.of(SpecimenTrait.LUCKY, SpecimenTrait.FRUGAL),
+                            "parent B's traits");
+                    helper.assertValueEqual(client.progressTicks(), bridge.progress(), "progress");
+                    helper.assertValueEqual(client.gel(), bridge.gel().amount(), "gel");
+                    helper.assertValueEqual(client.status(), BridgeStatus.RUNNING, "status");
+                    helper.assertTrue(client.running(), "running");
+                    helper.assertTrue(client.cap() > 0, "the lab's generation cap");
+                    bridge.gel().set(FluidKey.of(NutrientFluids.GEL_SOURCE.get()), 70_000L);
+                    server.broadcastChanges();
+                    helper.assertValueEqual(client.gel(), bridge.gel().amount(), "a gel amount above 15 bits");
+                }).thenSucceed();
     }
 
     /** The bridge waits for an event: not queued and no timer. */

@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
@@ -51,8 +50,7 @@ final class FarmsModelProvider {
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
-            // Placeholder until FM7 item 3b's windows and helix.
-            cube(BreedingContent.GENE_BRIDGE.get());
+            BreedingData.blockModels(this);
             // Concept placeholder: casing sides with vial slots, a screen front and a window on top.
             Block bench = FarmsContent.EXPERIMENT_BENCH.get();
             BlockModelBuilder benchModel = models().orientable("experiment_bench",

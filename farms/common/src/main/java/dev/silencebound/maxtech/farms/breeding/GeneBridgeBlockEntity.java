@@ -77,8 +77,6 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
     public static final int OUTPUT = 1;
     /** Ticks between the steps of a run; each step pays its MU. */
     public static final int STEP = 20;
-    /** The lang key of the gel line shown before the status on an empty-hand click: amount and capacity in mB. */
-    public static final String GEL_LINE_KEY = "gui.maxtech_farms.gene_bridge.gel";
 
     private static final String ITEMS = "items";
     private static final String GEL = "gel";
