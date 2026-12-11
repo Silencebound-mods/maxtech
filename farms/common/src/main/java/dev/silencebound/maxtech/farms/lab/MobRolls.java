@@ -128,10 +128,10 @@ public final class MobRolls {
         }
         // Gain's bonus rolls are loot rolls, not kills: they give no experience.
         kills = pass.gainRolls(kills, vat.gain());
-        int catalyst = pass.catalystPercent(vat.slots(), GelVat.CATALYST);
+        int catalyst = pass.catalystPercent(vat.ownerRecord(), vat.slots(), GelVat.CATALYST);
         boolean opened = catalyst > 0 && tiers.opensWithCatalyst();
         LootTable table = tiers.table(level, pass.playerKillDrops ? vat.playerKillPercent() : 0,
-                pass.lucky(vat.traits()), catalyst, vat.climate());
+                pass.lucky(vat.traits()), catalyst, pass.climate(vat.ownerRecord(), vat.climate()));
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())

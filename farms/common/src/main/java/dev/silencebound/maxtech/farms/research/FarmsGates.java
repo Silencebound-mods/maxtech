@@ -93,6 +93,14 @@ public final class FarmsGates {
     public static final FarmsGate ANIMAL_ADVANCED = gate("animal_advanced");
     /** The sampler's scan speed upgrades I to III on animals, by tier - 1. */
     private static final FarmsGate[] ANIMAL_SCAN_SPEED = numbered("animal_scan_speed_", 1, 3);
+    /** The Gene Bridge (FM7 item 7): breeds only for a team with the unlock, from any tab's Sampling II. */
+    public static final FarmsGate GENE_BRIDGE = gate("gene_bridge");
+    /**
+     * Catalysts II and III, by tier - 2: {@code catalyst_2} and {@code catalyst_3} (Output II and III of every tab).
+     */
+    private static final FarmsGate[] CATALYST = numbered("catalyst_", 2, 3);
+    /** Climate cards in a block's climate slot (Containment II, Sampling II in Animals). */
+    public static final FarmsGate CLIMATE_CARD = gate("climate_card");
     /** The tool cards in a stall row: {@code animal_card_<tool>}. */
     private static final Map<ToolCardItem.Kind, FarmsGate> TOOL_CARDS = toolCards();
 
@@ -219,6 +227,11 @@ public final class FarmsGates {
     /** The gate of the sampler's scan speed upgrade {@code tier} (1 to 3) when it samples an animal. */
     public static @Nullable FarmsGate ofAnimalScanSpeed(int tier) {
         return tier >= 1 && tier <= ANIMAL_SCAN_SPEED.length ? ANIMAL_SCAN_SPEED[tier - 1] : null;
+    }
+
+    /** The gate of a catalyst of {@code tier}; null for tier I, which needs no research. */
+    public static @Nullable FarmsGate ofCatalyst(int tier) {
+        return tier >= 2 && tier - 2 < CATALYST.length ? CATALYST[tier - 2] : null;
     }
 
     /** The gate of the unlock id {@code unlock}, or null when Farms has none of that id (data a pack names). */

@@ -276,9 +276,9 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
         double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
-        int catalyst = pass.catalystPercent(row.slots(), row.catalystSlot());
+        int catalyst = pass.catalystPercent(row.ownerRecord(), row.slots(), row.catalystSlot());
         @Nullable
-        TagKey<Biome> climate = row.climate();
+        TagKey<Biome> climate = pass.climate(row.ownerRecord(), row.climate());
         boolean opened = false;
         for (int i = 0; i < rolls; i++) {
             opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, climate,

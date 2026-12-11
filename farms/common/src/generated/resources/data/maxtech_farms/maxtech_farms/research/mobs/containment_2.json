@@ -31,6 +31,7 @@
   "tab": "mobs",
   "tier": 2,
   "unlocks": [
-    "maxtech_farms:class_3"
+    "maxtech_farms:class_3",
+    "maxtech_farms:climate_card"
   ]
 }

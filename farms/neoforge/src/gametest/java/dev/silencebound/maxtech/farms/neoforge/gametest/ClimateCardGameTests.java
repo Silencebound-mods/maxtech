@@ -8,13 +8,16 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
+import dev.silencebound.maxtech.farms.research.FarmsResearch;
 import dev.silencebound.maxtech.farms.vat.GelVat;
+import dev.silencebound.maxtech.lib.api.research.Research;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -58,6 +61,8 @@ public final class ClimateCardGameTests {
     private static final Map<String, Test> TESTS = Map.ofEntries(
             Map.entry("climate_card_records_plains", new Test(ClimateCardGameTests::recordsPlains, "", "")),
             Map.entry("climate_card_biome_drop", new Test(ClimateCardGameTests::biomeDrop, VAT, VAT_VALUES)),
+            Map.entry("climate_card_research_gate",
+                    new Test(ClimateCardGameTests::researchGate, VAT + ";research.mode", VAT_VALUES + ";tree")),
             Map.entry("climate_card_row_all_plots", new Test(ClimateCardGameTests::rowAllPlots, STALLS, STALL_VALUES)));
 
     private ClimateCardGameTests() {
@@ -134,6 +139,28 @@ public final class ClimateCardGameTests {
             vat.slots().set(GelVat.CLIMATE, ClimateCardItem.recorded(Tags.Biomes.IS_PLAINS));
             helper.assertValueEqual(DropTierGameTests.passes(helper, hub, 2).getOrDefault(Items.SAND, 0), 2 * KILLS,
                     "sand every kill with a plains card");
+        });
+    }
+
+    /**
+     * With research on, a plains card in a vat of a team without Containment II does nothing (no sand); the Mobs tab's
+     * Containment II cell makes it count.
+     */
+    private static void researchGate(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
+        UUID team = UUID.randomUUID();
+        GelVat vat = DropTierGameTests.vat(helper, RollGameTests.VAT, "silverfish", 0);
+        vat.setOwner(GelVat.ownedBy(team));
+        vat.slots().set(GelVat.CLIMATE, ClimateCardItem.recorded(Tags.Biomes.IS_PLAINS));
+        DropTierGameTests.whenRolling(helper, hub, () -> {
+            helper.assertValueEqual(DropTierGameTests.passes(helper, hub, 2).getOrDefault(Items.SAND, 0), 0,
+                    "no sand from an unresearched card");
+            helper.assertValueEqual(
+                    Research.grant(Research.team(helper.getLevel().getServer(), FarmsResearch.TREE, team),
+                            MaxtechFarms.id("mobs/containment_2")),
+                    Research.Result.DONE, "granting mobs/containment_2");
+            helper.assertValueEqual(DropTierGameTests.passes(helper, hub, 2).getOrDefault(Items.SAND, 0),
+                    2 * vat.kills(), "sand every kill once researched");
         });
     }
 

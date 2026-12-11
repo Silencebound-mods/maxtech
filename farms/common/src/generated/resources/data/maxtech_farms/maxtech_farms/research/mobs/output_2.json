@@ -34,6 +34,7 @@
     "maxtech_farms:batch_2",
     "maxtech_farms:rate_boost",
     "maxtech_farms:rate_auto",
-    "maxtech_farms:player_kill"
+    "maxtech_farms:player_kill",
+    "maxtech_farms:catalyst_2"
   ]
 }

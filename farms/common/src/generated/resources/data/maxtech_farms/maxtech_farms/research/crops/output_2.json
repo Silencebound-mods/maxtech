@@ -33,6 +33,7 @@
     "maxtech_farms:crop_batch_1",
     "maxtech_farms:crop_batch_2",
     "maxtech_farms:crop_rate_boost",
-    "maxtech_farms:crop_rate_auto"
+    "maxtech_farms:crop_rate_auto",
+    "maxtech_farms:catalyst_2"
   ]
 }

@@ -3,6 +3,11 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.research.FarmsGate;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.farms.research.CultureCredit;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
@@ -142,9 +147,23 @@ public final class LabPass {
         return CycleNumbers.gainRolls(rolls, CycleNumbers.gainChance(gain, gainAtTen), random);
     }
 
-    /** The chance in percent of the catalyst in {@code slots}' {@code slot} ({@link Boosters}); 0 without one. */
-    public int catalystPercent(ItemSlots slots, int slot) {
-        return catalystPercent[CatalystItem.tierOf(slots.stack(slot))];
+    /**
+     * The chance in percent of the catalyst in {@code slots}' {@code slot} ({@link Boosters}) for a block of
+     * {@code owner}'s team: 0 without one, and 0 for a catalyst II or III the team has not researched, so it opens
+     * nothing and takes no wear (FM7 item 7).
+     */
+    public int catalystPercent(OwnerRecord owner, ItemSlots slots, int slot) {
+        int tier = CatalystItem.tierOf(slots.stack(slot));
+        FarmsGate gate = FarmsGates.ofCatalyst(tier);
+        if (gate != null && !gate.test(level, owner)) {
+            return 0;
+        }
+        return catalystPercent[tier];
+    }
+
+    /** {@code climate} for a block of {@code owner}'s team; null (no card) while climate cards are not researched. */
+    public @Nullable TagKey<Biome> climate(OwnerRecord owner, @Nullable TagKey<Biome> climate) {
+        return climate != null && !FarmsGates.CLIMATE_CARD.test(level, owner) ? null : climate;
     }
 
     /** Counts one successful cycle on the catalyst in {@code slots}' {@code slot}, which is gone at its last. */

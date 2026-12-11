@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
+import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVat;
@@ -18,6 +19,8 @@ import dev.silencebound.maxtech.farms.vat.VatControllerBlockEntity;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
+import dev.silencebound.maxtech.lib.api.research.Gate;
+import dev.silencebound.maxtech.lib.api.research.Waiters;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
@@ -119,6 +122,9 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
     /** Set while the task runs, so the changes it makes do not wake it again. */
     private boolean working;
     private long offspringMade;
+    /** The gate the bridge sleeps on while it is not researched, null otherwise. */
+    private @Nullable Gate waitingOn;
+    private final Runnable researchWake = this::researchMayHaveChanged;
 
     public GeneBridgeBlockEntity(BlockPos pos, BlockState state) {
         super(BreedingContent.GENE_BRIDGE_ENTITY.get(), pos, state);
@@ -198,6 +204,8 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         if (!value.equals(owner)) {
             owner = value;
             setChanged();
+            stopWaiting();
+            wakeIfWaiting();
         }
     }
 
@@ -369,6 +377,17 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
     /** One step of the run, or why it waits; see the class comment. */
     private int step(ServerLevel at, long gameTime) {
         drainCanister();
+        if (!running && !FarmsGates.GENE_BRIDGE.test(at, owner)) {
+            // Nothing is paid or held: the bridge sleeps until the owner's team has the unlock.
+            Gate gate = FarmsGates.GENE_BRIDGE.deciding(at.getServer());
+            if (gate != null && waitingOn != gate) {
+                stopWaiting();
+                Waiters.add(gate, this, researchWake);
+                waitingOn = gate;
+            }
+            return pause(BridgeStatus.NEEDS_RESEARCH, ScheduledTask.WAIT, false);
+        }
+        stopWaiting();
         BreedingParent one = first;
         BreedingParent other = second;
         if (parentsStale || one == null || other == null || !one.isAlive() || !other.isAlive()) {
@@ -454,6 +473,18 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         status = why;
         lastStep = -1;
         return result;
+    }
+
+    private void stopWaiting() {
+        if (waitingOn != null) {
+            Waiters.removeAll(this);
+            waitingOn = null;
+        }
+    }
+
+    private void researchMayHaveChanged() {
+        waitingOn = null;
+        task.wake();
     }
 
     /** Takes one offspring's gel out of the tank; whether there was enough. */
@@ -562,6 +593,7 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
 
     @Override
     public void setRemoved() {
+        stopWaiting();
         leave();
         lab = null;
         super.setRemoved();
@@ -575,6 +607,7 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
 
     /** The bridge is gone or unloading: it leaves its group and lets its parents go. */
     private void leave() {
+        stopWaiting();
         TaskGroup group = task.group();
         if (group != null) {
             group.remove(task);

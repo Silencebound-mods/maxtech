@@ -17,6 +17,7 @@
   "unlocks": [
     "maxtech_farms:sampler_range_2",
     "maxtech_farms:scan_speed_1",
-    "maxtech_farms:scan_speed_2"
+    "maxtech_farms:scan_speed_2",
+    "maxtech_farms:gene_bridge"
   ]
 }

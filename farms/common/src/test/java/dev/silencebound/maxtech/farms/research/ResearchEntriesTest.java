@@ -99,13 +99,26 @@ class ResearchEntriesTest {
         }
     }
 
+    private static final Set<String> SHARED = Set.of("gene_bridge", "catalyst_2", "catalyst_3", "climate_card");
+
     @Test
     void everyUnlockSitsInOneCell() {
         Set<ResourceLocation> seen = new HashSet<>();
         for (ResearchEntry entry : ENTRIES.values()) {
             for (ResourceLocation unlock : entry.unlocks()) {
-                assertTrue(seen.add(unlock), unlock + " is granted once");
+                // The FM7 unlocks are shared by the four tabs: any tab's cell opens them (owner 2026-12-11).
+                assertTrue(seen.add(unlock) || SHARED.contains(unlock.getPath()), unlock + " is granted once");
             }
+        }
+        for (String tab : List.of("mobs", "minerals", "crops", "animals")) {
+            String climate = tab.equals("animals") ? "sampling_2" : "containment_2";
+            assertTrue(entry(tab + "/sampling_2").unlocks().contains(MaxtechFarms.id("gene_bridge")), tab + " bridge");
+            assertTrue(entry(tab + "/output_2").unlocks().contains(MaxtechFarms.id("catalyst_2")),
+                    tab + " catalyst II");
+            assertTrue(entry(tab + "/output_3").unlocks().contains(MaxtechFarms.id("catalyst_3")),
+                    tab + " catalyst III");
+            assertTrue(entry(tab + "/" + climate).unlocks().contains(MaxtechFarms.id("climate_card")),
+                    tab + " climate");
         }
         for (String unlock : List.of("class_3", "class_4", "class_5", "batch_1", "batch_2", "batch_3", "batch_4",
                 "speed_3", "speed_4", "speed_5", "player_kill", "crop_speed_3", "crop_speed_5", "crop_batch_1",

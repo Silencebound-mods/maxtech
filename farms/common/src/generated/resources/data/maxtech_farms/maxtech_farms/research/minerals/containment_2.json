@@ -30,6 +30,7 @@
   "tab": "minerals",
   "tier": 2,
   "unlocks": [
-    "maxtech_farms:mineral_enriched"
+    "maxtech_farms:mineral_enriched",
+    "maxtech_farms:climate_card"
   ]
 }

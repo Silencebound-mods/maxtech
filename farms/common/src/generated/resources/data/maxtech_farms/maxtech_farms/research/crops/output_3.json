@@ -31,6 +31,7 @@
   "tier": 3,
   "unlocks": [
     "maxtech_farms:crop_batch_3",
-    "maxtech_farms:crop_batch_4"
+    "maxtech_farms:crop_batch_4",
+    "maxtech_farms:catalyst_3"
   ]
 }

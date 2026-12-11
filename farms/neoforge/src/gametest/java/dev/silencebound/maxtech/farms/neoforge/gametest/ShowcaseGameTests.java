@@ -192,6 +192,9 @@ public final class ShowcaseGameTests {
         GeneBridgeBlockEntity breeder = entity(helper, origin.offset(4, 0, 6), GeneBridgeBlockEntity.class);
         GeneBridgeBlockEntity refusing = entity(helper, origin.offset(9, 0, 6), GeneBridgeBlockEntity.class);
         helper.assertValueEqual(breeder.ownerRecord().owner(), player.getUUID(), "the player owns the bridge");
+        // With the tree on the bridge waits for Sampling II, as the research gate says; the cell is what lets it run.
+        Research.grant(Research.team(level.getServer(), FarmsResearch.TREE, player.getUUID()),
+                MaxtechFarms.id("mobs/sampling_2"));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(breeder.isRunning(), "the first bridge runs: " + breeder.status());
             helper.assertTrue(entity(helper, origin.offset(3, 0, 6), MineralVatBlockEntity.class).bridgeHold().held(),
