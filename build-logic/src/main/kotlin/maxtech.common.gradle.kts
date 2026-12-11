@@ -40,6 +40,22 @@ dependencies {
     }
 }
 
+// Lib's test helpers for every mod's tests (lib.testing: the z-fighting checks), as Gradle test fixtures; never in a
+// jar. Other mods take them without their dependencies, so Lib's main classes stay off an api-only mod's tests.
+if (modGroupName == "lib") {
+    pluginManager.apply("java-test-fixtures")
+    val testFixtures = sourceSets["testFixtures"]
+    neoForge.addModdingDependenciesTo(testFixtures)
+    dependencies {
+        testFixtures.compileOnlyConfigurationName(libs.findLibrary("jspecify").get())
+    }
+} else {
+    dependencies {
+        val libFixtures = testFixtures(project(":lib:common")) as ModuleDependency
+        testImplementation(libFixtures.apply { isTransitive = false })
+    }
+}
+
 // Api Javadoc (PRD 5.9, CLAUDE.md), api source set only; internals are documented where non-obvious. doclint reports
 // malformed comments and broken links while compiling, and -Werror (maxtech.java) fails the build on them. Its
 // "missing" group is off because it demands @param and @return on every method; checkApiJavadoc checks instead that
