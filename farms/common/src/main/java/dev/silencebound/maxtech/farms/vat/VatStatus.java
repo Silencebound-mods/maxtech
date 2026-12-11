@@ -30,6 +30,8 @@ public enum VatStatus implements MenuStatus {
     NO_MEDIUM("no_medium", Tone.WARN),
     /** The hub's medium does not allow the specimen's danger class. */
     CLASS_TOO_HIGH("class_too_high", Tone.ERROR),
+    /** A Gene Bridge breeds from the vat: it pauses until the offspring is made. */
+    BREEDING("breeding", Tone.WARN),
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED("paused", Tone.WARN),
     /** None of the above. */
@@ -81,6 +83,9 @@ public enum VatStatus implements MenuStatus {
         }
         if (danger.isAbove(allowed)) {
             return CLASS_TOO_HIGH;
+        }
+        if (vat.bridgeHold().held()) {
+            return BREEDING;
         }
         return lab.rolls().isPaused() ? PAUSED : RUNNING;
     }

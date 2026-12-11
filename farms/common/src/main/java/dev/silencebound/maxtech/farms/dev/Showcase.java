@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.dev;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
 import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
@@ -27,6 +29,7 @@ import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
@@ -41,6 +44,7 @@ import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -188,6 +192,7 @@ public final class Showcase {
                 case MINERALS -> minerals(pad);
                 case CROPS -> crops(pad);
                 case ANIMALS -> animals(pad);
+                case BREEDING -> breeding(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -506,6 +511,35 @@ public final class Showcase {
         }
     }
 
+    /**
+     * Two Gene Bridges on a basic lab, owned by the player who built it (FM7 item 3a): one with gel between two
+     * phosphorite vats of different values and traits, one between a phosphorite and a cinderite vat, which it refuses,
+     * and a chest with a gel bucket and a gel canister.
+     */
+    private static void breeding(Pad pad) {
+        pad.lab(WEST, 7, 12, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 6, ShowcaseLabel.BREEDING_HUB);
+        ResourceLocation phosphorite = BedContent.specimen(MineralBed.PHOSPHORITE).id();
+        pad.mineralVat(3, 6,
+                SpecimenItem.of(
+                        new Specimen(SpecimenKind.MINERAL, phosphorite, 2, 4, 2, 6, EnumSet.of(SpecimenTrait.LUCKY))),
+                ShowcaseLabel.MINERALS_OVERWORLD);
+        pad.bridge(4, 6, ShowcaseLabel.BREEDING_BRIDGE);
+        pad.mineralVat(5, 6, SpecimenItem.of(new Specimen(SpecimenKind.MINERAL, phosphorite, 3, 6, 4, 2,
+                EnumSet.of(SpecimenTrait.LUCKY, SpecimenTrait.FRUGAL))), ShowcaseLabel.MINERALS_OVERWORLD);
+        pad.mineralVat(8, 6, SpecimenItem.of(Specimen.fresh(SpecimenKind.MINERAL, phosphorite)),
+                ShowcaseLabel.MINERALS_OVERWORLD);
+        pad.bridge(9, 6, ShowcaseLabel.BREEDING_REFUSED);
+        pad.mineralVat(10, 6,
+                SpecimenItem.of(Specimen.fresh(SpecimenKind.MINERAL, BedContent.specimen(MineralBed.CINDERITE).id())),
+                ShowcaseLabel.MINERALS_NETHER);
+        ItemStack canister = new ItemStack(FarmsContent.CANISTER_SMALL.get());
+        canister.set(FarmsContent.CANISTER_FLUID.get(),
+                SimpleFluidContent.copyOf(new FluidStack(NutrientFluids.GEL_SOURCE.get(), 1_000)));
+        pad.chest(6, 10, new ItemStack(NutrientFluids.GEL_BUCKET.get()), canister);
+        pad.sign(6, 9, ShowcaseLabel.BREEDING_CHEST);
+    }
+
     /** The crops station's rack: shelf rows along x from {@link #CROPS_FIRST} to {@link #CROPS_LAST}. */
     private static final int CROPS_FIRST = 4;
     private static final int CROPS_LAST = 10;
@@ -745,6 +779,19 @@ public final class Showcase {
                     vat.setOwner(GelVat.ownedBy(owner.getUUID()));
                 }
                 vat.setSpecimen(culture);
+            }
+            sign(x, z - 1, label);
+        }
+
+        /** A Gene Bridge at ({@code x}, {@code z}) with 1000 mB of gel, owned by the builder, a sign north of it. */
+        void bridge(int x, int z, ShowcaseLabel label) {
+            GeneBridgeBlockEntity bridge = entity(place(x, z, BreedingContent.GENE_BRIDGE.get()),
+                    GeneBridgeBlockEntity.class);
+            if (bridge != null) {
+                if (owner != null) {
+                    bridge.setOwner(GelVat.ownedBy(owner.getUUID()));
+                }
+                bridge.gel().set(FluidKey.of(NutrientFluids.GEL_SOURCE.get()), 1_000);
             }
             sign(x, z - 1, label);
         }

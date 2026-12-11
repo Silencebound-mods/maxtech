@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.breeding.Breeding;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
@@ -122,6 +123,16 @@ public final class FarmsServerConfig {
     private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier LIMITS_MAX_STALLS;
     private static final IntSupplier VAT_MAX_SIZE;
+    private static final IntSupplier BREEDING_TANK_CAPACITY;
+    private static final IntSupplier BREEDING_GEL;
+    private static final IntSupplier BREEDING_TICKS;
+    private static final IntSupplier BREEDING_MU_PER_TICK;
+    private static final IntSupplier BREEDING_VALUE_UP;
+    private static final IntSupplier BREEDING_TRAIT_BOTH;
+    private static final IntSupplier BREEDING_TRAIT_ONE;
+    private static final IntSupplier BREEDING_TRAIT_NEW;
+    /** The generation cap per open research row, I to III. */
+    private static final IntSupplier[] BREEDING_CAPS = new IntSupplier[3];
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
     private static final BooleanSupplier LIMITS_XP_DROPS;
@@ -445,6 +456,32 @@ public final class FarmsServerConfig {
                 + " bigger than this needs a shrink card in its vat, which shrinks it evenly until its largest side"
                 + " fits.").defineInRange("maxSize", CONFIG.intDefault("vat.maxSize"), 1, 16);
         BUILDER.pop();
+        BUILDER.push("breeding");
+        BREEDING_TANK_CAPACITY = BUILDER.comment("Nucleotide gel the Gene Bridge's tank holds, in mB.")
+                .defineInRange("tankCapacity", CONFIG.intDefault("breeding.tankCapacity"), 1000, 1_000_000);
+        BREEDING_GEL = BUILDER.comment("Nucleotide gel one offspring uses, in mB; at most the tank capacity.")
+                .defineInRange("gelPerOffspring", CONFIG.intDefault("breeding.gelPerOffspring"), 0, 1_000_000);
+        BREEDING_TICKS = BUILDER.comment("Ticks the Gene Bridge takes for one offspring (20 ticks are a second).")
+                .defineInRange("ticksPerOffspring", CONFIG.intDefault("breeding.ticksPerOffspring"), 1, 1_000_000);
+        BREEDING_MU_PER_TICK = BUILDER.comment("MU the Gene Bridge draws from the lab hub each tick of a run.")
+                .defineInRange("muPerTick", CONFIG.intDefault("breeding.muPerTick"), 0, 1_000_000);
+        BREEDING_VALUE_UP = BUILDER
+                .comment("Chance in percent that an offspring's Growth, Gain or Strength is one"
+                        + " above the parents' average (rounded down), each value on its own.")
+                .defineInRange("valueUpPercent", CONFIG.intDefault("breeding.valueUpPercent"), 0, 100);
+        BREEDING_TRAIT_BOTH = BUILDER
+                .comment("Chance in percent that an offspring inherits a trait both parents carry.")
+                .defineInRange("traitBothPercent", CONFIG.intDefault("breeding.traitBothPercent"), 0, 100);
+        BREEDING_TRAIT_ONE = BUILDER.comment("Chance in percent that an offspring inherits a trait one parent carries.")
+                .defineInRange("traitOnePercent", CONFIG.intDefault("breeding.traitOnePercent"), 0, 100);
+        BREEDING_TRAIT_NEW = BUILDER.comment("Chance in percent that an offspring gets a trait neither parent carries.")
+                .defineInRange("traitNewPercent", CONFIG.intDefault("breeding.traitNewPercent"), 0, 100);
+        for (int row = 1; row <= BREEDING_CAPS.length; row++) {
+            BREEDING_CAPS[row - 1] = BUILDER.comment("Highest offspring generation while row " + row
+                    + " is the highest open row of the" + " specimen's research tab.").defineInRange(
+                            "generationCapTier" + row, CONFIG.intDefault("breeding.generationCapTier" + row), 1, 10);
+        }
+        BUILDER.pop();
         BUILDER.push("research");
         RESEARCH_MODE = BUILDER
                 .comment("How research gates Farms: tree (every cell of the grid is researched on its own), milestones"
@@ -638,6 +675,40 @@ public final class FarmsServerConfig {
     /** The default of {@code vat.maxSize}, whatever this game's config says. */
     public static int vatMaxSizeDefault() {
         return CONFIG.intDefault("vat.maxSize");
+    }
+
+    /** Nucleotide gel the Gene Bridge's tank holds in mB ({@code breeding.tankCapacity}). */
+    public static int breedingTankCapacity() {
+        return loadedInt(BREEDING_TANK_CAPACITY, "breeding.tankCapacity");
+    }
+
+    /** Nucleotide gel one offspring uses in mB ({@code breeding.gelPerOffspring}). */
+    public static int breedingGelPerOffspring() {
+        return loadedInt(BREEDING_GEL, "breeding.gelPerOffspring");
+    }
+
+    /** Ticks one offspring takes ({@code breeding.ticksPerOffspring}). */
+    public static int breedingTicksPerOffspring() {
+        return loadedInt(BREEDING_TICKS, "breeding.ticksPerOffspring");
+    }
+
+    /** MU the Gene Bridge draws each tick of a run ({@code breeding.muPerTick}). */
+    public static int breedingMuPerTick() {
+        return loadedInt(BREEDING_MU_PER_TICK, "breeding.muPerTick");
+    }
+
+    /** The breeding chances ({@code breeding.valueUpPercent} and the {@code breeding.trait*Percent} values). */
+    public static Breeding.Chances breedingChances() {
+        return new Breeding.Chances(loadedInt(BREEDING_VALUE_UP, "breeding.valueUpPercent"),
+                loadedInt(BREEDING_TRAIT_BOTH, "breeding.traitBothPercent"),
+                loadedInt(BREEDING_TRAIT_ONE, "breeding.traitOnePercent"),
+                loadedInt(BREEDING_TRAIT_NEW, "breeding.traitNewPercent"));
+    }
+
+    /** The generation cap while {@code row} (1 to 3) is the highest open research row. */
+    public static int breedingGenerationCap(int row) {
+        int index = Math.max(1, Math.min(BREEDING_CAPS.length, row)) - 1;
+        return loadedInt(BREEDING_CAPS[index], "breeding.generationCapTier" + (index + 1));
     }
 
     /** Most stalls one lab rolls ({@code limits.maxStallsPerLab}); 0 is no limit. */

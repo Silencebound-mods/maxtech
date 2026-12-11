@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
-import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.rack.RackController;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
@@ -59,8 +58,8 @@ import org.jspecify.annotations.Nullable;
  * step follows the tank with a margin ({@link TubeFill}), and the tubes are set again only when the fluid or the step
  * changes. The second lane (output flowing back) stays off until output moves through the lab.
  * <p>
- * Experiment benches beside the tubes run on the hub's MU and medium; the lab tells them when the hub, its tank or the
- * config changes, so a paused run needs no timer.
+ * Experiment benches and Gene Bridges beside the tubes ({@link LabMachine}) run on the hub's MU and medium; the lab
+ * tells them when the hub, its tank or the config changes, so a paused run needs no timer.
  * <p>
  * The specimen blocks beside the tubes ({@link LabSpecimen}: gel vats, and any other kind) are the lab's specimens;
  * {@link #rolls()} rolls them all in one batched pass per cycle into the hub's output. A block beside two lab networks
@@ -79,7 +78,8 @@ public final class LabNetwork {
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     /** Every kind of specimen block in one list, in {@link #PLACEMENT_ORDER}. */
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
-    private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
+    /** Experiment benches and Gene Bridges. */
+    private final ObjectArrayList<LabMachine> benches = new ObjectArrayList<>();
     /** Soil rack controllers beside the tubes, formed or not: a config change has them look at their racks again. */
     private final ObjectArrayList<RackController<?>> racks = new ObjectArrayList<>();
     /** Placement time, then position. */
@@ -176,8 +176,8 @@ public final class LabNetwork {
         return mixers.size();
     }
 
-    /** Experiment benches beside this lab's tubes. */
-    public int benchCount() {
+    /** Experiment benches and Gene Bridges beside this lab's tubes. */
+    public int machineCount() {
         return benches.size();
     }
 
@@ -194,7 +194,7 @@ public final class LabNetwork {
         }
     }
 
-    /** Tells every bench of the lab that its hub, the hub's tank or the config changed. */
+    /** Tells every bench and bridge of the lab that its hub, the hub's tank or the config changed. */
     private void benchesChanged() {
         for (int i = 0; i < benches.size(); i++) {
             benches.get(i).labChanged();
@@ -377,7 +377,7 @@ public final class LabNetwork {
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
             ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<LabSpecimen> foundSpecimens,
-            ObjectArrayList<ExperimentBenchBlockEntity> foundBenches, ObjectArrayList<RackController<?>> foundRacks) {
+            ObjectArrayList<LabMachine> foundBenches, ObjectArrayList<RackController<?>> foundRacks) {
         dirty = false;
         racks.clear();
         racks.addAll(foundRacks);
@@ -442,14 +442,14 @@ public final class LabNetwork {
             mixers.add(mixer);
         }
         for (int i = 0; i < benches.size(); i++) {
-            ExperimentBenchBlockEntity old = benches.get(i);
+            LabMachine old = benches.get(i);
             if (!foundBenches.contains(old)) {
                 old.setLab(this, false);
             }
         }
         benches.clear();
         for (int i = 0; i < foundBenches.size(); i++) {
-            ExperimentBenchBlockEntity bench = foundBenches.get(i);
+            LabMachine bench = foundBenches.get(i);
             // Also after a hub change: a bench waiting for a hub looks again.
             bench.setLab(this, true);
             benches.add(bench);

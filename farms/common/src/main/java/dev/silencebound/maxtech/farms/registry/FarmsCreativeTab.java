@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.CrystalContent;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
 import dev.silencebound.maxtech.farms.stall.StallContent;
@@ -45,6 +46,7 @@ public final class FarmsCreativeTab {
                         output.accept(FarmsContent.VAT_CONTROLLER_ITEM.get());
                         output.accept(FarmsContent.MIXER_ITEM.get());
                         output.accept(FarmsContent.EXPERIMENT_BENCH_ITEM.get());
+                        output.accept(BreedingContent.GENE_BRIDGE_ITEM.get());
                         output.accept(FarmsContent.CANISTER_SMALL.get());
                         output.accept(FarmsContent.CANISTER_MEDIUM.get());
                         output.accept(FarmsContent.CANISTER_LARGE.get());

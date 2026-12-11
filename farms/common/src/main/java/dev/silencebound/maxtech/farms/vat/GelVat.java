@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.farms.breeding.BreedingParent;
+import dev.silencebound.maxtech.farms.breeding.BridgeHold;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
@@ -81,7 +83,7 @@ import org.jspecify.annotations.Nullable;
  * pass ({@link #refreshResearch}); the answers are kept in {@link FarmsGate.Cache}s, so asking allocates nothing. A vat
  * nobody placed has no team and passes only with research off.
  */
-public final class GelVat implements Owned, LabSpecimen {
+public final class GelVat implements Owned, LabSpecimen, BreedingParent {
     /** The specimen slot. */
     public static final int SPECIMEN = 0;
     /** The first of the upgrade slots. */
@@ -217,6 +219,8 @@ public final class GelVat implements Owned, LabSpecimen {
     private long core;
     /** False once the vat's last block broke or it merged into another vat. */
     private boolean alive = true;
+    /** The Gene Bridge that breeds from this vat now, if any; the vat pauses meanwhile. */
+    private final BridgeHold bridgeHold = new BridgeHold();
     /** The saved tag, read when the level is known; null once read or for a new vat. */
     private @Nullable CompoundTag pending;
     /** The cage's bounds as of the last change: lowest corner and size in blocks. */
@@ -303,7 +307,18 @@ public final class GelVat implements Owned, LabSpecimen {
     /** Rolls only while the redstone mode lets it run, and while {@link MobRolls#readyToRoll} says so. */
     @Override
     public boolean readyToRoll(LabPass pass) {
-        return MobRolls.readyToRoll(this, pass) && (redstone.pulseRunning() || redstone.tryStartRun());
+        return !bridgeHold.held() && MobRolls.readyToRoll(this, pass)
+                && (redstone.pulseRunning() || redstone.tryStartRun());
+    }
+
+    @Override
+    public BridgeHold bridgeHold() {
+        return bridgeHold;
+    }
+
+    @Override
+    public void bridgeHoldChanged() {
+        changed();
     }
 
     /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
@@ -589,6 +604,7 @@ public final class GelVat implements Owned, LabSpecimen {
     }
 
     /** The specimen in the vat, possibly empty; live, read only. */
+    @Override
     public ItemStack specimen() {
         return slots.stack(SPECIMEN);
     }

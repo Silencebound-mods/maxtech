@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.Plants;
 import java.util.concurrent.CompletableFuture;
@@ -23,7 +24,7 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
     protected void addTags(HolderLookup.Provider registries) {
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
                 FarmsContent.MIXER.get(), FarmsContent.VAT_CAGE.get(), FarmsContent.VAT_CONTROLLER.get(),
-                FarmsContent.EXPERIMENT_BENCH.get());
+                FarmsContent.EXPERIMENT_BENCH.get(), BreedingContent.GENE_BRIDGE.get());
         MaterialData.blockTags(this::tag);
         BedData.blockTags(this::tag);
         BioForgeData.blockTags(this::tag);

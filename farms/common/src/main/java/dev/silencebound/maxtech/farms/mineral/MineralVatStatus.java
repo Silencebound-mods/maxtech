@@ -25,6 +25,8 @@ public enum MineralVatStatus implements MenuStatus {
     NEEDS_ENRICHED("needs_enriched", Tone.WARN),
     /** The culture needs advanced medium; the vat idles. */
     NEEDS_ADVANCED("needs_advanced", Tone.WARN),
+    /** A Gene Bridge breeds from the vat: it pauses until the offspring is made. */
+    BREEDING("breeding", Tone.WARN),
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED("paused", Tone.WARN),
     /** None of the above. */
@@ -71,6 +73,9 @@ public enum MineralVatStatus implements MenuStatus {
         }
         if (!MineralVatBlockEntity.grows(culture, medium)) {
             return culture.medium() == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;
+        }
+        if (vat.bridgeHold().held()) {
+            return BREEDING;
         }
         return lab.rolls().isPaused() ? PAUSED : RUNNING;
     }

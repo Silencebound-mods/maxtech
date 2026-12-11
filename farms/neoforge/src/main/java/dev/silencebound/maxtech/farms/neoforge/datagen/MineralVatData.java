@@ -123,6 +123,7 @@ final class MineralVatData {
                 case NO_MEDIUM -> "No medium in the hub";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
                 case NEEDS_ADVANCED -> "Needs advanced medium";
+                case BREEDING -> "Paused: a Gene Bridge breeds from it";
                 case PAUSED -> "Paused: hub output full";
                 case RUNNING -> "Culturing";
             });
