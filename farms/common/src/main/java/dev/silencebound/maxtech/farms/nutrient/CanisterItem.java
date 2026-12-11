@@ -12,9 +12,9 @@ import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 
 /**
- * A canister: holds nutrient medium in a data component and fills and empties through NeoForge's fluid item capability
- * ({@link CanisterFluidHandler}, registered by the loader glue), so the mixer, the lab hub and any other tank fill it
- * or take from it like a bucket in any amount. Empty ones stack to 16, a filled one to 1.
+ * A canister: holds nutrient medium or nucleotide gel in a data component and fills and empties through NeoForge's
+ * fluid item capability ({@link CanisterFluidHandler}, registered by the loader glue), so the mixer, the lab hub and
+ * any other tank fill it or take from it like a bucket in any amount. Empty ones stack to 16, a filled one to 1.
  */
 public final class CanisterItem extends Item {
     /** Stack size of empty canisters. */

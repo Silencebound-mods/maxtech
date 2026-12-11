@@ -16,8 +16,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The fluid handler of a canister: one tank of {@code capacity} mB that takes only nutrient media
- * ({@link NutrientTags#MEDIA}), in any amount. A canister that runs empty loses its content component and its stack
- * size override, so it stacks with fresh ones again; a filled one holds a single item.
+ * ({@link NutrientTags#MEDIA}) and nucleotide gel ({@link NutrientTags#GEL}), in any amount. A canister that runs empty
+ * loses its content component and its stack size override, so it stacks with fresh ones again; a filled one holds a
+ * single item.
  */
 public final class CanisterFluidHandler extends ItemAccessFluidHandler {
     public CanisterFluidHandler(ItemAccess access, int capacity) {
@@ -26,7 +27,8 @@ public final class CanisterFluidHandler extends ItemAccessFluidHandler {
 
     @Override
     public boolean isValid(int index, FluidResource resource) {
-        return super.isValid(index, resource) && resource.getFluid().is(NutrientTags.MEDIA);
+        return super.isValid(index, resource)
+                && (resource.getFluid().is(NutrientTags.MEDIA) || resource.getFluid().is(NutrientTags.GEL));
     }
 
     @Override

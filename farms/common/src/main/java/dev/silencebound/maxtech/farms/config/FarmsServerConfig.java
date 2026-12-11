@@ -83,6 +83,8 @@ public final class FarmsServerConfig {
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
     private static final IntSupplier[][] MIXER_TIERS = new IntSupplier[2][];
+    /** The nucleotide gel recipe's numbers, as five suppliers (items, water, gel, ticks, MU). */
+    private static final IntSupplier[] MIXER_GEL;
     private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
     private static final LongSupplier ROLLS_MU_PER_ROLL;
     /** Per danger class, by {@link DangerClass#level()} - 1. */
@@ -207,6 +209,17 @@ public final class FarmsServerConfig {
                 CONFIG.intDefault("mixer.muPerTick"), 0, 1_000_000);
         MIXER_TIERS[0] = mixerTier("enriched", "Nether ingredient");
         MIXER_TIERS[1] = mixerTier("advanced", "End ingredient");
+        MIXER_GEL = new IntSupplier[]{
+                BUILDER.comment("Nucleotide mix one gel mixer run uses.").defineInRange("gelItemsPerRun",
+                        CONFIG.intDefault("mixer.gelItemsPerRun"), 1, 64),
+                BUILDER.comment("Water one gel mixer run uses, in mB; at most the tank capacity.")
+                        .defineInRange("gelWaterPerRun", CONFIG.intDefault("mixer.gelWaterPerRun"), 1, 1_000_000),
+                BUILDER.comment("Nucleotide gel one gel mixer run makes, in mB; at most the tank capacity.")
+                        .defineInRange("gelPerRun", CONFIG.intDefault("mixer.gelPerRun"), 1, 1_000_000),
+                BUILDER.comment("Ticks one gel mixer run takes.").defineInRange("gelDurationTicks",
+                        CONFIG.intDefault("mixer.gelDurationTicks"), 1, 1_000_000),
+                BUILDER.comment("MU the mixer draws each tick of a gel run.").defineInRange("gelMuPerTick",
+                        CONFIG.intDefault("mixer.gelMuPerTick"), 0, 1_000_000)};
         BUILDER.pop();
         BUILDER.push("bioForge");
         BIO_FORGE_SMELT_TICKS = BUILDER.comment("Ticks one bio-forge smelt takes (an alloy or raw cinderite).")
@@ -828,6 +841,13 @@ public final class FarmsServerConfig {
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */
     public static int mixerTankCapacity() {
         return loadedInt(MIXER_TANK_CAPACITY, "mixer.tankCapacity");
+    }
+
+    /** The mixer's numbers for nucleotide gel: the {@code mixer.gel*} values. */
+    public static MixerNumbers mixerGelNumbers() {
+        return new MixerNumbers(loadedInt(MIXER_GEL[0], "mixer.gelItemsPerRun"),
+                loadedInt(MIXER_GEL[1], "mixer.gelWaterPerRun"), loadedInt(MIXER_GEL[2], "mixer.gelPerRun"),
+                loadedInt(MIXER_GEL[3], "mixer.gelDurationTicks"), loadedInt(MIXER_GEL[4], "mixer.gelMuPerTick"));
     }
 
     /**

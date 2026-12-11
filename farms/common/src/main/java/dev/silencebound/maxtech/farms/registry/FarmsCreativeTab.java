@@ -51,6 +51,8 @@ public final class FarmsCreativeTab {
                         output.accept(NutrientFluids.BASIC_BUCKET.get());
                         output.accept(NutrientFluids.ENRICHED_BUCKET.get());
                         output.accept(NutrientFluids.ADVANCED_BUCKET.get());
+                        output.accept(NutrientFluids.GEL_BUCKET.get());
+                        output.accept(NutrientFluids.NUCLEOTIDE_MIX.get());
                         output.accept(FarmsContent.SAMPLER.get());
                         output.accept(FarmsContent.VIAL.get());
                         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {

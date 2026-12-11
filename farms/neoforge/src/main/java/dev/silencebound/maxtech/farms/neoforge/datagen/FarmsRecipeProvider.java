@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.material.FarmsOre;
@@ -150,6 +151,14 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 "enriched_medium_nether_wart");
         medium(registries, output, Items.CHORUS_FRUIT, NutrientFluids.ADVANCED_SOURCE.get(), 400, 40,
                 "advanced_medium");
+        // Nucleotide gel (Gene Bridge): biomass and phosphorite crafted into a mix, then water in the mixer; the mixer
+        // is its only source. Phosphorite goes through the material switch (bone meal in vanilla mode).
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, NutrientFluids.NUCLEOTIDE_MIX.get())
+                .requires(BioForgeContent.BIOMASS.get())
+                .requires(MaterialIngredient.of(MaterialTags.item("gems", FarmsOre.PHOSPHORITE)))
+                .unlockedBy("has_biomass", has(BioForgeContent.BIOMASS.get())).save(output);
+        medium(registries, output, NutrientFluids.NUCLEOTIDE_MIX.get(), NutrientFluids.GEL_SOURCE.get(), 200, 20,
+                "nucleotide_gel");
     }
 
     private void medium(HolderLookup.Provider registries, RecipeOutput output, Item additive, Fluid medium, int ticks,

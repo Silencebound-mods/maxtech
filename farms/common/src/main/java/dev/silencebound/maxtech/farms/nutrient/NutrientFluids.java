@@ -26,7 +26,8 @@ import net.neoforged.neoforge.fluids.FluidType;
 
 /**
  * The nutrient media of every {@link MediumTier}: each one's fluid type, still and flowing fluid, liquid block and
- * bucket; the still fluids are in {@link NutrientTags#MEDIA}.
+ * bucket; the still fluids are in {@link NutrientTags#MEDIA}. Also nucleotide gel, built the same way (its still fluid
+ * in {@link NutrientTags#GEL}), and the nucleotide mix the mixer turns into gel.
  */
 public final class NutrientFluids {
     /** The registry of NeoForge's fluid types; built by key since common does not import NeoForge's registries. */
@@ -44,6 +45,8 @@ public final class NutrientFluids {
     public static final int ENRICHED_TINT = 0xFFF0B070;
     /** The violet tint of the advanced medium (ARGB), until the textures pass. */
     public static final int ADVANCED_TINT = 0xFFC8A0F0;
+    /** The deep violet tint of nucleotide gel (ARGB), darker than the advanced medium's, until the textures pass. */
+    public static final int GEL_TINT = 0xFF8C50C8;
 
     /**
      * One medium's registered pieces.
@@ -67,6 +70,8 @@ public final class NutrientFluids {
     private static final Medium BASIC = medium("basic_medium", MapColor.COLOR_LIGHT_GREEN);
     private static final Medium ENRICHED = medium("enriched_medium", MapColor.COLOR_ORANGE);
     private static final Medium ADVANCED = medium("advanced_medium", MapColor.COLOR_PURPLE);
+    /** Nucleotide gel: no medium tier, but a fluid with the same pieces. */
+    public static final Medium GEL = medium("nucleotide_gel", MapColor.COLOR_PURPLE);
 
     public static final RegistryEntry<FluidType, FluidType> BASIC_TYPE = BASIC.type();
     public static final RegistryEntry<Fluid, BaseFlowingFluid.Source> BASIC_SOURCE = BASIC.source();
@@ -83,6 +88,13 @@ public final class NutrientFluids {
     public static final RegistryEntry<Fluid, BaseFlowingFluid.Flowing> ADVANCED_FLOWING = ADVANCED.flowing();
     public static final RegistryEntry<Block, LiquidBlock> ADVANCED_BLOCK = ADVANCED.block();
     public static final RegistryEntry<Item, BucketItem> ADVANCED_BUCKET = ADVANCED.bucket();
+
+    public static final RegistryEntry<Fluid, BaseFlowingFluid.Source> GEL_SOURCE = GEL.source();
+    public static final RegistryEntry<Item, BucketItem> GEL_BUCKET = GEL.bucket();
+
+    /** Crafted from biomass and phosphorite; the mixer turns it and water into nucleotide gel. */
+    public static final RegistryEntry<Item, Item> NUCLEOTIDE_MIX = ITEMS.register("nucleotide_mix",
+            (ResourceLocation id) -> new Item(new Item.Properties()));
 
     private NutrientFluids() {
     }

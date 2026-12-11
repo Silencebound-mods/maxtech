@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -35,11 +36,12 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The mixer: a water tank, one input slot (the tier's additive) and a medium tank, run by Lib's {@link MachineProcess}
- * on the {@link MixerRecipes#TYPE} recipes. Nothing ticks: the process is one task in Farms' group that sleeps without
- * a recipe, without power or with a full medium tank, and wakes on a slot or tank change. Power is MU through a
- * consumer endpoint: a lab tube beside the mixer joins it to the lab's energy network (the hub's MU store), and Lib's
- * energy networks reach it through the endpoint capability. Server thread only.
+ * The mixer: a water tank, one input slot (the tier's additive or nucleotide mix) and an output tank for medium or
+ * nucleotide gel, run by Lib's {@link MachineProcess} on the {@link MixerRecipes#TYPE} recipes. Nothing ticks: the
+ * process is one task in Farms' group that sleeps without a recipe, without power or with a full medium tank, and wakes
+ * on a slot or tank change. Power is MU through a consumer endpoint: a lab tube beside the mixer joins it to the lab's
+ * energy network (the hub's MU store), and Lib's energy networks reach it through the endpoint capability. Server
+ * thread only.
  */
 public final class MixerBlockEntity extends BlockEntity {
     /** The single input slot. */
@@ -53,6 +55,7 @@ public final class MixerBlockEntity extends BlockEntity {
     private @Nullable MixerFluidHandler fluidHandler;
     private Function<ServerLevel, TaskGroup> groups = FarmsTasks::group;
     private Function<MediumTier, MixerNumbers> numbers = FarmsServerConfig::mixerNumbers;
+    private Supplier<MixerNumbers> gelNumbers = FarmsServerConfig::mixerGelNumbers;
     /** The lab network whose lab tubes touch the mixer; it powers the mixer from the lab hub. */
     private @Nullable LabNetwork lab;
 
@@ -60,10 +63,12 @@ public final class MixerBlockEntity extends BlockEntity {
         super(FarmsContent.MIXER_ENTITY.get(), pos, state);
         long capacity = FarmsServerConfig.mixerTankCapacity();
         water = FluidTank.create(capacity, key -> key.fluid().is(MixerRecipes.WATER), this::waterChanged);
-        medium = FluidTank.create(capacity, key -> key.fluid().is(NutrientTags.MEDIA), this::mediumChanged);
+        medium = FluidTank.create(capacity,
+                key -> key.fluid().is(NutrientTags.MEDIA) || key.fluid().is(NutrientTags.GEL), this::mediumChanged);
         process = MachineProcess.builder(MixerRecipes.TYPE).items(slots, INPUT, 1).inputTank(water).outputTank(medium)
                 .energy(energy).tasks(level -> groups.apply(level))
-                .recipeAdjuster(recipe -> MixerRecipes.adjust(recipe, numbers)).onChange(this::setChanged).build();
+                .recipeAdjuster(recipe -> MixerRecipes.adjust(recipe, numbers, gelNumbers)).onChange(this::setChanged)
+                .build();
     }
 
     /**
@@ -86,6 +91,12 @@ public final class MixerBlockEntity extends BlockEntity {
     @VisibleForTesting
     public void useNumbers(Function<MediumTier, MixerNumbers> numbers) {
         this.numbers = numbers;
+    }
+
+    /** Reads the gel recipe's numbers from {@code numbers} instead of the server config, like {@link #useNumbers}. */
+    @VisibleForTesting
+    public void useGelNumbers(Supplier<MixerNumbers> numbers) {
+        this.gelNumbers = numbers;
     }
 
     /** Whether some mixer recipe of this level takes {@code stack}'s item as its item input. */

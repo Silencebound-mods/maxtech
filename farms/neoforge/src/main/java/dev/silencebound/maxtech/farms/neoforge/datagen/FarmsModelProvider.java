@@ -89,6 +89,7 @@ final class FarmsModelProvider {
             fluid(NutrientFluids.BASIC_BLOCK.get());
             fluid(NutrientFluids.ENRICHED_BLOCK.get());
             fluid(NutrientFluids.ADVANCED_BLOCK.get());
+            fluid(NutrientFluids.GEL.block().get());
             MaterialData.blockModels(this);
             BedData.blockModels(this);
             BioForgeData.blockModels(this);
@@ -137,6 +138,8 @@ final class FarmsModelProvider {
             basicItem(NutrientFluids.BASIC_BUCKET.get());
             basicItem(NutrientFluids.ENRICHED_BUCKET.get());
             basicItem(NutrientFluids.ADVANCED_BUCKET.get());
+            basicItem(NutrientFluids.GEL_BUCKET.get());
+            basicItem(NutrientFluids.NUCLEOTIDE_MIX.get());
             basicItem(FarmsContent.VIAL.get());
             for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
                 for (int tier = 1; tier <= kind.maxTier(); tier++) {
