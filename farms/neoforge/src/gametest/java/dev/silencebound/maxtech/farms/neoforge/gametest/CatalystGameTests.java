@@ -19,6 +19,13 @@ import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.farms.forge.BioForgeBlockEntity;
+import dev.silencebound.maxtech.farms.forge.BioForgeContent;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -79,7 +86,7 @@ public final class CatalystGameTests {
             Map.entry("catalyst_used_up_stops",
                     new Test(CatalystGameTests::usedUpStops, VAT, VAT_VALUES.replace(";100000", ";3"))),
             Map.entry("catalyst_failed_cycles_no_wear",
-                    new Test(CatalystGameTests::failedCyclesNoWear, VAT, VAT_VALUES.replace("1=100", "1=0"))),
+                    new Test(CatalystGameTests::failedCyclesNoWear, VAT, VAT_VALUES.replace("1=100", "1=0,10=100"))),
             Map.entry("catalyst_nothing_to_open_no_wear",
                     new Test(CatalystGameTests::nothingToOpenNoWear, VAT, VAT_VALUES)),
             Map.entry("catalyst_gel_vat_drops", new Test(CatalystGameTests::gelVatDrops, "", "")),
@@ -87,7 +94,17 @@ public final class CatalystGameTests {
             Map.entry("catalyst_row_controller_keeps", new Test(CatalystGameTests::rowControllerKeeps, "", "")),
             Map.entry("catalyst_save_and_load", new Test(CatalystGameTests::saveAndLoad, "", "")),
             Map.entry("catalyst_old_save_empty_boosters", new Test(CatalystGameTests::oldSaveEmptyBoosters, "", "")),
-            Map.entry("catalyst_row_shared", new Test(CatalystGameTests::rowShared, STALLS, STALL_VALUES)));
+            Map.entry("catalyst_row_shared", new Test(CatalystGameTests::rowShared, STALLS, STALL_VALUES)),
+            Map.entry("catalyst_forge_i", new Test(CatalystGameTests::forgeOne, "", "")),
+            Map.entry("catalyst_forge_ii_keeps_wear",
+                    new Test(helper -> forgeUpgrade(helper, 1, new ItemStack(BioForgeContent.BIO_BRONZE_INGOT.get()),
+                            BoosterContent.CATALYST_II.get()), "", "")),
+            Map.entry("catalyst_forge_iii_void_alloy",
+                    new Test(helper -> forgeUpgrade(helper, 2, new ItemStack(BioForgeContent.VOID_ALLOY_INGOT.get()),
+                            BoosterContent.CATALYST_III.get()), "", "")),
+            Map.entry("catalyst_forge_iii_verdant_steel",
+                    new Test(helper -> forgeUpgrade(helper, 2, new ItemStack(BioForgeContent.VERDANT_STEEL_INGOT.get()),
+                            BoosterContent.CATALYST_III.get()), "", "")));
 
     private CatalystGameTests() {
     }
@@ -169,15 +186,25 @@ public final class CatalystGameTests {
         });
     }
 
-    /** Cycles that fail (stability 1 at 0 %) pay but roll nothing: the catalyst is not worn and no disc drops. */
+    /**
+     * Cycles that fail (a stability 1 specimen at 0 %) pay but roll nothing: that vat's catalyst is not worn and gives
+     * no disc. The stability 10 vat beside it succeeds every cycle (100 %) and its catalyst wears once per cycle.
+     */
     private static void failedCyclesNoWear(GameTestHelper helper) {
         LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        GelVat vat = creeper(helper, RollGameTests.VAT, 3);
+        GelVat failing = creeper(helper, RollGameTests.VAT, 3);
+        GelVat succeeding = creeper(helper, RollGameTests.VAT_2, 3);
+        succeeding.setSpecimen(SpecimenItem.of(new Specimen(SpecimenKind.MOB,
+                ResourceLocation.withDefaultNamespace("creeper"), 10, 1, 1, 1, Set.of())));
         DropTierGameTests.whenRolling(helper, hub, () -> {
             long before = RollGameTests.rolls(helper).rolled();
-            helper.assertValueEqual(discs(DropTierGameTests.passes(helper, hub, 5)), 0, "discs of failed cycles");
-            helper.assertTrue(RollGameTests.rolls(helper).rolled() >= before + 5, "the cycles ran");
-            helper.assertValueEqual(CatalystItem.uses(vat.slots().stack(GelVat.CATALYST)), 0, "no wear");
+            helper.assertValueEqual(discs(DropTierGameTests.passes(helper, hub, 5)), 5 * KILLS,
+                    "discs of the succeeding vat only");
+            helper.assertTrue(RollGameTests.rolls(helper).rolled() >= before + 10, "both vats' cycles ran");
+            helper.assertValueEqual(CatalystItem.uses(failing.slots().stack(GelVat.CATALYST)), 0,
+                    "no wear from failed cycles");
+            helper.assertValueEqual(CatalystItem.uses(succeeding.slots().stack(GelVat.CATALYST)), 5,
+                    "one wear per successful cycle");
         });
     }
 
@@ -320,6 +347,48 @@ public final class CatalystGameTests {
             helper.assertValueEqual(CatalystItem.uses(row.slots().stack(row.catalystSlot())), 6,
                     "both stalls wear the one catalyst");
         });
+    }
+
+    // ---- bio-forge recipes
+
+    /** Biomass and a bucket of nucleotide gel make a new catalyst I, and the empty bucket comes back. */
+    private static void forgeOne(GameTestHelper helper) {
+        BioForgeBlockEntity forge = BioForgeGameTests.forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, new ItemStack(BioForgeContent.BIOMASS.get()));
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST + 1, new ItemStack(NutrientFluids.GEL_BUCKET.get()));
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertFalse(forge.slots().stack(BioForgeBlockEntity.RESULT).isEmpty(), "a result"))
+                .thenExecute(() -> {
+                    ItemStack result = forge.slots().stack(BioForgeBlockEntity.RESULT);
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(result, catalyst(1, 0)), "a new catalyst I");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).is(Items.BUCKET),
+                            "the bucket came back");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).isEmpty(), "biomass used");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST + 1).isEmpty(), "gel used");
+                }).thenSucceed();
+    }
+
+    /** A worn catalyst of {@code tier} and {@code alloy} make the next tier, {@code next}, with the same spent uses. */
+    private static void forgeUpgrade(GameTestHelper helper, int tier, ItemStack alloy, Item next) {
+        BioForgeBlockEntity forge = BioForgeGameTests.forge(helper);
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST, catalyst(tier, 20));
+        forge.slots().set(BioForgeBlockEntity.INPUT_FIRST + 1, alloy);
+        forge.slots().set(BioForgeBlockEntity.FUEL, new ItemStack(BioForgeContent.BIOMASS.get()));
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertFalse(forge.slots().stack(BioForgeBlockEntity.RESULT).isEmpty(), "a result"))
+                .thenExecute(() -> {
+                    ItemStack result = forge.slots().stack(BioForgeBlockEntity.RESULT);
+                    helper.assertTrue(result.is(next), "the next tier, got " + result);
+                    helper.assertValueEqual(CatalystItem.uses(result), 20, "the spent uses carried over");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST).isEmpty(),
+                            "the old catalyst used");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.INPUT_FIRST + 1).isEmpty(),
+                            "the alloy used");
+                    helper.assertTrue(forge.slots().stack(BioForgeBlockEntity.BYPRODUCT).isEmpty(), "no byproduct");
+                }).thenSucceed();
     }
 
     // ---- helpers

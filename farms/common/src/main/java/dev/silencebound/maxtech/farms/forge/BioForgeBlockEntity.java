@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.forge;
 
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
@@ -500,7 +501,7 @@ public final class BioForgeBlockEntity extends BlockEntity {
             for (int i = 0; i < outputs.size(); i++) {
                 ItemOutput output = outputs.get(i);
                 int count = output.item().count();
-                if (handler.insert(RESULT + i, ItemResource.of(output.item().create()), count, transaction) != count) {
+                if (handler.insert(RESULT + i, ItemResource.of(result(output)), count, transaction) != count) {
                     return false;
                 }
             }
@@ -514,6 +515,12 @@ public final class BioForgeBlockEntity extends BlockEntity {
      */
     private boolean finish(ServerLevel at, MachineRecipe recipe) {
         ResourceHandler<ItemResource> handler = HubHandlers.machineItems(slots);
+        // Worked out before the inputs go: an upgraded catalyst keeps the wear of the one it was made from.
+        List<ItemOutput> outputs = recipe.outputs();
+        ItemStack[] results = new ItemStack[outputs.size()];
+        for (int i = 0; i < results.length; i++) {
+            results[i] = result(outputs.get(i));
+        }
         try (Transaction transaction = Transaction.openRoot()) {
             for (int i = 0; i < INPUTS; i++) {
                 int count = plan.items(i);
@@ -525,18 +532,20 @@ public final class BioForgeBlockEntity extends BlockEntity {
                     }
                 }
             }
-            List<ItemOutput> outputs = recipe.outputs();
             for (int i = 0; i < outputs.size(); i++) {
-                ItemOutput output = outputs.get(i);
-                int count = output.roll(at.getRandom());
-                if (count > 0 && handler.insert(RESULT + i, ItemResource.of(output.item().create()), count,
-                        transaction) != count) {
+                int count = outputs.get(i).roll(at.getRandom());
+                if (count > 0 && handler.insert(RESULT + i, ItemResource.of(results[i]), count, transaction) != count) {
                     return false;
                 }
             }
             transaction.commit();
             return true;
         }
+    }
+
+    /** What {@code output} puts out from the inputs held now. */
+    private ItemStack result(ItemOutput output) {
+        return CatalystItem.keepWear(output.item().create(), slots, INPUT_FIRST, INPUTS);
     }
 
     /** Sleeps in {@code next} until a slot change; the burn pauses. */

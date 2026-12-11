@@ -37,8 +37,8 @@ final class BoosterData {
         add.accept("item." + MaxtechFarms.MOD_ID + ".catalyst_ii", "Catalyst II");
         add.accept("item." + MaxtechFarms.MOD_ID + ".catalyst_iii", "Catalyst III");
         add.accept(CatalystItem.CHANCE_KEY, "Drops that need a killer: %s%%");
-        add.accept(CatalystItem.CYCLES_KEY, "Lasts %s of %s cycles");
-        add.accept(CatalystItem.USAGE_KEY, "Goes in a specimen block's catalyst slot");
+        add.accept(CatalystItem.CYCLES_KEY, "Lasts %s of %s cycles that it opens drops in");
+        add.accept(CatalystItem.USAGE_KEY, "Goes in a specimen block's catalyst slot; upgrades keep its wear");
         add.accept(BoosterNote.SLOTS_KEY, "Boosters");
         add.accept(BoosterNote.OPENS.translationKey(), "Catalyst opens killer drops");
         add.accept(BoosterNote.NOTHING.translationKey(), "No drops here for a catalyst");

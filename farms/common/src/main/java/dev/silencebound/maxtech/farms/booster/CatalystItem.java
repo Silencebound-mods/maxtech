@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.booster;
 
+import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -44,6 +45,25 @@ public class CatalystItem extends Item {
     /** Successful cycles {@code stack} has been used for. */
     public static int uses(ItemStack stack) {
         return stack.getOrDefault(BoosterContent.CATALYST_USES.get(), 0);
+    }
+
+    /**
+     * {@code result} with the spent uses of the catalyst among {@code slots}' {@code count} slots from {@code first},
+     * when {@code result} is a catalyst: a catalyst upgraded in the bio-forge keeps its wear. {@code result} itself
+     * otherwise.
+     */
+    public static ItemStack keepWear(ItemStack result, ItemSlots slots, int first, int count) {
+        if (!(result.getItem() instanceof CatalystItem)) {
+            return result;
+        }
+        for (int i = first; i < first + count; i++) {
+            int spent = uses(slots.stack(i));
+            if (spent > 0) {
+                result.set(BoosterContent.CATALYST_USES.get(), spent);
+                return result;
+            }
+        }
+        return result;
     }
 
     /** Cycles {@code stack} still lasts with {@code cycles} in all; at least 0. */
