@@ -236,7 +236,8 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         VertexConsumer out = buffers.getBuffer(Sheets.cutoutBlockSheet());
         TextureAtlasSprite plate = sprite(FLOOR);
         float y0 = look[2] + GAP;
-        float y1 = look[2] + FLOOR_HEIGHT;
+        // Just under the collar's top, which overlaps the plate's edge: level tops would fight.
+        float y1 = look[2] + FLOOR_HEIGHT - GAP;
         for (int x = 0; x < look[4]; x++) {
             for (int z = 0; z < look[6]; z++) {
                 float px = look[1] + x;
