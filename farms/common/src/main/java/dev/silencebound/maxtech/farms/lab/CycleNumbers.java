@@ -100,6 +100,50 @@ public final class CycleNumbers {
     }
 
     /**
+     * Gain's bonus roll chance in {@link SuccessCurve#CERTAIN} parts (Farms PRD 7.1): linear from 0 at
+     * {@link Specimen#MIN_VALUE} to {@code atTenPercent} percent at {@link Specimen#MAX_VALUE}, rounded down; values
+     * outside are clamped.
+     */
+    public static int gainChance(int gain, int atTenPercent) {
+        int steps = Math.clamp(gain, Specimen.MIN_VALUE, Specimen.MAX_VALUE) - Specimen.MIN_VALUE;
+        int span = Specimen.MAX_VALUE - Specimen.MIN_VALUE;
+        int atTen = Math.clamp(atTenPercent, 0, 100) * (SuccessCurve.CERTAIN / 100);
+        return atTen * steps / span;
+    }
+
+    /**
+     * {@code rolls} with Gain's bonus rolls added: each roll rolls once more at {@code chance} in
+     * {@link SuccessCurve#CERTAIN} parts (owner 2026-12-11). {@code random} is drawn from only when the chance is above
+     * 0, so Gain 1 draws nothing. At most {@link Integer#MAX_VALUE}.
+     */
+    public static int gainRolls(int rolls, int chance, RandomSource random) {
+        if (chance <= 0 || rolls <= 0) {
+            return rolls;
+        }
+        long total = rolls;
+        for (int i = 0; i < rolls; i++) {
+            if (chance >= SuccessCurve.CERTAIN || random.nextInt(SuccessCurve.CERTAIN) < chance) {
+                total++;
+            }
+        }
+        return (int) Math.min(total, Integer.MAX_VALUE);
+    }
+
+    /** Drop chances below this many {@link SuccessCurve#CERTAIN} parts (10 %) are rare: Lucky raises them. */
+    public static final int LUCKY_BELOW = SuccessCurve.CERTAIN / 10;
+
+    /**
+     * A drop chance in {@link SuccessCurve#CERTAIN} parts as a Lucky specimen rolls it: below {@link #LUCKY_BELOW}
+     * times {@code multiplier}, rounded down and at most certain; others unchanged.
+     */
+    public static int luckyChance(int chance, double multiplier) {
+        if (chance >= LUCKY_BELOW || multiplier == 1.0) {
+            return chance;
+        }
+        return (int) Math.clamp((long) (chance * multiplier), 0, SuccessCurve.CERTAIN);
+    }
+
+    /**
      * Nutrient in mB one cycle of a {@code danger} specimen with {@code strength} takes, failed cycles too, boosted or
      * not, for {@code kills} kills (the vat's batch upgrades; 1 for none).
      */

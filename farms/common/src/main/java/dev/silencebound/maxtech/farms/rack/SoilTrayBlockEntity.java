@@ -330,11 +330,12 @@ public final class SoilTrayBlockEntity extends RackPlot<SoilRackControllerBlockE
         if (known == null) {
             return;
         }
-        int rolls = CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random());
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
+        double lucky = pass.lucky(traits());
         rolling = pass;
         try {
             for (int i = 0; i < rolls; i++) {
-                known.roll(pass.level(), worldPosition, pass.random(), collect);
+                known.roll(pass.level(), worldPosition, pass.random(), lucky, collect);
             }
         } finally {
             rolling = null;

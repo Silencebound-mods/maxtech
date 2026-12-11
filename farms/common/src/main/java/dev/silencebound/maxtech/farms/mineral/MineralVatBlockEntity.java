@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.lab.LabPass;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
+import dev.silencebound.maxtech.farms.lab.TraitRuns;
 import dev.silencebound.maxtech.farms.material.BedContent;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
@@ -160,6 +161,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     private int stability;
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
+    private int gain = Specimen.MIN_VALUE;
+    /** The specimen's traits as a mask of their bits; none for a crystal seed. */
+    private int traits;
+    private final TraitRuns traitRuns = new TraitRuns(this::setChanged);
     /** Whether the gates below were picked since the slots, the owner or the config last changed. */
     private boolean researchKnown;
     private int researchGeneration;
@@ -614,6 +619,23 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         return strength;
     }
 
+    /** The specimen's Gain, {@link Specimen#MIN_VALUE} without one. */
+    public int gain() {
+        readNumbers();
+        return gain;
+    }
+
+    @Override
+    public int traits() {
+        readNumbers();
+        return traits;
+    }
+
+    @Override
+    public TraitRuns traitRuns() {
+        return traitRuns;
+    }
+
     private void readNumbers() {
         if (numbersKnown) {
             return;
@@ -624,6 +646,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         stability = data != null ? data.stability() : isSeed() ? Specimen.MIN_VALUE : 0;
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
+        gain = data == null ? Specimen.MIN_VALUE : data.gain();
+        traits = data == null ? 0 : data.traitMask();
     }
 
     /** The vat's upgrade slots on Lib's upgrade api. */
@@ -1103,6 +1127,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         if (nextRoll >= 0) {
             out.putLong(NEXT_ROLL, nextRoll);
         }
+        traitRuns.save(tag);
         if (boosting) {
             out.putBoolean(BOOSTING, true);
         }
@@ -1130,6 +1155,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         front = readFront(Nbt.getIntOr(in, FRONT, Direction.NORTH.get3DDataValue()));
         // Read after the slots, whose load starts a fresh cycle.
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
+        traitRuns.load(tag);
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);
         long savedAt = Nbt.getLongOr(in, PLACED_AT, -1);
         if (savedAt >= 0) {

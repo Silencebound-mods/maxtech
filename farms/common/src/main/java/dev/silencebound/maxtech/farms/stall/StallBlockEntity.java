@@ -253,10 +253,11 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         if (row == null || animal == null) {
             return;
         }
-        int rolls = CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random());
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(kills(), pass.baseYield(), pass.random()), gain());
+        double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
         for (int i = 0; i < rolls; i++) {
-            AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), cycle);
+            AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, cycle);
             drop(pass, cycle.loot);
             drop(pass, cycle.products);
             for (int f = 0; f < cycle.fluids.size(); f++) {

@@ -57,6 +57,8 @@ public final class LootTiers {
     private static final String CONDITION = "condition";
     private static final String CONDITIONS = "conditions";
     private static final String KILLED_BY_PLAYER = "minecraft:killed_by_player";
+    /** Chances under this are rare drops, which Lucky raises. */
+    private static final float LUCKY_BELOW = 0.1F;
 
     private LootTiers() {
     }
@@ -141,6 +143,66 @@ public final class LootTiers {
         }
         table.add("pools", pools);
         return table;
+    }
+
+    /**
+     * {@code split} as a Lucky specimen rolls it (Farms PRD 7.1): every {@code minecraft:random_chance} condition whose
+     * constant chance is under 10 % at {@code multiplier} times it, and so the base chance ({@code unenchanted_chance})
+     * of {@code minecraft:random_chance_with_enchanted_bonus}, which is the chance a roll without a killer uses.
+     * Chances of 10 % or more, and ones that are not constants, are unchanged. The player-kill pools have no chance of
+     * their own yet, so the card's chance ({@link #withPlayerKill}) stays as it is.
+     */
+    public static Split lucky(Split split, double multiplier) {
+        List<JsonObject> playerKill = new ArrayList<>(split.playerKill().size());
+        for (JsonObject pool : split.playerKill()) {
+            playerKill.add(lucky(pool, multiplier).getAsJsonObject());
+        }
+        return new Split(lucky(split.common(), multiplier).getAsJsonObject(), List.copyOf(playerKill), split.entries(),
+                split.empty());
+    }
+
+    /** A copy of {@code element} with its rare chances raised, as {@link #lucky(Split, double)} describes. */
+    public static JsonElement lucky(JsonElement element, double multiplier) {
+        if (element.isJsonArray()) {
+            JsonArray copy = new JsonArray();
+            for (JsonElement item : element.getAsJsonArray()) {
+                copy.add(lucky(item, multiplier));
+            }
+            return copy;
+        }
+        if (!element.isJsonObject()) {
+            return element.deepCopy();
+        }
+        JsonObject copy = new JsonObject();
+        for (var field : element.getAsJsonObject().entrySet()) {
+            copy.add(field.getKey(), lucky(field.getValue(), multiplier));
+        }
+        String type = stringOf(copy, CONDITION);
+        if ("minecraft:random_chance".equals(type)) {
+            JsonElement chance = copy.get("chance");
+            if (chance != null && chance.isJsonPrimitive() && chance.getAsJsonPrimitive().isNumber()) {
+                copy.addProperty("chance", luckyChance(chance.getAsFloat(), multiplier));
+            } else if (chance != null && chance.isJsonObject()
+                    && "minecraft:constant".equals(stringOf(chance.getAsJsonObject(), "type"))
+                    && chance.getAsJsonObject().has("value")) {
+                JsonObject constant = chance.getAsJsonObject();
+                constant.addProperty("value", luckyChance(constant.get("value").getAsFloat(), multiplier));
+            }
+        } else if ("minecraft:random_chance_with_enchanted_bonus".equals(type)) {
+            JsonElement chance = copy.get("unenchanted_chance");
+            if (chance != null && chance.isJsonPrimitive() && chance.getAsJsonPrimitive().isNumber()) {
+                copy.addProperty("unenchanted_chance", luckyChance(chance.getAsFloat(), multiplier));
+            }
+        }
+        return copy;
+    }
+
+    /** {@code chance} (0 to 1) times {@code multiplier} when under 10 %, at most 1; others unchanged. */
+    static float luckyChance(float chance, double multiplier) {
+        if (!(chance < LUCKY_BELOW)) {
+            return chance;
+        }
+        return (float) Math.min(1.0, chance * multiplier);
     }
 
     /**

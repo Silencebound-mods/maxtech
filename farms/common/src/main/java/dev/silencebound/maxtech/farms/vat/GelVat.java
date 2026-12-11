@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.lab.LabPass;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.MobRolls;
+import dev.silencebound.maxtech.farms.lab.TraitRuns;
 import dev.silencebound.maxtech.farms.research.FarmsGate;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
@@ -175,6 +176,10 @@ public final class GelVat implements Owned, LabSpecimen {
     private boolean numbersKnown;
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
+    private int gain = Specimen.MIN_VALUE;
+    /** The specimen's traits as a mask of their bits. */
+    private int traits;
+    private final TraitRuns traitRuns = new TraitRuns(this::markChanged);
     /**
      * Who placed the vat. {@code setPlacedBy} takes any player, so a FakePlayer or block placer owns the vat it places;
      * a vat placed by a dispenser or {@code /setblock} has no owner and stays locked while research is on.
@@ -942,6 +947,23 @@ public final class GelVat implements Owned, LabSpecimen {
         return strength;
     }
 
+    /** The specimen's Gain, {@link Specimen#MIN_VALUE} without one. */
+    public int gain() {
+        readNumbers();
+        return gain;
+    }
+
+    @Override
+    public int traits() {
+        readNumbers();
+        return traits;
+    }
+
+    @Override
+    public TraitRuns traitRuns() {
+        return traitRuns;
+    }
+
     /** Reads the specimen's values, once after each slot change. */
     private void readNumbers() {
         if (numbersKnown) {
@@ -951,6 +973,8 @@ public final class GelVat implements Owned, LabSpecimen {
         Specimen data = SpecimenItem.data(specimen());
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
+        gain = data == null ? Specimen.MIN_VALUE : data.gain();
+        traits = data == null ? 0 : data.traitMask();
     }
 
     /** The saved rate {@code name}; Normal for none or an unknown name. */
@@ -1212,6 +1236,7 @@ public final class GelVat implements Owned, LabSpecimen {
         if (nextRoll >= 0) {
             out.putLong(NEXT_ROLL, nextRoll);
         }
+        traitRuns.save(tag);
         if (boosting) {
             out.putBoolean(BOOSTING, true);
         }
@@ -1244,6 +1269,7 @@ public final class GelVat implements Owned, LabSpecimen {
         in.child(ITEMS).map(SaveViews::input).ifPresent(slots::load);
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
+        traitRuns.load(tag);
         chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
         display = in.read(DISPLAY, MachineDisplay.CODEC).orElse(MachineDisplay.DEFAULT);
         in.child(REDSTONE).map(SaveViews::input).ifPresent(redstone::load);

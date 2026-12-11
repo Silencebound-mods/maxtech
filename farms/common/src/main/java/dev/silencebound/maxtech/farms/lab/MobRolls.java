@@ -27,7 +27,9 @@ import org.jspecify.annotations.Nullable;
  * no killer, in its drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops never,
  * player-kill drops only at the vat's player-kill card chance; no looting, and XP only with {@code limits.xpDrops}),
  * with the virtual-kill fallback for drops added in code ({@link VirtualKills}); every drop the vat's filter passes
- * goes into the pass (the others are discarded; the cost stays the same). Server thread only.
+ * goes into the pass (the others are discarded; the cost stays the same). Gain adds bonus rolls of the table
+ * ({@link LabPass#gainRolls}) and Lucky rolls its rare chances higher
+ * ({@link DropTiers.Tables#table(ServerLevel, int, double)}). Server thread only.
  */
 public final class MobRolls {
     private MobRolls() {
@@ -116,7 +118,10 @@ public final class MobRolls {
         if (pass.xpDrops && vat.storesXp() && mob instanceof LivingEntity living) {
             pass.xp += (long) Math.max(0, living.getExperienceReward(level, null)) * kills;
         }
-        LootTable table = tiers.table(level, pass.playerKillDrops ? vat.playerKillPercent() : 0);
+        // Gain's bonus rolls are loot rolls, not kills: they give no experience.
+        kills = pass.gainRolls(kills, vat.gain());
+        LootTable table = tiers.table(level, pass.playerKillDrops ? vat.playerKillPercent() : 0,
+                pass.lucky(vat.traits()));
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())

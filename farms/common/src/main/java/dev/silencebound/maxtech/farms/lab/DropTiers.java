@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -24,8 +25,10 @@ import org.slf4j.Logger;
  * The gel vat's view of each mob loot table, split into drop tiers ({@link LootTiers}) once per table and kept until
  * the table changes (a reload makes new table objects) or the tags change ({@link #clear}). Each player-kill chance (0
  * to {@link CycleNumbers#PLAYER_KILL_CAP} percent) gets its own decoded table, made the first time a vat rolls with it,
- * so a roll looks up a ready table and rolls it once per kill. A table that cannot be written as JSON (a mod's loot
- * type without an encoder) is rolled as it is, without a player, and logged once. Server thread only.
+ * so a roll looks up a ready table and rolls it once per kill; a Lucky specimen's chances ({@link LootTiers#lucky}) get
+ * tables of their own the same way, made again when {@code traits.luckyMultiplier} changes. A table that cannot be
+ * written as JSON (a mod's loot type without an encoder) is rolled as it is, without a player and without Lucky, and
+ * logged once. Server thread only.
  */
 // Tables are compared by identity on purpose: a reload makes new table objects, and EMPTY is one instance.
 @SuppressWarnings("ReferenceEquality")
@@ -44,6 +47,10 @@ public final class DropTiers {
         private final LootTable source;
         private final LootTiers.@Nullable Split split;
         private final @Nullable LootTable[] byPercent = new LootTable[CycleNumbers.PLAYER_KILL_CAP + 1];
+        /** The Lucky tables by player-kill chance, for {@link #luckyMultiplier}. */
+        private final @Nullable LootTable[] luckyByPercent = new LootTable[CycleNumbers.PLAYER_KILL_CAP + 1];
+        private double luckyMultiplier = Double.NaN;
+        private LootTiers.@Nullable Split luckySplit;
 
         private Tables(LootTable source, LootTiers.@Nullable Split split) {
             this.source = source;
@@ -77,23 +84,71 @@ public final class DropTiers {
             return made;
         }
 
+        /**
+         * The table to roll for a vat whose player-kill chance is {@code percent} (clamped to 0 to the cap), with a
+         * Lucky specimen's chances at {@code luckyMultiplier} times (1 for a specimen that is not Lucky).
+         */
+        public LootTable table(ServerLevel level, int percent, double lucky) {
+            if (lucky == 1.0) {
+                return table(level, percent);
+            }
+            if (lucky != luckyMultiplier) {
+                Arrays.fill(luckyByPercent, null);
+                luckyMultiplier = lucky;
+                LootTiers.Split current = split;
+                luckySplit = current == null ? null : LootTiers.lucky(current, lucky);
+            }
+            int index = Math.clamp(percent, 0, CycleNumbers.PLAYER_KILL_CAP);
+            LootTable made = luckyByPercent[index];
+            if (made != null) {
+                return made;
+            }
+            LootTiers.Split current = luckySplit;
+            made = current == null || source == LootTable.EMPTY
+                    ? source
+                    : DropTiers.decode(level, source, LootTiers.withPlayerKill(current, index));
+            luckyByPercent[index] = made;
+            return made;
+        }
+
         private LootTable decode(ServerLevel level, int percent) {
             LootTiers.Split current = split;
             if (current == null || source == LootTable.EMPTY) {
                 return source;
             }
-            RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-            JsonObject json = LootTiers.withPlayerKill(current, percent);
-            LootTable decoded = LootTable.DIRECT_CODEC.parse(ops, json).resultOrPartial(
-                    error -> LOGGER.warn("Gel vats roll loot table {} unchanged: {}", source.getLootTableId(), error))
-                    .orElse(source);
-            ResourceLocation id = source.getLootTableId();
-            if (decoded != source && id != null) {
-                // Global loot modifiers match the table's id; the split table keeps the original's.
-                decoded.setLootTableId(id);
-            }
-            return decoded;
+            return DropTiers.decode(level, source, LootTiers.withPlayerKill(current, percent));
         }
+    }
+
+    /**
+     * {@code json} decoded as a table standing in for {@code source}, with its id for global loot modifiers; just
+     * {@code source} when it does not decode.
+     */
+    private static LootTable decode(ServerLevel level, LootTable source, JsonObject json) {
+        RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        LootTable decoded = LootTable.DIRECT_CODEC
+                .parse(ops, json).resultOrPartial(error -> LOGGER
+                        .warn("Specimen blocks roll loot table {} unchanged: {}", source.getLootTableId(), error))
+                .orElse(source);
+        ResourceLocation id = source.getLootTableId();
+        if (decoded != source && id != null) {
+            // Global loot modifiers match the table's id; the split table keeps the original's.
+            decoded.setLootTableId(id);
+        }
+        return decoded;
+    }
+
+    /**
+     * {@code source} with a Lucky specimen's chances at {@code multiplier} times ({@link LootTiers#lucky}), for tables
+     * that are not split into tiers (a crop's block loot); {@code source} itself when it cannot be written as JSON.
+     * Decodes every call: the caller keeps the result.
+     */
+    public static LootTable lucky(ServerLevel level, LootTable source, double multiplier) {
+        if (source == LootTable.EMPTY) {
+            return source;
+        }
+        JsonObject json = json(level, source);
+        return json == null ? source : decode(level, source, LootTiers.lucky(json, multiplier).getAsJsonObject());
     }
 
     /**

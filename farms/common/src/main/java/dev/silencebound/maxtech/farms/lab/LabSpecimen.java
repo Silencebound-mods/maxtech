@@ -104,6 +104,13 @@ public interface LabSpecimen {
 
     /**
      * A paid cycle succeeded: rolls its output into the pass ({@link LabPass#drop}) and credits its owner's research.
+     * The output follows the specimen's Gain ({@link LabPass#gainRolls}) and Lucky ({@link LabPass#lucky}).
      */
     void succeed(LabPass pass);
+
+    /** The specimen's traits as a mask of {@link dev.silencebound.maxtech.farms.specimen.SpecimenTrait#bit()}s. */
+    int traits();
+
+    /** What the block remembers for Frugal and Hardy, saved with it. */
+    TraitRuns traitRuns();
 }
