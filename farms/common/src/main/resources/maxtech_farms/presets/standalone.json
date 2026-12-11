@@ -109,6 +109,8 @@
   "boosters.catalystPercentII": 50,
   "boosters.catalystPercentIII": 100,
   "boosters.catalystCycles": 64,
+  "clusters.bonusPercentPerBlock": 1,
+  "clusters.bonusMaxPercent": 10,
   "limits.maxVatsPerLab": 0,
   "limits.maxPlotsPerLab": 0,
   "limits.maxStallsPerLab": 0,

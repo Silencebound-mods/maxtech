@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.mineral;
 
+import dev.silencebound.maxtech.lib.shim.transfer.item.ResourceHandlerSlot;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.booster.BoosterNote;
 import dev.silencebound.maxtech.farms.booster.Boosters;
@@ -43,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 public final class MineralVatMenu {
     public static final String CULTURE_KEY = "gui.maxtech_farms.mineral_vat.culture";
     public static final String TITLE_KEY = "container.maxtech_farms.mineral_vat";
+    public static final String CLUSTER_KEY = "gui.maxtech_farms.mineral_vat.cluster";
+    public static final String CLUSTER_BONUS_KEY = "gui.maxtech_farms.mineral_vat.cluster_bonus";
 
     private static final int SLOT_COLUMN = MineralVatBlockEntity.UPGRADES * Layout.SLOT;
     /** Half the slot column, minus the gap: the culture slot and the booster slots side by side. */
@@ -51,6 +55,8 @@ public final class MineralVatMenu {
     private static final int INFO_WIDTH = 136;
     /** The culture, upgrade and filter columns together: two slot columns and the gap between them. */
     private static final int LEFT_WIDTH = SLOT_COLUMN + Layout.GAP + FILTER_COLUMNS * Layout.SLOT;
+    /** Half the info column, minus the gap: the two cluster lines side by side. */
+    private static final int HALF_INFO = (INFO_WIDTH - Layout.GAP) / 2;
     /** How far from the block a player may stand with the screen open, as vanilla's block screens. */
     private static final double REACH = 8.0;
 
@@ -81,6 +87,12 @@ public final class MineralVatMenu {
     public final EnumValue<MineralVatTank> tank;
     public final EnumValue<MineralVatNote> note;
     public final @Nullable CycleAction<RateMode> rateSwitch;
+    /** Vats in the vat's cluster; 1 alone. */
+    public final IntValue clusterSize;
+    /** 1 while the vat is in a cluster of two or more, else 0: the cluster lines show only then. */
+    public final IntValue inCluster;
+    /** The cluster's yield bonus in percent. */
+    public final IntValue clusterBonus;
     public final MachineTabs.Hologram hologram;
     public final MachineTabs.Machine machine;
     public final LabelValue label;
@@ -91,11 +103,17 @@ public final class MineralVatMenu {
         Handles h = new Handles();
         definition = Menus.define(MaxtechFarms.MOD_ID, name, MineralVatBlockEntity.class, m -> {
             MenuItems<MineralVatBlockEntity> items = m.items(MineralVatBlockEntity::slots, MineralVatBlockEntity.SHAPE);
+            // The cluster's shared slots, the holder's own (FM7 item 6); the screen closes when the holder changes.
+            MenuItems<MineralVatBlockEntity> shared = m.items(MineralVatBlockEntity::sharedSlots,
+                    MineralVatBlockEntity.SHAPE);
             h.specimen = m.slots(items, MineralVatBlockEntity.SPECIMEN, MineralVatBlockEntity.SPECIMEN + 1);
-            h.upgrades = m.slots(items, MineralVatBlockEntity.UPGRADE_FIRST, MineralVatBlockEntity.CATALYST);
-            h.boosters = m.slots(items, MineralVatBlockEntity.CATALYST, MineralVatBlockEntity.SIZE);
-            h.boosterNote = m.enumValue(BoosterNote.class, vat -> BoosterNote
-                    .of(CatalystItem.tierOf(vat.slots().stack(MineralVatBlockEntity.CATALYST)), false));
+            h.upgrades = m.slots(shared, MineralVatBlockEntity.UPGRADE_FIRST, MineralVatBlockEntity.CATALYST);
+            h.boosters = m.slots(shared, MineralVatBlockEntity.CATALYST, MineralVatBlockEntity.SIZE);
+            h.boosterNote = m.enumValue(BoosterNote.class,
+                    vat -> BoosterNote.of(CatalystItem.tierOf(vat.catalyst()), false));
+            h.clusterSize = m.intValue(vat -> vat.cluster().size());
+            h.inCluster = m.intValue(vat -> vat.cluster().size() > 1 ? 1 : 0);
+            h.clusterBonus = m.intValue(MineralVatBlockEntity::clusterBonusPercent);
             h.cardNotes = m.slotNotes(h.upgrades, VatCardNote.class,
                     (vat, slot) -> VatCardNote.of(vat.lockedCards(), slot - MineralVatBlockEntity.UPGRADE_FIRST));
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, MineralVatBlockEntity::filter,
@@ -153,7 +171,12 @@ public final class MineralVatMenu {
                                             Layout.value(h.cycle, VatMenu.CYCLE_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.nutrient, VatMenu.NUTRIENT_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode,
-                                            Layout.status(h.boosterNote, INFO_WIDTH))),
+                                            // No gap above the cluster line: the info column is as tall as the left one
+                                            // then.
+                                            Layout.column(0, Layout.status(h.boosterNote, INFO_WIDTH), Layout.row(
+                                                    Layout.value(h.clusterSize, CLUSTER_KEY, HALF_INFO, h.inCluster),
+                                                    Layout.value(h.clusterBonus, CLUSTER_BONUS_KEY, HALF_INFO,
+                                                            h.inCluster))))),
                             Layout.column(Layout.SMALL_GAP,
                                     Layout.label(VatMenu.INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
                                     Layout.playerInventory())));
@@ -177,6 +200,9 @@ public final class MineralVatMenu {
         tank = h.tank;
         note = h.note;
         rateSwitch = h.rateSwitch;
+        clusterSize = h.clusterSize;
+        inCluster = h.inCluster;
+        clusterBonus = h.clusterBonus;
         hologram = h.hologram;
         machine = h.machine;
         label = h.label;
@@ -231,7 +257,22 @@ public final class MineralVatMenu {
     static boolean stillValid(MineralVatBlockEntity vat, Player player) {
         Level at = vat.getLevel();
         return vat.isAlive() && at != null && at.dimension().equals(player.level().dimension())
-                && player.distanceToSqr(vat.getBlockPos().getCenter()) <= REACH * REACH;
+                && player.distanceToSqr(vat.getBlockPos().getCenter()) <= REACH * REACH && showsShared(vat, player);
+    }
+
+    /**
+     * Whether the screen {@code player} has open still shows the cluster's shared slots: a screen bound to another
+     * holder's slots would move items in a block that no longer shares them (or was broken and dropped them).
+     */
+    // The same slots object is the point: two holders' slots may hold equal items.
+    @SuppressWarnings("ReferenceEquality")
+    private static boolean showsShared(MineralVatBlockEntity vat, Player player) {
+        AbstractContainerMenu open = player.containerMenu;
+        if (open.slots.size() <= MineralVatBlockEntity.UPGRADE_FIRST
+                || !(open.getSlot(MineralVatBlockEntity.UPGRADE_FIRST) instanceof ResourceHandlerSlot bound)) {
+            return true;
+        }
+        return bound.getResourceHandler() == vat.sharedSlots();
     }
 
     @SuppressWarnings("NullAway.Init") // the body sets every field before the constructor reads them
@@ -256,6 +297,9 @@ public final class MineralVatMenu {
         EnumValue<MineralVatNote> note;
         @Nullable
         CycleAction<RateMode> rateSwitch;
+        IntValue clusterSize;
+        IntValue inCluster;
+        IntValue clusterBonus;
         MachineTabs.Hologram hologram;
         MachineTabs.Machine machine;
         LabelValue label;

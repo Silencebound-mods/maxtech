@@ -214,11 +214,9 @@ final class LabNetworkLogic implements NetworkLogic {
                     }
                 }
             } else if (neighbour instanceof LabSpecimen specimen && !neighbour.isRemoved()) {
-                // Single-block kinds (the mineral vat) are their own block entity.
+                // Single-block kinds (the mineral vat) are their own block entity; a mineral vat brings its cluster.
                 faces |= bit;
-                if (!specimens.contains(specimen)) {
-                    specimens.add(specimen);
-                }
+                specimen.collectCluster(specimens);
             }
         }
         tube.setBlockFaces(LabTubes.NETWORK_ID, faces);

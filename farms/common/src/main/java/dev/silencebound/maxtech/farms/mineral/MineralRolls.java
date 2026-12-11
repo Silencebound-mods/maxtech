@@ -15,10 +15,11 @@ import net.minecraft.world.item.ItemStack;
  * Boost, the speed cards and Growth, as a gel vat's), the price ({@code minerals.nutrientPerCycle} and
  * {@code minerals.muPerCycle}, times the batch cards' rolls, Boost for nutrient and Strength) and the outputs. A paid
  * cycle that succeeds rolls the culture's table once per roll of its batch cards (scaled by
- * {@code limits.yieldMultiplier}); each output adds up its hits into one stack, and the drop filter discards what it
- * does not pass; an output whose unlock the owner's team has not researched is skipped. A crystal seed rolls the
- * crystal table of the hub's tier the same way. Gain adds bonus rolls ({@link LabPass#gainRolls}) and Lucky raises the
- * chances under 10 % ({@link CycleNumbers#luckyChance}). Server thread only.
+ * {@code limits.yieldMultiplier} and raised by the cluster's bonus, {@link MineralCluster#bonusPercent()}); each output
+ * adds up its hits into one stack, and the drop filter discards what it does not pass; an output whose unlock the
+ * owner's team has not researched is skipped. A crystal seed rolls the crystal table of the hub's tier the same way.
+ * Gain adds bonus rolls ({@link LabPass#gainRolls}) and Lucky raises the chances under 10 %
+ * ({@link CycleNumbers#luckyChance}). Server thread only.
  */
 final class MineralRolls {
     private MineralRolls() {
@@ -70,7 +71,9 @@ final class MineralRolls {
             return;
         }
         RandomSource random = pass.random();
-        int rolls = pass.gainRolls(CycleNumbers.scaledKills(vat.kills(), pass.baseYield(), random), vat.gain());
+        // A cluster's bonus scales the rolls as the yield limit does (FM7 item 6).
+        long yield = MineralCluster.withBonus(pass.baseYield(), vat.clusterBonusPercent());
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(vat.kills(), yield, random), vat.gain());
         if (rolls <= 0) {
             return;
         }

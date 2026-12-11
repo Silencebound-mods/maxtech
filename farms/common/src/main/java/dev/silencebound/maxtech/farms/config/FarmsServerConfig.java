@@ -127,6 +127,8 @@ public final class FarmsServerConfig {
     private static final IntSupplier BOOSTERS_CATALYST_II;
     private static final IntSupplier BOOSTERS_CATALYST_III;
     private static final IntSupplier BOOSTERS_CATALYST_CYCLES;
+    private static final IntSupplier CLUSTERS_BONUS_PER_BLOCK;
+    private static final IntSupplier CLUSTERS_BONUS_MAX;
     private static final IntSupplier LIMITS_MAX_VATS;
     private static final IntSupplier LIMITS_MAX_PLOTS;
     private static final IntSupplier LIMITS_MAX_STALLS;
@@ -453,6 +455,14 @@ public final class FarmsServerConfig {
                 .comment("Successful cycles one catalyst lasts, counting only cycles whose loot it opened something"
                         + " in; a used-up catalyst is gone.")
                 .defineInRange("catalystCycles", CONFIG.intDefault("boosters.catalystCycles"), 1, 100000);
+        BUILDER.pop();
+        BUILDER.push("clusters");
+        CLUSTERS_BONUS_PER_BLOCK = BUILDER
+                .comment("Yield bonus in percent per mineral vat of a cluster after the first (touching mineral vats"
+                        + " share their slots and one tube).")
+                .defineInRange("bonusPercentPerBlock", CONFIG.intDefault("clusters.bonusPercentPerBlock"), 0, 100);
+        CLUSTERS_BONUS_MAX = BUILDER.comment("Most yield bonus in percent a cluster gives, however large.")
+                .defineInRange("bonusMaxPercent", CONFIG.intDefault("clusters.bonusMaxPercent"), 0, 1000);
         BUILDER.pop();
         BUILDER.push("limits");
         LIMITS_MAX_VATS = BUILDER
@@ -1326,6 +1336,16 @@ public final class FarmsServerConfig {
     /** Successful cycles one catalyst lasts ({@code boosters.catalystCycles}). */
     public static int boostersCatalystCycles() {
         return loadedInt(BOOSTERS_CATALYST_CYCLES, "boosters.catalystCycles");
+    }
+
+    /** Yield bonus in percent per cluster member after the first ({@code clusters.bonusPercentPerBlock}). */
+    public static int clustersBonusPercentPerBlock() {
+        return loadedInt(CLUSTERS_BONUS_PER_BLOCK, "clusters.bonusPercentPerBlock");
+    }
+
+    /** Most yield bonus in percent of a cluster ({@code clusters.bonusMaxPercent}). */
+    public static int clustersBonusMaxPercent() {
+        return loadedInt(CLUSTERS_BONUS_MAX, "clusters.bonusMaxPercent");
     }
 
     private record ParsedCurve(String text, @Nullable SuccessCurve curve) {

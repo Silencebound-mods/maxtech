@@ -111,6 +111,8 @@ final class MineralVatData {
         add.accept("block.maxtech_farms.mineral_vat", "Mineral Vat");
         add.accept(MineralVatMenu.TITLE_KEY, "Mineral Vat");
         add.accept(MineralVatMenu.CULTURE_KEY, "Culture");
+        add.accept(MineralVatMenu.CLUSTER_KEY, "Cluster: %s");
+        add.accept(MineralVatMenu.CLUSTER_BONUS_KEY, "Yield +%s%%");
         add.accept(MineralVatBlock.REFUSED_KEY, "The mineral vat takes mineral specimens and crystal seeds only");
         for (MineralVatStatus status : MineralVatStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
