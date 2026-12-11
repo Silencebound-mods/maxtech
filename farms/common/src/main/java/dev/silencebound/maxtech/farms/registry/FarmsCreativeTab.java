@@ -101,6 +101,7 @@ public final class FarmsCreativeTab {
                         for (RegistryEntry<Item, ? extends Item> catalyst : BoosterContent.catalysts()) {
                             output.accept(catalyst.get());
                         }
+                        output.accept(BoosterContent.CLIMATE_CARD.get());
                     }).build());
 
     private FarmsCreativeTab() {

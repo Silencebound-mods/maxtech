@@ -82,6 +82,17 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   no level of the enchantment, so for any roll without a killer), `"enchanted_chance"` (a `LevelBasedValue`) and
   `"enchantment"`. Vanilla's rare mob drops (a zombie's iron, carrots, potatoes at 0.025) use the enchanted-bonus form;
   a cod's bone meal is a plain `random_chance` 0.05.
+- Biome conditions on 1.21.1 (NeoForm `sourcesAndCompiledWithNeoForge` jar; Farms' climate cards,
+  `climate_card_*` GameTests): `minecraft:location_check` is `LocationCheck(Optional<LocationPredicate> predicate,
+  BlockPos offset)`, fields `"predicate"` and `"offsetX/Y/Z"`; `LocationPredicate`'s `"biomes"` is
+  `RegistryCodecs.homogeneousList(BIOME)` (an id, a list or `"#tag"`), next to `position`, `structures`, `dimension`,
+  `smokey`, `light`, `block`, `fluid`, `can_see_sky`, all ANDed. An entity predicate holds `"location"` and
+  `"stepping_on"` (`LocationWrapper`, a map codec inlined into the entity predicate). No vanilla entity loot table has a
+  biome condition (only fishing junk and tall grass/large fern). `TagKey.create` interns, so tag keys compare by
+  identity; `TagKey.codec` is a plain id. `Holder.tags()` streams a holder's tags; `Registry.getTag` returns
+  `Optional<HolderSet.Named>`. NeoForge's biome tags are `c:is_*` (`Tags.Biomes`, some with `/overworld`-style
+  subtags). The GameTest server's world is flat plains (`WorldPresets.FLAT`, default biome `minecraft:plains`).
+  `ItemColors` take ARGB on 1.21.1, so an item tint needs `FastColor.ARGB32.opaque` (`RegisterColorHandlersEvent.Item`).
 
 ## Block events and stacks on 1.21.1 (verified in the patched Minecraft sources inside `neoforge-21.1.268-sources.jar`; Farms' `soil_rack_*` GameTests)
 

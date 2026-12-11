@@ -2,7 +2,10 @@ package dev.silencebound.maxtech.farms.booster;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.biome.Biome;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The booster slots of a specimen block (owner 2026-12-11, P2 and open choice 8a): a catalyst slot and a climate card
@@ -34,9 +37,22 @@ public final class Boosters {
         return stack.getItem() instanceof CatalystItem;
     }
 
-    /** Whether {@code stack} goes into a climate card slot: an item of {@link BoosterContent#CLIMATE_CARDS}. */
+    /**
+     * Whether {@code stack} goes into a climate card slot: an item of {@link BoosterContent#CLIMATE_CARDS}, and for the
+     * climate card a recorded one.
+     */
     public static boolean isClimateCard(ItemStack stack) {
-        return stack.is(BoosterContent.CLIMATE_CARDS);
+        return stack.is(BoosterContent.CLIMATE_CARDS)
+                && (!(stack.getItem() instanceof ClimateCardItem) || ClimateCardItem.climate(stack) != null);
+    }
+
+    /**
+     * The biome tag the loot of the block owning {@code slots} sees: the one recorded on the climate card in
+     * {@code slot}, null without one (biome conditions then never hold). Every roll that reads a card goes through
+     * here, so shared slots only need to pass their own {@code slots} and {@code slot}. No allocation.
+     */
+    public static @Nullable TagKey<Biome> climate(ItemSlots slots, int slot) {
+        return ClimateCardItem.climate(slots.stack(slot));
     }
 
     /** The chance in percent of the catalyst in {@code slot}, from the config; 0 without one. */
