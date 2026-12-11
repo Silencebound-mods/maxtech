@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -123,11 +125,10 @@ class BreedingTest {
     @Test
     void noNewTraitWhenTheParentsHoldThemAll() {
         RandomSource random = RandomSource.create(17);
-        Set<SpecimenTrait> all = EnumSet.allOf(SpecimenTrait.class);
         for (int i = 0; i < 200; i++) {
             Set<SpecimenTrait> traits = Breeding.traits(EnumSet.of(SpecimenTrait.LUCKY, SpecimenTrait.FRUGAL),
                     EnumSet.of(SpecimenTrait.HARDY), new Breeding.Chances(0, 0, 0, 100), random);
-            assertTrue(traits.isEmpty(), "all " + all + " are held by a parent, got " + traits);
+            assertTrue(traits.isEmpty(), "every trait is held by a parent, got " + traits);
         }
     }
 
@@ -147,6 +148,26 @@ class BreedingTest {
             }
         }
         assertTrue(frugal > 120 && frugal < 280, "the second trait picked at random, Frugal " + frugal + " of 400");
+    }
+
+    @Test
+    void sharedTraitsPickedAtRandom() {
+        // Every trait in both parents at 100 %: two of three stay, each about two thirds of the time.
+        Set<SpecimenTrait> every = EnumSet.allOf(SpecimenTrait.class);
+        Breeding.Chances certain = new Breeding.Chances(0, 100, 0, 0);
+        Map<SpecimenTrait, Integer> kept = new EnumMap<>(SpecimenTrait.class);
+        RandomSource random = RandomSource.create(23);
+        for (int i = 0; i < 600; i++) {
+            Set<SpecimenTrait> traits = Breeding.traits(every, every, certain, random);
+            assertEquals(Specimen.MAX_TRAITS, traits.size(), "at most two traits: " + traits);
+            for (SpecimenTrait trait : traits) {
+                kept.merge(trait, 1, Integer::sum);
+            }
+        }
+        for (SpecimenTrait trait : SpecimenTrait.values()) {
+            int count = kept.getOrDefault(trait, 0);
+            assertTrue(count > 300 && count < 500, trait + " kept " + count + " of 600");
+        }
     }
 
     @Test

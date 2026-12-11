@@ -699,9 +699,12 @@ public final class FarmsServerConfig {
         return loadedInt(BREEDING_TANK_CAPACITY, "breeding.tankCapacity");
     }
 
-    /** Nucleotide gel one offspring uses in mB ({@code breeding.gelPerOffspring}). */
+    /**
+     * Nucleotide gel one offspring uses in mB ({@code breeding.gelPerOffspring}), at most
+     * {@link #breedingTankCapacity}: a run the tank cannot hold would never start.
+     */
     public static int breedingGelPerOffspring() {
-        return loadedInt(BREEDING_GEL, "breeding.gelPerOffspring");
+        return Math.min(loadedInt(BREEDING_GEL, "breeding.gelPerOffspring"), breedingTankCapacity());
     }
 
     /** Ticks one offspring takes ({@code breeding.ticksPerOffspring}). */

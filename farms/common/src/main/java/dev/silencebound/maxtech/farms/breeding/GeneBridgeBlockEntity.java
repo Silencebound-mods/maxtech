@@ -237,7 +237,10 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         }
     }
 
-    /** A block beside the bridge changed: the parents are looked for again. Called by the block. */
+    /**
+     * A block beside the bridge changed, or a parent did (its specimen, its hold, it loaded): the parents are looked
+     * for again. Called by the block and {@link GeneBridges}.
+     */
     void neighbourChanged() {
         parentsStale = true;
         wakeIfWaiting();
@@ -357,13 +360,13 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         Specimen a = data(one);
         Specimen b = data(other);
         if (a == null || b == null) {
-            return pause(BridgeStatus.EMPTY_PARENT, ScheduledTask.IDLE, false);
+            return pause(BridgeStatus.EMPTY_PARENT, ScheduledTask.WAIT, false);
         }
         if (!Breeding.canBreed(a, b)) {
-            return pause(BridgeStatus.DIFFERENT_TARGETS, ScheduledTask.IDLE, false);
+            return pause(BridgeStatus.DIFFERENT_TARGETS, ScheduledTask.WAIT, false);
         }
         if (!one.bridgeHold().freeFor(this) || !other.bridgeHold().freeFor(this)) {
-            return pause(BridgeStatus.PARENT_BUSY, ScheduledTask.IDLE, false);
+            return pause(BridgeStatus.PARENT_BUSY, ScheduledTask.WAIT, false);
         }
         if (!running) {
             if (!slots.stack(OUTPUT).isEmpty() || slots.unknown(OUTPUT)) {
@@ -392,8 +395,9 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         }
         long muPerTick = FarmsServerConfig.breedingMuPerTick();
         if (lastStep < 0 || status != BridgeStatus.RUNNING) {
-            // The clock starts now: the time before (waiting, or before the run) is not paid for or counted.
-            if (muPerTick > 0 && hub.energy().stored() < muPerTick) {
+            // The clock starts now: the time before (waiting, or before the run) is not paid for or counted. It starts
+            // only with a whole step's MU in the hub, so a nearly empty hub does not flip the status every step.
+            if (muPerTick > 0 && hub.energy().stored() < muPerTick * Math.min(STEP, ticks - progress)) {
                 return pause(BridgeStatus.NO_POWER, ScheduledTask.IDLE, true);
             }
             status = BridgeStatus.RUNNING;

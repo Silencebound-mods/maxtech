@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.mineral;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.breeding.BreedingParent;
 import dev.silencebound.maxtech.farms.breeding.BridgeHold;
+import dev.silencebound.maxtech.farms.breeding.GeneBridges;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
@@ -339,6 +340,7 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
             if (at instanceof ServerLevel) {
                 // The renderer shows the culture; only its mineral goes to clients.
                 at.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+                GeneBridges.parentChanged(at, worldPosition);
             }
         }
         // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running one is kept otherwise.
@@ -421,6 +423,11 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     @Override
     public void bridgeHoldChanged() {
         changed();
+        // A bridge waiting for this vat (another bridge held it) looks again.
+        Level at = level;
+        if (at != null) {
+            GeneBridges.parentChanged(at, worldPosition);
+        }
     }
 
     /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
@@ -1004,8 +1011,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
                 setChanged();
             }
             redstone.start(server, worldPosition);
-            // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab.
+            // A vat loaded after the tubes beside it (its chunk, or a reload) joins their lab, and a bridge beside it
+            // finds it.
             LabTubes.neighbourChanged(server, worldPosition);
+            GeneBridges.parentChanged(server, worldPosition);
         }
     }
 

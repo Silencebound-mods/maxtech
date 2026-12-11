@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.GameType;
+import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.breeding.BridgeStatus;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlockEntity;
@@ -81,7 +84,16 @@ public final class BreedingGameTests {
             Map.entry("breeding_output_full_waits", BreedingGameTests::outputFullWaits),
             Map.entry("breeding_save_mid_run", BreedingGameTests::saveMidRun),
             Map.entry("breeding_drop_keeps_run", BreedingGameTests::dropKeepsRun),
-            Map.entry("breeding_canister_slot", BreedingGameTests::canisterSlot));
+            Map.entry("breeding_canister_slot", BreedingGameTests::canisterSlot),
+            Map.entry("breeding_cap_by_row", BreedingGameTests::capByRow),
+            Map.entry("breeding_parent_busy", BreedingGameTests::parentBusy),
+            Map.entry("breeding_creative_break", BreedingGameTests::creativeBreak),
+            Map.entry("breeding_finds_loaded_parent", BreedingGameTests::findsLoadedParent),
+            Map.entry("breeding_gel_above_tank", BreedingGameTests::gelAboveTank));
+    /** Options some tests add to {@link #OPTIONS}, and their values. */
+    private static final Map<String, String[]> EXTRA = Map.of("breeding_cap_by_row",
+            new String[]{";research.mode", ";tree"}, "breeding_gel_above_tank",
+            new String[]{";breeding.tankCapacity;breeding.gelPerOffspring", ";1000;5000"});
 
     private BreedingGameTests() {
     }
@@ -97,8 +109,9 @@ public final class BreedingGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         for (String name : TESTS.keySet()) {
+            String[] extra = EXTRA.getOrDefault(name, new String[]{"", ""});
             Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name),
-                    new FarmsConfigEnvironment(name, OPTIONS, VALUES));
+                    new FarmsConfigEnvironment(name, OPTIONS + extra[0], VALUES + extra[1]));
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -111,7 +124,7 @@ public final class BreedingGameTests {
      * offspring's gel and MU; with the output still full no second run starts.
      */
     private static void twoMineralVats(GameTestHelper helper) {
-        LabHubBlockEntity hub = lab(helper, 100_000);
+        lab(helper, 100_000);
         parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
         GeneBridgeBlockEntity bridge = bridge(helper, 1000);
         helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
@@ -131,8 +144,6 @@ public final class BreedingGameTests {
                             "one offspring's gel");
                     helper.assertValueEqual(bridge.offspringMade(), 1L, "no second run with the output full");
                     helper.assertValueEqual(bridge.status(), BridgeStatus.OUTPUT_FULL, "the status");
-                    helper.assertTrue(hub.energy().stored() < 100_000L - (long) TICKS * MU_PER_TICK + 1,
-                            "the run's MU came from the hub");
                 }).thenSucceed();
     }
 
@@ -184,7 +195,10 @@ public final class BreedingGameTests {
                 }).thenSucceed();
     }
 
-    /** A phosphorite and a cinderite vat: the bridge says so, uses no gel and holds no parent. */
+    /**
+     * A phosphorite and a cinderite vat: the bridge says so, uses no gel, holds no parent and sleeps; a phosphorite
+     * specimen put into the second vat wakes it and the run starts.
+     */
     private static void refusesDifferentTargets(GameTestHelper helper) {
         lab(helper, 100_000);
         MineralVatBlockEntity[] vats = parents(helper, MineralBed.PHOSPHORITE, MineralBed.CINDERITE);
@@ -195,7 +209,11 @@ public final class BreedingGameTests {
             helper.assertValueEqual(bridge.gel().amount(), 1000L, "gel");
             helper.assertValueEqual(bridge.offspringMade(), 0L, "offspring");
             helper.assertFalse(vats[0].bridgeHold().held() || vats[1].bridgeHold().held(), "no parent held");
-        }).thenSucceed();
+            assertAsleep(helper, bridge);
+            vats[1].setSpecimen(SpecimenItem
+                    .of(Specimen.fresh(SpecimenKind.MINERAL, BedContent.specimen(MineralBed.PHOSPHORITE).id())));
+        }).thenExecuteAfter(2, () -> helper.assertTrue(bridge.isRunning(), "the new specimen woke the bridge"))
+                .thenSucceed();
     }
 
     /** Without gel the bridge waits and holds nobody; gel through its fluid handler starts the run at once. */
@@ -220,17 +238,28 @@ public final class BreedingGameTests {
                 .thenSucceed();
     }
 
-    /** With an empty MU store the run waits, keeps its progress and parents; MU in the hub lets it finish. */
+    /**
+     * With an empty MU store the run waits, keeps its parents and makes no progress. One MU short of a run it stops
+     * short; the last MU lets it finish with the store empty: the run draws exactly its ticks times the rate.
+     */
     private static void waitsForMu(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, 0);
-        parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        MineralVatBlockEntity[] vats = parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
         GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        long run = (long) TICKS * MU_PER_TICK;
         helper.startSequence().thenIdle(60).thenExecute(() -> {
             helper.assertValueEqual(bridge.status(), BridgeStatus.NO_POWER, "the status");
             helper.assertValueEqual(bridge.progress(), 0, "no progress without MU");
-            helper.assertValueEqual(bridge.offspringMade(), 0L, "offspring");
-            hub.energy().setStored(100_000);
-        }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring after MU came"))
+            helper.assertTrue(vats[0].bridgeHold().held(), "the parents stay held");
+            hub.energy().setStored(run - 1);
+        }).thenExecuteAfter(TICKS + 60, () -> {
+            helper.assertValueEqual(bridge.offspringMade(), 0L, "one MU short: no offspring");
+            helper.assertValueEqual(bridge.status(), BridgeStatus.NO_POWER, "the status");
+            helper.assertTrue(bridge.progress() > 0 && bridge.progress() < TICKS,
+                    "stopped short: " + bridge.progress());
+            hub.energy().setStored(hub.energy().stored() + 1);
+        }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring after the last MU"))
+                .thenExecute(() -> helper.assertValueEqual(hub.energy().stored(), 0L, "the run drew all of it"))
                 .thenSucceed();
     }
 
@@ -257,9 +286,11 @@ public final class BreedingGameTests {
         GeneBridgeBlockEntity bridge = bridge(helper, 1000);
         GeneBridgeBlockEntity[] loaded = new GeneBridgeBlockEntity[1];
         int[] progress = new int[1];
+        long[] loadedAt = new long[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.progress() >= TICKS / 2, "mid-run"))
                 .thenExecute(() -> {
                     progress[0] = bridge.progress();
+                    loadedAt[0] = helper.getLevel().getGameTime();
                     loaded[0] = reload(helper, bridge);
                     helper.assertTrue(loaded[0].isRunning(), "still running after the load");
                     helper.assertValueEqual(loaded[0].progress(), progress[0], "progress after the load");
@@ -271,7 +302,10 @@ public final class BreedingGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(loaded[0].gel().amount(),
                             1000L - FarmsServerConfig.breedingGelPerOffspring(), "one offspring's gel in all");
-                    helper.assertTrue(helper.getLevel().getGameTime() > 0, "time");
+                    // The rest of the run and one step to start its clock again; a run from the start takes TICKS.
+                    long took = helper.getLevel().getGameTime() - loadedAt[0];
+                    helper.assertTrue(took <= TICKS - progress[0] + GeneBridgeBlockEntity.STEP + 2,
+                            "finished from the saved progress " + progress[0] + " in " + took + " ticks");
                 }).thenSucceed();
     }
 
@@ -338,6 +372,121 @@ public final class BreedingGameTests {
                     helper.assertTrue(left.is(FarmsContent.CANISTER_SMALL.get()), "the canister stays");
                     helper.assertFalse(left.has(FarmsContent.CANISTER_FLUID.get()), "emptied");
                 }).thenSucceed();
+    }
+
+    /**
+     * With research on and an unowned bridge only row I of the Minerals tab counts: parents of generations 2 and 3 give
+     * an offspring of generation 3, not 4.
+     */
+    private static void capByRow(GameTestHelper helper) {
+        lab(helper, 100_000);
+        parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring"))
+                .thenExecute(() -> {
+                    Specimen child = SpecimenItem.data(bridge.slots().stack(GeneBridgeBlockEntity.OUTPUT));
+                    helper.assertTrue(child != null, "a specimen in the output slot");
+                    helper.assertValueEqual(child == null ? -1 : child.stability(),
+                            FarmsServerConfig.breedingGenerationCap(1), "generation capped by row I");
+                }).thenSucceed();
+    }
+
+    /**
+     * Two bridges share the second vat: one breeds, the other says the parent is busy and sleeps; when the first lets
+     * the vat go, the second breeds too.
+     */
+    private static void parentBusy(GameTestHelper helper) {
+        lab(helper, 100_000);
+        parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        BlockPos otherBridge = SECOND.east();
+        BlockPos third = otherBridge.east();
+        helper.setBlock(otherBridge.north(), LabTubes.TUBE.block().get());
+        helper.setBlock(third.north(), LabTubes.TUBE.block().get());
+        MineralVatGameTests.mineralVat(helper, third, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity one = bridge(helper, 1000);
+        helper.setBlock(otherBridge, BreedingContent.GENE_BRIDGE.get());
+        GeneBridgeBlockEntity two = GameTestHelpers.getBlockEntity(helper, otherBridge, GeneBridgeBlockEntity.class);
+        two.gel().set(FluidKey.of(NutrientFluids.GEL_SOURCE.get()), 1000);
+        GeneBridgeBlockEntity[] waiting = new GeneBridgeBlockEntity[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(one.isRunning() || two.isRunning(), "a run"))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(one.isRunning() && two.isRunning(), "only one bridge runs");
+                    waiting[0] = one.isRunning() ? two : one;
+                    helper.assertValueEqual(waiting[0].status(), BridgeStatus.PARENT_BUSY, "the other's status");
+                    assertAsleep(helper, waiting[0]);
+                }).thenWaitUntil(() -> helper.assertValueEqual(one.offspringMade() + two.offspringMade(), 1L, "one"))
+                .thenExecuteAfter(2, () -> helper.assertTrue(waiting[0].isRunning(), "the let-go vat woke the other"))
+                .thenWaitUntil(() -> helper.assertValueEqual(waiting[0].offspringMade(), 1L, "the other's offspring"))
+                .thenSucceed();
+    }
+
+    /**
+     * A creative player breaking a bridge mid-run gets one bridge item with its gel and run, as in survival, and the
+     * parents go free.
+     */
+    private static void creativeBreak(GameTestHelper helper) {
+        lab(helper, 100_000);
+        MineralVatBlockEntity[] vats = parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.progress() >= TICKS / 2, "mid-run"))
+                .thenExecute(() -> {
+                    int progress = bridge.progress();
+                    long gel = bridge.gel().amount();
+                    ServerPlayer player = RollGameTests.player(helper);
+                    player.setGameMode(GameType.CREATIVE);
+                    helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(BRIDGE)), "broken");
+                    helper.assertFalse(vats[0].bridgeHold().held() || vats[1].bridgeHold().held(),
+                            "the parents are let go");
+                    AABB around = new AABB(helper.absolutePos(BRIDGE)).inflate(3);
+                    List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around);
+                    helper.assertValueEqual(drops.size(), 1, "dropped item entities");
+                    ItemStack dropped = drops.get(0).getItem().copy();
+                    drops.get(0).discard();
+                    helper.assertValueEqual(dropped.getCount(), 1, "one bridge");
+                    helper.assertTrue(dropped.is(BreedingContent.GENE_BRIDGE_ITEM.get()), "the bridge dropped itself");
+                    player.setGameMode(GameType.SURVIVAL);
+                    helper.setBlock(BRIDGE.below(), Blocks.STONE);
+                    RollGameTests.use(helper, player, dropped, BRIDGE.below());
+                    GeneBridgeBlockEntity placed = GameTestHelpers.getBlockEntity(helper, BRIDGE,
+                            GeneBridgeBlockEntity.class);
+                    helper.assertValueEqual(placed.progress(), progress, "its progress");
+                    helper.assertValueEqual(placed.gel().amount(), gel, "its gel");
+                }).thenSucceed();
+    }
+
+    /**
+     * A vat appearing beside a waiting bridge without a block update, as a vat in a chunk that loads after the
+     * bridge's, and off the tubes: the vat's load wakes the bridge, which finds it.
+     */
+    private static void findsLoadedParent(GameTestHelper helper) {
+        lab(helper, 100_000);
+        // Off the tubes, so joining the lab does not wake the bridge either.
+        helper.setBlock(SECOND.north(), Blocks.AIR);
+        MineralVatGameTests.mineralVat(helper, FIRST, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            helper.assertValueEqual(bridge.status(), BridgeStatus.NO_PARENTS, "one vat only");
+            assertAsleep(helper, bridge);
+            helper.getLevel().setBlock(helper.absolutePos(SECOND),
+                    MineralVatContent.MINERAL_VAT.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        }).thenExecuteAfter(5, () -> helper.assertValueEqual(bridge.status(), BridgeStatus.EMPTY_PARENT,
+                "the bridge found the loaded vat, still empty")).thenSucceed();
+    }
+
+    /** Gel per offspring set above the tank is cut to the tank: a full tank pays one run instead of none. */
+    private static void gelAboveTank(GameTestHelper helper) {
+        lab(helper, 100_000);
+        parents(helper, MineralBed.PHOSPHORITE, MineralBed.PHOSPHORITE);
+        GeneBridgeBlockEntity bridge = bridge(helper, 1000);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(bridge.isRunning(), "a run started"))
+                .thenExecute(() -> helper.assertValueEqual(bridge.gel().amount(), 0L, "the whole tank paid it"))
+                .thenSucceed();
+    }
+
+    /** The bridge waits for an event: not queued and no timer. */
+    private static void assertAsleep(GameTestHelper helper, GeneBridgeBlockEntity bridge) {
+        helper.assertFalse(bridge.task().isQueued(), "the bridge is not queued");
+        helper.assertValueEqual(bridge.task().wakeAt(), -1L, "the bridge has no timer");
     }
 
     // ---- helpers

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.save.SaveViews;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.breeding.BreedingParent;
 import dev.silencebound.maxtech.farms.breeding.BridgeHold;
+import dev.silencebound.maxtech.farms.breeding.GeneBridges;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
@@ -233,6 +234,8 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
     private int minY;
     private int minZ;
     private int sizeX = 1;
+    /** Whether the bounds came from the cage yet. */
+    private boolean boundsKnown;
     private int sizeY = 1;
     private int sizeZ = 1;
     /** Whether the cage's blocks fill its bounds. */
@@ -324,6 +327,15 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
     @Override
     public void bridgeHoldChanged() {
         changed();
+        wakeBridges();
+    }
+
+    /** Wakes the Gene Bridges on the cage's faces: one may wait for this vat's specimen, hold or forming. */
+    private void wakeBridges() {
+        ServerLevel at = level;
+        if (at != null && boundsKnown) {
+            GeneBridges.parentChanged(at, minX, minY, minZ, minX + sizeX - 1, minY + sizeY - 1, minZ + sizeZ - 1);
+        }
     }
 
     /** In Pulse a cycle ends its run, and a waiting pulse starts the next one. */
@@ -398,6 +410,7 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
         if (count == 0) {
             return;
         }
+        boundsKnown = true;
         minX = x0;
         minY = y0;
         minZ = z0;
@@ -411,6 +424,7 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
         shownLook = -1;
         markChanged();
         changed();
+        wakeBridges();
     }
 
     /**
@@ -668,6 +682,7 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
         nextRoll = -1;
         traitRuns.reset();
         changed();
+        wakeBridges();
     }
 
     /** Game time the vat was first loaded; -1 before. Orders a lab's vats. */

@@ -55,11 +55,11 @@ public final class Breeding {
 
     /**
      * The offspring's traits from {@code first}'s and {@code second}'s: each inherited or not by its chance, perhaps
-     * one new one, and at most {@link Specimen#MAX_TRAITS}, shared traits first.
+     * one new one, and at most {@link Specimen#MAX_TRAITS}: shared traits first, each group picked at random.
      */
     public static Set<SpecimenTrait> traits(Set<SpecimenTrait> first, Set<SpecimenTrait> second, Chances chances,
             RandomSource random) {
-        EnumSet<SpecimenTrait> shared = EnumSet.noneOf(SpecimenTrait.class);
+        List<SpecimenTrait> shared = new ArrayList<>();
         List<SpecimenTrait> others = new ArrayList<>();
         List<SpecimenTrait> unheld = new ArrayList<>();
         for (SpecimenTrait trait : TRAITS) {
@@ -81,10 +81,8 @@ public final class Breeding {
             others.add(unheld.get(random.nextInt(unheld.size())));
         }
         EnumSet<SpecimenTrait> result = EnumSet.noneOf(SpecimenTrait.class);
-        for (SpecimenTrait trait : shared) {
-            if (result.size() < Specimen.MAX_TRAITS) {
-                result.add(trait);
-            }
+        while (result.size() < Specimen.MAX_TRAITS && !shared.isEmpty()) {
+            result.add(shared.remove(random.nextInt(shared.size())));
         }
         while (result.size() < Specimen.MAX_TRAITS && !others.isEmpty()) {
             result.add(others.remove(random.nextInt(others.size())));
