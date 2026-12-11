@@ -109,6 +109,18 @@ public final class MineralVatBlock extends Block implements EntityBlock {
         }
     }
 
+    /**
+     * The clusters beside a placed vat build again at their next look, in this tick already; the vat's own
+     * {@code onLoad}, on the next block entity pass, tells them again.
+     */
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide() && !oldState.is(this)) {
+            MineralCluster.blockChanged(level, pos, null);
+        }
+    }
+
     /** The vat's redstone control reads the signal at the vat. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,

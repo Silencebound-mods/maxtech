@@ -506,6 +506,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.boosters.catalystCycles", "Catalyst: cycles it lasts");
         add("maxtech_farms.configuration.boosters.catalystCycles.tooltip",
                 "Successful cycles one catalyst lasts, counting only cycles whose loot it opened something in; a used-up catalyst is gone.");
+        add("maxtech_farms.configuration.clusters", "Clusters");
+        add("maxtech_farms.configuration.clusters.bonusPercentPerBlock", "Cluster: yield bonus per vat (%)");
+        add("maxtech_farms.configuration.clusters.bonusPercentPerBlock.tooltip",
+                "Yield bonus in percent per mineral vat of a cluster after the first (touching mineral vats share their slots and one tube).");
+        add("maxtech_farms.configuration.clusters.bonusMaxPercent", "Cluster: most yield bonus (%)");
+        add("maxtech_farms.configuration.clusters.bonusMaxPercent.tooltip",
+                "Most yield bonus in percent a cluster gives, however large.");
         add("gui.maxtech_farms.gel_vat.rate", "Rate: %s");
         add("gui.maxtech_farms.gel_vat.rate.normal", "Normal");
         add("gui.maxtech_farms.gel_vat.rate.normal.hint", "Standard speed and nutrient per cycle");

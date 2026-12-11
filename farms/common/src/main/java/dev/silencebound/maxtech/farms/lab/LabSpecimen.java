@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
@@ -43,6 +44,17 @@ public interface LabSpecimen {
             case STALLS -> FarmsServerConfig.limitsMaxStallsPerLab();
             default -> FarmsServerConfig.limitsMaxVatsPerLab();
         };
+    }
+
+    /**
+     * Adds this block, found beside a tube, to {@code out} for the lab's look at its tubes, with every block that joins
+     * the lab through it (a mineral vat's cluster, FM7 item 6), each once. Called by the lab only, on tube and
+     * neighbour events.
+     */
+    default void collectCluster(ObjectArrayList<LabSpecimen> out) {
+        if (!out.contains(this)) {
+            out.add(this);
+        }
     }
 
     /** Whether the block still exists; a gone one is skipped until the lab's tubes look again. */

@@ -50,6 +50,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -66,9 +67,11 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -161,6 +164,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     /** The Gene Bridge that breeds from this vat now, if any; the vat pauses meanwhile. */
     private final BridgeHold bridgeHold = new BridgeHold();
     private @Nullable LabNetwork lab;
+    /** The vat's cluster as last built; null before the first look. */
+    private @Nullable MineralCluster cluster;
     /** False once the block is removed or its chunk unloads. */
     private boolean alive = true;
     /** The culture of the specimen, looked up again after a slot change or a datapack load; null for none. */
@@ -334,12 +339,11 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
 
     private void slotChanged(int slot) {
         setChanged();
-        if (slot >= CATALYST) {
-            // A booster changes nothing the lab or the numbers read.
+        if (slot >= UPGRADE_FIRST) {
+            ownSharedSlotChanged(slot);
             return;
         }
         numbersKnown = false;
-        upgrades.invalidate();
         gatedTotalsKnown = false;
         researchKnown = false;
         if (slot == SPECIMEN) {
@@ -353,8 +357,119 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
                 GeneBridges.parentChanged(at, worldPosition);
             }
         }
-        // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running one is kept otherwise.
         changed();
+    }
+
+    /**
+     * One of this vat's own upgrade or booster slots changed. As its cluster's holder (or alone) every member reads the
+     * cards again; a member that is not the holder and got something hands it over at the cluster's next build.
+     */
+    private void ownSharedSlotChanged(int slot) {
+        upgrades.invalidate();
+        MineralCluster current = cluster;
+        if (current == null || current.isDirty()) {
+            sharedSlotsChanged(slot);
+        } else if (current.holder() == this) {
+            current.sharedChanged(slot);
+        } else if (!slots.stack(slot).isEmpty()) {
+            current.markDirty();
+            changed();
+        }
+    }
+
+    /**
+     * A shared slot of the cluster changed: an upgrade has the lab look again, so a shorter cycle starts now (the
+     * running one is kept otherwise); a booster changes nothing the lab or the numbers read.
+     */
+    void sharedSlotsChanged(int slot) {
+        if (slot >= CATALYST) {
+            return;
+        }
+        gatedTotalsKnown = false;
+        researchKnown = false;
+        changed();
+    }
+
+    // ---- cluster
+
+    /**
+     * The vat's cluster (FM7 item 6): the mineral vats it touches, directly or through others, as loaded; built afresh
+     * here when a vat beside it came or went since. A vat alone is a cluster of one.
+     */
+    public MineralCluster cluster() {
+        MineralCluster current = cluster;
+        Level at = level;
+        if (current == null || current.isDirty() || (at != null && current.chunksChanged(at))) {
+            current = MineralCluster.build(this);
+        }
+        return current;
+    }
+
+    /** The cluster as last built, null before the first; it may be dirty. */
+    @Nullable
+    MineralCluster clusterOrNull() {
+        return cluster;
+    }
+
+    /** {@code built} took this vat; called by {@link MineralCluster#build} only. */
+    void joinCluster(MineralCluster built) {
+        cluster = built;
+    }
+
+    /** The cluster was built afresh: its holder and size may be others now. */
+    void clusterChanged() {
+        gatedTotalsKnown = false;
+        researchKnown = false;
+        changed();
+    }
+
+    /**
+     * The upgrade and booster slots this vat runs with: its cluster's shared ones, which are its own when it is alone
+     * or the holder. Slot numbers as in {@link #slots()}; the specimen slot there is the holder's, not this vat's.
+     */
+    public ItemSlots sharedSlots() {
+        return cluster().sharedSlots();
+    }
+
+    /**
+     * The biome tag of the climate card this vat runs with, from its cluster's shared slots ({@link Boosters#climate});
+     * null without one. A mineral's output has no biome conditions, so nothing reads it in a roll yet.
+     */
+    public @Nullable TagKey<Biome> climate() {
+        return Boosters.climate(sharedSlots(), CATALYST + Boosters.CLIMATE);
+    }
+
+    /** The catalyst this vat runs with, from its cluster's shared slots; empty for none. Live, read only. */
+    public ItemStack catalyst() {
+        return sharedSlots().stack(CATALYST + Boosters.CATALYST);
+    }
+
+    /** The cluster's yield bonus in percent; 0 alone. */
+    public int clusterBonusPercent() {
+        return cluster().bonusPercent();
+    }
+
+    /** Whether any of the vat's own upgrade or booster slots holds something. */
+    boolean holdsShared() {
+        for (int slot = UPGRADE_FIRST; slot < SIZE; slot++) {
+            if (!slots.stack(slot).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The lab as last set, or null. */
+    @Nullable
+    LabNetwork labOrNull() {
+        return lab;
+    }
+
+    @Override
+    public void collectCluster(ObjectArrayList<LabSpecimen> out) {
+        if (isAlive()) {
+            cluster().collect(out);
+        }
     }
 
     /** Something the lab depends on changed: its rolls look again. */
@@ -382,6 +497,11 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     @VisibleForTesting
     public void setPlacedAt(long gameTime) {
         placedAt = gameTime;
+        MineralCluster current = cluster;
+        if (current != null) {
+            // The holder is picked by placement order.
+            current.markDirty();
+        }
         setChanged();
     }
 
@@ -684,19 +804,19 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         traits = data == null ? 0 : data.traitMask();
     }
 
-    /** The vat's upgrade slots on Lib's upgrade api. */
+    /** The upgrade slots the vat runs with on Lib's upgrade api: its cluster's shared ones. */
     public UpgradeSlots upgrades() {
-        return upgrades;
+        return cluster().holder().upgrades;
     }
 
     /** Cycle speed in percent of the researched speed cards; 100 for none. */
     public int speedPercent() {
-        return gatedTotals() ? gatedSpeed : (int) upgrades.total(VatUpgrades.SPEED);
+        return gatedTotals() ? gatedSpeed : (int) upgrades().total(VatUpgrades.SPEED);
     }
 
     /** Rolls per cycle of the researched batch cards; 1 for none. */
     public int kills() {
-        return gatedTotals() ? gatedKills : (int) upgrades.total(VatUpgrades.BATCH);
+        return gatedTotals() ? gatedKills : (int) upgrades().total(VatUpgrades.BATCH);
     }
 
     // ---- filter and rate
@@ -924,8 +1044,9 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         } else if (rate == null || rate.gate() != ofRate) {
             rateGate = ofRate.cache();
         }
+        ItemSlots shared = sharedSlots();
         for (int i = 0; i < UPGRADES; i++) {
-            FarmsGate ofCard = slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
+            FarmsGate ofCard = shared.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem card
                     ? FarmsGates.ofMineralCard(card.kind(), card.tier())
                     : null;
             FarmsGate.Cache cache = cardGates[i];
@@ -957,8 +1078,9 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     private long gatedTotal(UpgradeKind kind) {
         long sum = 0;
         int cards = 0;
+        ItemSlots shared = sharedSlots();
         for (int i = 0; i < UPGRADES; i++) {
-            ItemStack stack = slots.stack(UPGRADE_FIRST + i);
+            ItemStack stack = shared.stack(UPGRADE_FIRST + i);
             if ((lockedCards & 1 << i) == 0 && UPGRADE_SLOTS.accepts(stack)
                     && stack.getItem() instanceof VatUpgradeItem card && card.upgradeKind() == kind) {
                 sum += kind.contribution(card.upgradeValue(), 1);
@@ -1025,6 +1147,8 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
             // finds it.
             LabTubes.neighbourChanged(server, worldPosition);
             GeneBridges.parentChanged(server, worldPosition);
+            // The vats beside it build their cluster again, with this one.
+            MineralCluster.blockChanged(server, worldPosition, cluster);
         }
     }
 
@@ -1044,6 +1168,12 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
     /** The block is gone or unloading: it stops waiting on research and its lab looks again. */
     private void leave() {
         alive = false;
+        Level at = level;
+        if (at instanceof ServerLevel server) {
+            // The rest of its cluster builds again without it, and their labs look at their tubes again.
+            MineralCluster.blockChanged(server, worldPosition, cluster);
+        }
+        cluster = null;
         stopWaiting();
         researchKnown = false;
         LabNetwork current = lab;
@@ -1206,6 +1336,10 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         upgrades.invalidate();
         gatedTotalsKnown = false;
         researchKnown = false;
+        MineralCluster current = cluster;
+        if (current != null) {
+            current.markDirty();
+        }
     }
 
     private static RateMode parseRate(String name) {

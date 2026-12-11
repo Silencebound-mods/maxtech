@@ -284,6 +284,14 @@ public final class LabNetwork {
         return current.storage().insertOutput(stack, simulate);
     }
 
+    /**
+     * The specimen blocks the lab reaches through others changed (a mineral vat cluster gained or lost members): the
+     * lab looks at its tubes' neighbours again on the next network tick. Called on block and chunk events only.
+     */
+    public void specimensMoved() {
+        markDirty();
+    }
+
     /** Asks for a fresh look at the tubes' neighbours on the next network tick. */
     void markDirty() {
         dirty = true;
