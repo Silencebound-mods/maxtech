@@ -19,7 +19,6 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
@@ -37,13 +36,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -76,8 +76,8 @@ public final class ClusterGameTests {
             Map.entry("cluster_drops_once", new Test(ClusterGameTests::dropsOnce, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_screen", new Test(ClusterGameTests::screen, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_one_tube",
-                    new Test(ClusterGameTests::oneTube, SUCCEED, SUCCEED_VALUES,
-                            3 * MineralVatGameTests.cycle() + 200)),
+                    new Test(ClusterGameTests::oneTube, SUCCEED + ";clusters.bonusPercentPerBlock",
+                            SUCCEED_VALUES + ";0", 3 * MineralVatGameTests.cycle() + 200)),
             Map.entry("cluster_bonus_size", new Test(ClusterGameTests::bonusSize, SUCCEED, SUCCEED_VALUES, 200)),
             Map.entry("cluster_bonus_yield",
                     new Test(ClusterGameTests::bonusYield,
@@ -307,7 +307,8 @@ public final class ClusterGameTests {
 
     /**
      * A tube beside the first vat of a row of three brings all three into the lab, and each rolls; without the middle
-     * vat the far one leaves the lab.
+     * vat the far one leaves the lab. The bonus is 0 here: at 1 % per vat a roll can come out as an extra one by
+     * chance, and the count would flake.
      */
     private static void oneTube(GameTestHelper helper) {
         LabHubBlockEntity hub = MineralVatGameTests.lab(helper, MediumTier.BASIC, 2000, 5000);
