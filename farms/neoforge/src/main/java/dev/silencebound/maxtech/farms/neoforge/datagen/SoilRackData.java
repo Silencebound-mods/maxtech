@@ -494,6 +494,7 @@ final class SoilRackData {
                 case RUNNING_DRY -> "Running dry (Hardy)";
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
                 case NEEDS_ADVANCED -> "Needs advanced medium";
+                case BREEDING -> "Paused: a Gene Bridge breeds from it";
                 case PAUSED -> "Paused: hub output full";
                 case RUNNING -> "Growing";
             });

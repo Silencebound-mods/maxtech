@@ -202,6 +202,8 @@ final class LabNetworkLogic implements NetworkLogic {
                     racks.add(rack);
                 }
                 rack.collectPlots(specimens);
+                // Its Gene Bridge cells run on this lab too, without a tube of their own (FM7 item 4).
+                rack.collectBridges(benches);
             } else if ((neighbour == null || neighbour instanceof VatControllerBlockEntity)
                     && VatCage.isVatBlock(level.getBlockState(BlockPos.of(next)))) {
                 // Any block of a vat joins it (cages have no block entity); a lab counts each vat once, however many

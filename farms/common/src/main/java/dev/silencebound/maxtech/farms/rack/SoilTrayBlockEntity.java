@@ -159,7 +159,7 @@ public final class SoilTrayBlockEntity extends RackPlot<SoilRackControllerBlockE
     @Override
     public boolean readyToRoll(LabPass pass) {
         SoilRackControllerBlockEntity current = rack();
-        if (current == null || !hasPlant() || !current.ensureFormed() || rack() == null) {
+        if (current == null || !hasPlant() || bridgeHold().held() || !current.ensureFormed() || rack() == null) {
             return false;
         }
         Harvest known = harvest(pass.level());

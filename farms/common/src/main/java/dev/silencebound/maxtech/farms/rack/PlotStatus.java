@@ -27,6 +27,8 @@ public enum PlotStatus implements RackStatus {
     NEEDS_ENRICHED(Tone.WARN),
     /** An End plant below advanced medium: the plot idles. */
     NEEDS_ADVANCED(Tone.WARN),
+    /** A Gene Bridge cell breeds from the tray: it pauses until the offspring is made. */
+    BREEDING(Tone.WARN),
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED(Tone.WARN),
     /** None of the above. */
@@ -77,6 +79,9 @@ public enum PlotStatus implements RackStatus {
         }
         if (medium.compareTo(needs) < 0) {
             return needs == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;
+        }
+        if (tray.bridgeHold().held()) {
+            return BREEDING;
         }
         return lab.rolls().isPaused() ? PAUSED : dry ? RUNNING_DRY : RUNNING;
     }
