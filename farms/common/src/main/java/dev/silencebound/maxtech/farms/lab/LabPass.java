@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.farms.research.CultureCredit;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
@@ -40,6 +43,11 @@ public final class LabPass {
     double luckyMultiplier = 1.0;
     int frugalEvery;
     int hardySpeed = 100;
+    /**
+     * The catalyst chances in percent by tier (index 1 to 3) and how many cycles a catalyst lasts, read once per pass.
+     */
+    final int[] catalystPercent = new int[4];
+    int catalystCycles = 1;
     /** The nutrient in the hub's tank and its tier as the pass found them; null without a medium. */
     long nutrientLeft;
     @Nullable
@@ -132,6 +140,16 @@ public final class LabPass {
      */
     public int gainRolls(int rolls, int gain) {
         return CycleNumbers.gainRolls(rolls, CycleNumbers.gainChance(gain, gainAtTen), random);
+    }
+
+    /** The chance in percent of the catalyst in {@code slots}' {@code slot} ({@link Boosters}); 0 without one. */
+    public int catalystPercent(ItemSlots slots, int slot) {
+        return catalystPercent[CatalystItem.tierOf(slots.stack(slot))];
+    }
+
+    /** Counts one successful cycle on the catalyst in {@code slots}' {@code slot}, which is gone at its last. */
+    public void wearCatalyst(ItemSlots slots, int slot) {
+        Boosters.wear(slots, slot, catalystCycles);
     }
 
     /** What a specimen with {@code traits} (a {@link SpecimenTrait} mask) multiplies its rare drop chances by. */

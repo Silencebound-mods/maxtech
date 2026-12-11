@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.farms.vat.RateLock;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.farms.vat.VatUpgrades;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.research.Gate;
 import dev.silencebound.maxtech.lib.api.research.Waiters;
@@ -86,6 +88,8 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     private final int enrichedGateIndex;
     private final int advancedGateIndex;
     private final ItemSlots slots;
+    /** The first booster slot: the shape's last {@link Boosters#COUNT} slots are the boosters. */
+    private final int boosterFirst;
     private final UpgradeSlots.Spec upgradeSpec;
     private final UpgradeSlots upgrades;
     private RateMode chosenRate = RateMode.NORMAL;
@@ -128,8 +132,9 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
 
     /**
      * A controller whose slots have {@code shape}, the first {@code upgradeCount} of them upgrade slots of
-     * {@code upgradeSpec}; research from {@code gates}, with {@code extraGates} more wanted gates the kind fills in
-     * {@link #refreshMoreResearch}. Zones take specimens {@code zoneSpecimens} accepts.
+     * {@code upgradeSpec} and the last {@link Boosters#COUNT} the booster slots its plots share; research from
+     * {@code gates}, with {@code extraGates} more wanted gates the kind fills in {@link #refreshMoreResearch}. Zones
+     * take specimens {@code zoneSpecimens} accepts.
      */
     protected RackController(BlockEntityType<?> type, BlockPos pos, BlockState state, ItemSlots.Builder shape,
             UpgradeSlots.Spec upgradeSpec, int upgradeCount, RackGates gates, int extraGates,
@@ -138,6 +143,7 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
         this.gates = gates;
         this.upgradeCount = upgradeCount;
         this.upgradeSpec = upgradeSpec;
+        this.boosterFirst = shape.size() - Boosters.COUNT;
         this.slots = shape.build(this::slotChanged);
         this.upgrades = upgradeSpec.over(slots, 0);
         this.cardGates = new FarmsGate.Cache[upgradeCount];
@@ -620,6 +626,11 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
 
     private void slotChanged(int slot) {
         setChanged();
+        if (slot >= boosterFirst) {
+            // A booster changes the loot only, which each plot's success reads from the slot: nothing looks again, so a
+            // catalyst's wear per cycle costs no more than the save.
+            return;
+        }
         if (slot < upgradeCount) {
             upgrades.invalidate();
             gatedTotalsKnown = false;
@@ -632,6 +643,24 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
 
     /** Slot {@code slot} changed (any slot, upgrades included); for the kind's own slots. Nothing by default. */
     protected void otherSlotChanged(int slot) {
+    }
+
+    /** The catalyst slot all plots share ({@link Boosters}). */
+    public int catalystSlot() {
+        return boosterFirst + Boosters.CATALYST;
+    }
+
+    /** The tier of the catalyst in the catalyst slot, 0 for none. */
+    public int catalystTier() {
+        return CatalystItem.tierOf(slots.stack(catalystSlot()));
+    }
+
+    /**
+     * Whether the catalyst opens drops in a plot's loot; the kind answers, false by default (crops have no drops that
+     * need a killer).
+     */
+    public boolean catalystOpens() {
+        return false;
     }
 
     /** Cycle speed in percent of the researched speed cards; 100 for none. */

@@ -296,6 +296,10 @@ public final class LabRolls extends ScheduledTask {
         pass.luckyMultiplier = FarmsServerConfig.traitsLuckyMultiplier();
         pass.frugalEvery = FarmsServerConfig.traitsFrugalEvery();
         pass.hardySpeed = FarmsServerConfig.traitsHardySpeedPercent();
+        for (int tier = 1; tier < pass.catalystPercent.length; tier++) {
+            pass.catalystPercent[tier] = FarmsServerConfig.boostersCatalystPercent(tier);
+        }
+        pass.catalystCycles = FarmsServerConfig.boostersCatalystCycles();
         // The prices, which a Hardy specimen's cycle length asks for before the pass pays.
         pass.nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
         pass.muPerKill = FarmsServerConfig.rollsMuPerRoll();

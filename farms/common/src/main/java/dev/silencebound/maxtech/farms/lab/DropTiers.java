@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Arrays;
 import java.util.List;
@@ -26,7 +27,8 @@ import org.slf4j.Logger;
  * the table changes (a reload makes new table objects) or the tags change ({@link #clear}). Each player-kill chance (0
  * to {@link CycleNumbers#PLAYER_KILL_CAP} percent) gets its own decoded table, made the first time a vat rolls with it,
  * so a roll looks up a ready table and rolls it once per kill; a Lucky specimen's chances ({@link LootTiers#lucky}) get
- * tables of their own the same way, made again when {@code traits.luckyMultiplier} changes. A table that cannot be
+ * tables of their own the same way, made again when {@code traits.luckyMultiplier} changes, and so does each catalyst
+ * chance ({@link LootTiers#withCatalyst}) a block rolls with, by chance and player-kill chance. A table that cannot be
  * written as JSON (a mod's loot type without an encoder) is rolled as it is, without a player and without Lucky, and
  * logged once. Server thread only.
  */
@@ -51,6 +53,9 @@ public final class DropTiers {
         private final @Nullable LootTable[] luckyByPercent = new LootTable[CycleNumbers.PLAYER_KILL_CAP + 1];
         private double luckyMultiplier = Double.NaN;
         private LootTiers.@Nullable Split luckySplit;
+        /** The catalyst tables by {@link #catalystKey}, without and with Lucky. */
+        private final Int2ObjectOpenHashMap<LootTable> byCatalyst = new Int2ObjectOpenHashMap<>();
+        private final Int2ObjectOpenHashMap<LootTable> luckyByCatalyst = new Int2ObjectOpenHashMap<>();
 
         private Tables(LootTable source, LootTiers.@Nullable Split split) {
             this.source = source;
@@ -70,6 +75,49 @@ public final class DropTiers {
         /** Every entry's tier, empty for a table that could not be split. */
         public List<LootTiers.Classified> entries() {
             return split == null ? List.of() : split.entries();
+        }
+
+        /** Whether a catalyst opens anything in the table ({@link LootTiers.Split#opens()}); false when unsplit. */
+        public boolean opensWithCatalyst() {
+            return split != null && split.opens();
+        }
+
+        /**
+         * The table to roll for a block whose player-kill chance is {@code percent}, Lucky multiplier {@code lucky} (1
+         * for none) and catalyst chance {@code catalystPercent} (0 for none, clamped to 100). The same as
+         * {@link #table(ServerLevel, int, double)} without a catalyst or when the catalyst opens nothing.
+         */
+        public LootTable table(ServerLevel level, int percent, double lucky, int catalystPercent) {
+            if (catalystPercent <= 0 || !opensWithCatalyst() || source == LootTable.EMPTY) {
+                return table(level, percent, lucky);
+            }
+            int index = Math.clamp(percent, 0, CycleNumbers.PLAYER_KILL_CAP);
+            int key = catalystKey(Math.min(catalystPercent, 100), index);
+            LootTiers.@Nullable Split from;
+            Int2ObjectOpenHashMap<LootTable> cache;
+            if (lucky == 1.0) {
+                from = split;
+                cache = byCatalyst;
+            } else {
+                // Brings the Lucky split up to date, and forgets the Lucky catalyst tables of an older multiplier.
+                table(level, percent, lucky);
+                from = luckySplit;
+                cache = luckyByCatalyst;
+            }
+            LootTable made = cache.get(key);
+            if (made != null) {
+                return made;
+            }
+            made = from == null
+                    ? source
+                    : DropTiers.decode(level, source,
+                            LootTiers.withCatalyst(from, Math.min(catalystPercent, 100), index));
+            cache.put(key, made);
+            return made;
+        }
+
+        private static int catalystKey(int catalystPercent, int playerKillIndex) {
+            return catalystPercent * (CycleNumbers.PLAYER_KILL_CAP + 1) + playerKillIndex;
         }
 
         /** The table to roll for a vat whose player-kill chance is {@code percent} (clamped to 0 to the cap). */
@@ -94,6 +142,7 @@ public final class DropTiers {
             }
             if (lucky != luckyMultiplier) {
                 Arrays.fill(luckyByPercent, null);
+                luckyByCatalyst.clear();
                 luckyMultiplier = lucky;
                 LootTiers.Split current = split;
                 luckySplit = current == null ? null : LootTiers.lucky(current, lucky);

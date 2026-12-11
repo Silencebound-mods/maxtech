@@ -268,7 +268,7 @@ public final class SoilRackToolGameTests {
 
         ItemStack second = UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, 1);
         player.getInventory().setItem(0, second.copy());
-        menu.clicked(SoilRackControllerBlockEntity.UPGRADES + 27, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(SoilRackControllerBlockEntity.SIZE + 27, 0, ClickType.QUICK_MOVE, player);
         helper.assertTrue(ItemStack.isSameItemSameComponents(player.getInventory().getItem(0), second),
                 "a shift-clicked card stays with the player");
 

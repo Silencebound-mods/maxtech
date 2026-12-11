@@ -197,4 +197,80 @@ class LootTiersTest {
         LootTiers.split(source, LootTiersTest::skull);
         assertEquals(copy, source);
     }
+
+    // ---- catalysts
+
+    /** The discs pool's conditions as a catalyst of {@code percent} rolls the creeper. */
+    private static JsonArray creeperDiscConditions(int percent) {
+        LootTiers.Split split = LootTiers.split(json(CREEPER), LootTiersTest::skull);
+        return LootTiers.withCatalyst(split, percent, 0).getAsJsonArray("pools").get(1).getAsJsonObject()
+                .getAsJsonArray("conditions");
+    }
+
+    private static JsonObject chance(float chance) {
+        JsonObject condition = new JsonObject();
+        condition.addProperty("condition", "minecraft:random_chance");
+        condition.addProperty("chance", chance);
+        return condition;
+    }
+
+    @Test
+    void catalystTiersRollTheKillerPoolAtTheirChance() {
+        assertTrue(LootTiers.split(json(CREEPER), LootTiersTest::skull).opens());
+        // Tier I and II (25 and 50 % by default): the killer condition holds and the chance stands beside it.
+        assertEquals(List.of(json(TRUE), chance(0.25F)), creeperDiscConditions(25).asList());
+        assertEquals(List.of(json(TRUE), chance(0.5F)), creeperDiscConditions(50).asList());
+        // Tier III (100 %): certain, no random number drawn.
+        assertEquals(List.of(json(TRUE), json(TRUE)), creeperDiscConditions(100).asList());
+    }
+
+    @Test
+    void noCatalystKeepsTheCommonTable() {
+        LootTiers.Split split = LootTiers.split(json(CREEPER), LootTiersTest::skull);
+        assertEquals(LootTiers.withPlayerKill(split, 0), LootTiers.withCatalyst(split, 0, 0));
+        assertEquals(List.of(json(FALSE)), creeperDiscConditions(0).asList());
+        // The common pool is the same with and without a catalyst.
+        assertEquals(split.common().getAsJsonArray("pools").get(0),
+                LootTiers.withCatalyst(split, 100, 0).getAsJsonArray("pools").get(0));
+    }
+
+    @Test
+    void catalystChanceGoesOnAConditionalEntryAndLeavesCommonOnesAlone() {
+        String slime = """
+                {"pools":[{"rolls":1,"entries":[
+                  {"type":"minecraft:item","name":"minecraft:slime_ball","conditions":[{"condition":"minecraft:inverted",
+                    "term":{"condition":"minecraft:damage_source_properties","predicate":{}}}]},
+                  {"type":"minecraft:item","name":"minecraft:pearlescent_froglight","conditions":[
+                    {"condition":"minecraft:damage_source_properties","predicate":{}}]}]}]}
+                """;
+        LootTiers.Split split = LootTiers.split(json(slime), LootTiersTest::skull);
+        assertTrue(split.opens());
+        JsonObject pool = LootTiers.withCatalyst(split, 50, 0).getAsJsonArray("pools").get(0).getAsJsonObject();
+        assertFalse(pool.has("conditions"), "the pool itself needs no killer");
+        JsonArray entries = pool.getAsJsonArray("entries");
+        assertEquals(split.common().getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0),
+                entries.get(0), "the slime ball's inverted condition still holds");
+        assertEquals(List.of(json(TRUE), chance(0.5F)),
+                entries.get(1).getAsJsonObject().getAsJsonArray("conditions").asList());
+    }
+
+    @Test
+    void tableWithoutConditionalDropsIsNotOpened() {
+        LootTiers.Split split = LootTiers.split(json(WITHER_SKELETON), LootTiersTest::skull);
+        assertFalse(split.opens());
+        assertEquals(LootTiers.withPlayerKill(split, 4), LootTiers.withCatalyst(split, 100, 4));
+    }
+
+    @Test
+    void placeholderNeverLeavesAndLuckyLeavesTheCatalystChance() {
+        LootTiers.Split lucky = LootTiers.lucky(LootTiers.split(json(CREEPER), LootTiersTest::skull), 1.5);
+        assertTrue(lucky.opens());
+        for (int percent : new int[]{5, 25, 100}) {
+            String rolled = LootTiers.withCatalyst(lucky, percent, 0).toString();
+            assertFalse(rolled.contains(LootTiers.CATALYST), rolled);
+        }
+        JsonArray conditions = LootTiers.withCatalyst(lucky, 5, 0).getAsJsonArray("pools").get(1).getAsJsonObject()
+                .getAsJsonArray("conditions");
+        assertEquals(chance(0.05F), conditions.get(1), "a catalyst's chance is not a rare drop Lucky raises");
+    }
 }

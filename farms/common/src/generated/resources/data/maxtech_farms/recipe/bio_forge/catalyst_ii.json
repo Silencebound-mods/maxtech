@@ -1,0 +1,24 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "maxtech_farms:catalyst_i"
+      }
+    },
+    {
+      "ingredient": {
+        "type": "maxtech_farms:material",
+        "tag": "c:ingots/bio_bronze"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:catalyst_ii"
+      }
+    }
+  ]
+}

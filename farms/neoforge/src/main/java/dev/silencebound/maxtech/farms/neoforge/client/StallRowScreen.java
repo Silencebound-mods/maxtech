@@ -51,6 +51,7 @@ public final class StallRowScreen extends RackScreen<StallRowMenu> {
         tabs().upgrades(UPGRADES_ORDER, Icon.sprite(BOLT, 12, 12),
                 Component.translatable("gui.maxtech_lib.tab.upgrades"), menu.upgradeSlots(), menu.upgradesShown(), null,
                 () -> 0);
+        boostersTab(menu::boosterChance);
     }
 
     @Override

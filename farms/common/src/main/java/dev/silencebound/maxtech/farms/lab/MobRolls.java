@@ -24,12 +24,12 @@ import org.jspecify.annotations.Nullable;
  * A gel vat's part of the lab's pass ({@link LabSpecimen} for mobs): its cycle and cost by the mob's danger class, the
  * class gate of the hub's medium, the success chance by stability and class, and the mob's loot. A success rolls the
  * mob's loot table once per kill (one, or the vat's batch upgrade's kills), as a kill by a generic damage source with
- * no killer, in its drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops never,
- * player-kill drops only at the vat's player-kill card chance; no looting, and XP only with {@code limits.xpDrops}),
- * with the virtual-kill fallback for drops added in code ({@link VirtualKills}); every drop the vat's filter passes
- * goes into the pass (the others are discarded; the cost stays the same). Gain adds bonus rolls of the table
- * ({@link LabPass#gainRolls}) and Lucky rolls its rare chances higher
- * ({@link DropTiers.Tables#table(ServerLevel, int, double)}). Server thread only.
+ * no killer, in its drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops only
+ * at the chance of the vat's catalyst, which the cycle wears, player-kill drops only at the vat's player-kill card
+ * chance; no looting, and XP only with {@code limits.xpDrops}), with the virtual-kill fallback for drops added in code
+ * ({@link VirtualKills}); every drop the vat's filter passes goes into the pass (the others are discarded; the cost
+ * stays the same). Gain adds bonus rolls of the table ({@link LabPass#gainRolls}) and Lucky rolls its rare chances
+ * higher ({@link DropTiers.Tables#table(ServerLevel, int, double)}). Server thread only.
  */
 public final class MobRolls {
     private MobRolls() {
@@ -89,6 +89,14 @@ public final class MobRolls {
         }
     }
 
+    /** Whether {@code vat}'s mob's loot has drops a catalyst opens ({@link DropTiers.Tables#opensWithCatalyst}). */
+    public static boolean opensWithCatalyst(GelVat vat, ServerLevel level) {
+        Entity mob = vat.rollEntity(level);
+        ResourceKey<LootTable> key = mob instanceof LivingEntity living ? living.getLootTable() : null;
+        return key != null && DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key))
+                .opensWithCatalyst();
+    }
+
     /** The danger class of {@code vat}'s mob, or null when it has none it can be rolled as (empty, gone, a boss). */
     private static @Nullable DangerClass dangerOf(GelVat vat, ServerLevel level) {
         Entity mob = vat.rollEntity(level);
@@ -120,8 +128,10 @@ public final class MobRolls {
         }
         // Gain's bonus rolls are loot rolls, not kills: they give no experience.
         kills = pass.gainRolls(kills, vat.gain());
+        int catalyst = pass.catalystPercent(vat.slots(), GelVat.CATALYST);
+        boolean opened = catalyst > 0 && tiers.opensWithCatalyst();
         LootTable table = tiers.table(level, pass.playerKillDrops ? vat.playerKillPercent() : 0,
-                pass.lucky(vat.traits()));
+                pass.lucky(vat.traits()), catalyst);
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
@@ -130,6 +140,10 @@ public final class MobRolls {
         int first = loot.size();
         for (int kill = 0; kill < kills; kill++) {
             table.getRandomItems(params, pass.collect);
+        }
+        if (opened) {
+            // A catalyst lasts so many successful cycles that it opened drops in, however many kills they had.
+            pass.wearCatalyst(vat.slots(), GelVat.CATALYST);
         }
         VirtualKills.Mode virtualKills = pass.virtualKills;
         if (virtualKills == VirtualKills.Mode.EVERY_ROLL

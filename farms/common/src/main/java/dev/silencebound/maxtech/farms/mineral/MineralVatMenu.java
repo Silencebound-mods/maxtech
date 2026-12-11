@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.mineral;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.BoosterNote;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
@@ -42,6 +45,8 @@ public final class MineralVatMenu {
     public static final String TITLE_KEY = "container.maxtech_farms.mineral_vat";
 
     private static final int SLOT_COLUMN = MineralVatBlockEntity.UPGRADES * Layout.SLOT;
+    /** Half the slot column, minus the gap: the culture slot and the booster slots side by side. */
+    private static final int HALF_COLUMN = (SLOT_COLUMN - Layout.GAP) / 2;
     private static final int FILTER_COLUMNS = 4;
     private static final int INFO_WIDTH = 136;
     /** The culture, upgrade and filter columns together: two slot columns and the gap between them. */
@@ -56,6 +61,10 @@ public final class MineralVatMenu {
 
     public final MenuSlots specimen;
     public final MenuSlots upgrades;
+    /** The catalyst and climate card slots. */
+    public final MenuSlots boosters;
+    /** What the catalyst unlocks: a mineral's output has nothing it opens. */
+    public final EnumValue<BoosterNote> boosterNote;
     public final SlotNotes<VatCardNote> cardNotes;
     public final FilterValue filter;
     public final EnumValue<MineralVatStatus> status;
@@ -83,7 +92,10 @@ public final class MineralVatMenu {
         definition = Menus.define(MaxtechFarms.MOD_ID, name, MineralVatBlockEntity.class, m -> {
             MenuItems<MineralVatBlockEntity> items = m.items(MineralVatBlockEntity::slots, MineralVatBlockEntity.SHAPE);
             h.specimen = m.slots(items, MineralVatBlockEntity.SPECIMEN, MineralVatBlockEntity.SPECIMEN + 1);
-            h.upgrades = m.slots(items, MineralVatBlockEntity.UPGRADE_FIRST, MineralVatBlockEntity.SIZE);
+            h.upgrades = m.slots(items, MineralVatBlockEntity.UPGRADE_FIRST, MineralVatBlockEntity.CATALYST);
+            h.boosters = m.slots(items, MineralVatBlockEntity.CATALYST, MineralVatBlockEntity.SIZE);
+            h.boosterNote = m.enumValue(BoosterNote.class, vat -> BoosterNote
+                    .of(CatalystItem.tierOf(vat.slots().stack(MineralVatBlockEntity.CATALYST)), false));
             h.cardNotes = m.slotNotes(h.upgrades, VatCardNote.class,
                     (vat, slot) -> VatCardNote.of(vat.lockedCards(), slot - MineralVatBlockEntity.UPGRADE_FIRST));
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, MineralVatBlockEntity::filter,
@@ -111,25 +123,26 @@ public final class MineralVatMenu {
             h.label = m.labelTab(MachineTabs.LABEL_ORDER, MineralVatBlockEntity::label,
                     MineralVatBlockEntity::setLabel);
             m.guideTab(MachineTabs.GUIDE_ORDER, MachineTabs.GUIDE, MachineTabs.guidePage("mineral_vat"));
-            m.shiftClick(h.specimen, h.upgrades);
+            m.shiftClick(h.specimen, h.upgrades, h.boosters);
             m.validWhile(MineralVatMenu::stillValid);
             m.theme(HubMenu.THEME);
             m.title(TITLE_KEY);
             m.layout(
                     Layout.column(
                             Layout.row(
-                                    Layout.column(Layout.SMALL_GAP,
-                                            Layout.row(
-                                                    Layout.column(Layout.SMALL_GAP,
-                                                            Layout.label(CULTURE_KEY, SLOT_COLUMN),
-                                                            Layout.slots(h.specimen, 1, 1),
-                                                            Layout.label(VatMenu.UPGRADES_KEY, SLOT_COLUMN),
-                                                            Layout.slots(h.upgrades, MineralVatBlockEntity.UPGRADES,
-                                                                    1)),
-                                                    Layout.column(Layout.SMALL_GAP,
-                                                            Layout.label(VatMenu.FILTER_KEY,
-                                                                    FILTER_COLUMNS * Layout.SLOT),
-                                                            Layout.filter(h.filter, FILTER_COLUMNS))),
+                                    Layout.column(Layout.SMALL_GAP, Layout.row(
+                                            Layout.column(Layout.SMALL_GAP,
+                                                    Layout.row(
+                                                            Layout.column(Layout.SMALL_GAP, Layout.label(CULTURE_KEY,
+                                                                    HALF_COLUMN), Layout.slots(h.specimen, 1, 1)),
+                                                            Layout.column(Layout.SMALL_GAP,
+                                                                    Layout.label(BoosterNote.SLOTS_KEY, HALF_COLUMN),
+                                                                    Layout.slots(h.boosters, Boosters.COUNT, 1))),
+                                                    Layout.label(VatMenu.UPGRADES_KEY, SLOT_COLUMN),
+                                                    Layout.slots(h.upgrades, MineralVatBlockEntity.UPGRADES, 1)),
+                                            Layout.column(Layout.SMALL_GAP,
+                                                    Layout.label(VatMenu.FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
+                                                    Layout.filter(h.filter, FILTER_COLUMNS))),
                                             Layout.status(h.mineral, LEFT_WIDTH), Layout.status(h.medium, LEFT_WIDTH),
                                             Layout.status(h.tank, LEFT_WIDTH)),
                                     Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
@@ -139,13 +152,16 @@ public final class MineralVatMenu {
                                             Layout.value(h.chance, VatMenu.CHANCE_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.cycle, VatMenu.CYCLE_KEY, INFO_WIDTH, h.culturing),
                                             Layout.value(h.nutrient, VatMenu.NUTRIENT_KEY, INFO_WIDTH, h.culturing),
-                                            Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode)),
+                                            Layout.value(h.mu, VatMenu.MU_KEY, INFO_WIDTH, h.culturing), rateNode,
+                                            Layout.status(h.boosterNote, INFO_WIDTH))),
                             Layout.column(Layout.SMALL_GAP,
                                     Layout.label(VatMenu.INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
                                     Layout.playerInventory())));
         });
         specimen = h.specimen;
         upgrades = h.upgrades;
+        boosters = h.boosters;
+        boosterNote = h.boosterNote;
         cardNotes = h.cardNotes;
         filter = h.filter;
         status = h.status;
@@ -222,6 +238,8 @@ public final class MineralVatMenu {
     private static final class Handles {
         MenuSlots specimen;
         MenuSlots upgrades;
+        MenuSlots boosters;
+        EnumValue<BoosterNote> boosterNote;
         SlotNotes<VatCardNote> cardNotes;
         FilterValue filter;
         EnumValue<MineralVatStatus> status;

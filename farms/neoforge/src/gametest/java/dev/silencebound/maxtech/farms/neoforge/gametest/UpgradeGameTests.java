@@ -231,7 +231,7 @@ public final class UpgradeGameTests {
         int speed = vat.speedPercent();
         int kills = vat.kills();
         GelVat loaded = RollGameTests.reload(helper, vat);
-        for (int slot = first; slot < GelVat.SIZE; slot++) {
+        for (int slot = first; slot < GelVat.CATALYST; slot++) {
             helper.assertTrue(ItemStack.matches(loaded.slots().stack(slot), vat.slots().stack(slot)),
                     "slot " + slot + " after the load");
         }

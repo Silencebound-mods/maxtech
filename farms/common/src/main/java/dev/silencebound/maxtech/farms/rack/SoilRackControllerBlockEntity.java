@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.machine.MachineDisplay;
 import dev.silencebound.maxtech.farms.research.FarmsGates;
 import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.farms.vat.VatUpgrades;
+import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.upgrade.UpgradeSlots;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -49,9 +50,13 @@ public final class SoilRackControllerBlockEntity extends RackController<SoilTray
     /** The upgrade slots: speed and batch cards. */
     public static final UpgradeSlots.Spec UPGRADE_SLOTS = UpgradeSlots.spec(UPGRADES).accept(VatUpgrades.SPEED)
             .accept(VatUpgrades.BATCH).reloadsWith(FarmsServerConfig::generation).build();
-    /** The slots' shape. */
-    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(UPGRADES).input(0, UPGRADES, UPGRADE_SLOTS::accepts)
-            .limit(0, UPGRADES, 1);
+    /** The catalyst slot, the first booster slot ({@link Boosters}) the rack's plots share. */
+    public static final int CATALYST = UPGRADES;
+    /** All slots. */
+    public static final int SIZE = CATALYST + Boosters.COUNT;
+    /** The slots' shape: upgrades, boosters. */
+    public static final ItemSlots.Builder SHAPE = Boosters
+            .shape(ItemSlots.builder(SIZE).input(0, UPGRADES, UPGRADE_SLOTS::accepts).limit(0, UPGRADES, 1), CATALYST);
     /** The Crops tab's gates. */
     private static final RackGates GATES = new RackGates(FarmsGates.CROP_RATE_BOOST, FarmsGates.CROP_RATE_AUTO,
             FarmsGates.CROP_ENRICHED, FarmsGates.CROP_ADVANCED, FarmsGates::ofCropCard);

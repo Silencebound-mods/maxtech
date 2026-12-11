@@ -1,0 +1,24 @@
+{
+  "type": "maxtech_farms:bio_forge",
+  "duration": 200,
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "maxtech_farms:catalyst_ii"
+      }
+    },
+    {
+      "ingredient": {
+        "type": "maxtech_farms:material",
+        "tag": "c:ingots/verdant_steel"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_farms:catalyst_iii"
+      }
+    }
+  ]
+}
