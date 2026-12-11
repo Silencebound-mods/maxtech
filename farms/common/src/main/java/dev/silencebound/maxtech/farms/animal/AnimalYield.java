@@ -22,6 +22,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -150,8 +152,17 @@ public final class AnimalYield {
      */
     public static boolean roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
             RandomSource random, double lucky, int catalystPercent, Cycle out) {
+        return roll(level, animal, cards, containers, random, lucky, catalystPercent, null, out);
+    }
+
+    /**
+     * {@link #roll(ServerLevel, Entity, Set, Containers, RandomSource, double, int, Cycle)} with the loot's biome
+     * conditions seeing {@code climate}, a climate card's tag (null for none: they never hold).
+     */
+    public static boolean roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
+            RandomSource random, double lucky, int catalystPercent, @Nullable TagKey<Biome> climate, Cycle out) {
         out.clear();
-        boolean opened = rollLoot(level, animal, lucky, catalystPercent, out);
+        boolean opened = rollLoot(level, animal, lucky, catalystPercent, climate, out);
         rollProducts(animal, cards, containers, random, out);
         return opened;
     }
@@ -178,6 +189,15 @@ public final class AnimalYield {
      * returns whether the catalyst opened anything in the table.
      */
     public static boolean rollLoot(ServerLevel level, Entity animal, double lucky, int catalystPercent, Cycle out) {
+        return rollLoot(level, animal, lucky, catalystPercent, null, out);
+    }
+
+    /**
+     * {@link #rollLoot(ServerLevel, Entity, double, int, Cycle)} with the loot's biome conditions seeing
+     * {@code climate} (null for none).
+     */
+    public static boolean rollLoot(ServerLevel level, Entity animal, double lucky, int catalystPercent,
+            @Nullable TagKey<Biome> climate, Cycle out) {
         if (!(animal instanceof LivingEntity living)) {
             return false;
         }
@@ -189,7 +209,7 @@ public final class AnimalYield {
                 .create(LootContextParamSets.ENTITY);
         ObjectArrayList<ItemStack> loot = out.loot;
         int first = loot.size();
-        tiers.table(level, 0, lucky, catalystPercent).getRandomItems(params, out.collect);
+        tiers.table(level, 0, lucky, catalystPercent, climate).getRandomItems(params, out.collect);
         // Loot functions can leave a stack at 0 (a cow's leather); it is nothing.
         int kept = first;
         for (int i = first; i < loot.size(); i++) {

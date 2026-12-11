@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS, BREEDING;
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER, RESEARCH, MINERALS, CROPS, ANIMALS, BREEDING, BOOSTERS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -43,6 +43,7 @@ public enum ShowcaseStation {
             case CROPS -> "Crops research";
             case ANIMALS -> "Animals";
             case BREEDING -> "Breeding";
+            case BOOSTERS -> "Boosters";
         };
     }
 
@@ -52,7 +53,7 @@ public enum ShowcaseStation {
             case LAB -> List.of("Hub, tubes, port,", "mixer, canisters;", "try the flesh");
             case MEDIA -> List.of("Three media, one", "vat above basic", "is paused");
             case UPGRADES -> List.of("Cards side by", "side; rate modes", "in the back row");
-            case DROPS -> List.of("Skulls need the", "player-kill card;", "creeper: FM7");
+            case DROPS -> List.of("Skulls need the", "player-kill card;", "creeper: Boosters");
             case XP -> List.of("Hub holds kill XP;", "sneak + use", "takes it");
             case SAMPLER -> List.of("Tablet, vials and", "upgrades in the", "chest; scan mobs");
             case RESEARCH -> List.of("Open the bench:", "Research tab; the", "mode is untouched");
@@ -60,6 +61,7 @@ public enum ShowcaseStation {
             case CROPS -> List.of("Rack plots earn", "Crops points;", "bench: Crops");
             case ANIMALS -> List.of("Stalls earn Animals", "points; bench:", "Animals");
             case BREEDING -> List.of("Gene Bridges", "between two vats;", "click for status");
+            case BOOSTERS -> List.of("Catalysts open", "creeper discs;", "cards: biomes");
         };
     }
 
@@ -73,7 +75,7 @@ public enum ShowcaseStation {
             case UPGRADES -> "Gel vats with no card, speed, batch and player-kill cards and stacked cards side by"
                     + " side, and three vats on the rate modes Normal, Boost and Auto.";
             case DROPS -> "A wither skeleton vat without and one with the player-kill card (skulls drop only with it)"
-                    + " and a creeper vat whose conditional drops stay blocked until FM7.";
+                    + " and a creeper vat whose conditional drops need a catalyst (see the Boosters station).";
             case XP -> "A lab hub filled with experience and a cow vat; limits.xpDrops decides whether the vat adds"
                     + " to it, and a sign says which. Sneak and use the hub to take the experience.";
             case SAMPLER -> "A chest with the sampler tablet (full and empty), vials and every upgrade, a lab hub"
@@ -101,6 +103,10 @@ public enum ShowcaseStation {
                         + " its output slot (an empty hand takes it out), a second bridge between a phosphorite and a"
                         + " cinderite vat that refuses them, and a chest with a gel bucket and a gel canister (sneak-use"
                         + " puts the canister into a bridge's canister slot).";
+            case BOOSTERS -> "Creeper vats without a catalyst, with catalyst I (a quarter of the discs) and with"
+                    + " catalyst III (every disc), a creeper vat with a desert climate card (vanilla mob loot has no"
+                    + " biome conditions, so it opens nothing there), and a chest of blank and recorded climate cards"
+                    + " and catalysts. Use a blank card to record the biome you stand in.";
         };
     }
 

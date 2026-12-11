@@ -131,7 +131,7 @@ public final class MobRolls {
         int catalyst = pass.catalystPercent(vat.slots(), GelVat.CATALYST);
         boolean opened = catalyst > 0 && tiers.opensWithCatalyst();
         LootTable table = tiers.table(level, pass.playerKillDrops ? vat.playerKillPercent() : 0,
-                pass.lucky(vat.traits()), catalyst);
+                pass.lucky(vat.traits()), catalyst, vat.climate());
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())

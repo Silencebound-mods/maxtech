@@ -33,7 +33,7 @@ enum ShowcaseLabel {
 
     DROPS_HUB("Lab hub", "Open it: the", "output shows", "the drops"), DROPS_PLAIN("Wither skel.", "No card:",
             "skulls never", "drop here"), DROPS_CARD("Wither skel.", "With the card:", "skulls can",
-                    "drop"), DROPS_CREEPER("Creeper", "Plain drops", "only; discs", "wait for FM7"),
+                    "drop"), DROPS_CREEPER("Creeper", "Plain drops", "only; discs", "need a catalyst"),
 
     XP_HUB("Lab hub", "Holds kill XP", "Sneak + use", "takes it"), XP_VAT("Cow vat", "Kills give XP", "only if config",
             "xpDrops is on"), XP_ON("limits.xpDrops", "is ON: the vat", "fills the hub",
@@ -74,7 +74,24 @@ enum ShowcaseLabel {
                                                                     "it; parents pause"), BREEDING_REFUSED(
                                                                             "Gene Bridge", "Different", "minerals:",
                                                                             "refused"), BREEDING_CHEST("Chest",
-                                                                                    "Gel bucket", "and canister");
+                                                                                    "Gel bucket",
+                                                                                    "and canister"), BOOSTERS_NONE(
+                                                                                            "Creeper", "No catalyst:",
+                                                                                            "no discs"), BOOSTERS_I(
+                                                                                                    "Creeper",
+                                                                                                    "Catalyst I:",
+                                                                                                    "a quarter",
+                                                                                                    "of the discs"), BOOSTERS_III(
+                                                                                                            "Creeper",
+                                                                                                            "Catalyst III:",
+                                                                                                            "every disc"), BOOSTERS_CLIMATE(
+                                                                                                                    "Creeper",
+                                                                                                                    "Desert card:",
+                                                                                                                    "biome drops",
+                                                                                                                    "(none here)"), BOOSTERS_CHEST(
+                                                                                                                            "Chest",
+                                                                                                                            "Climate cards",
+                                                                                                                            "and catalysts");
 
     private final List<String> lines;
 

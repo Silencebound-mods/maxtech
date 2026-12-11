@@ -52,6 +52,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import org.jetbrains.annotations.VisibleForTesting;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -673,6 +675,16 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
 
     /** Slot {@code slot} changed (any slot, upgrades included); for the kind's own slots. Nothing by default. */
     protected void otherSlotChanged(int slot) {
+    }
+
+    /** The climate card slot all plots share ({@link Boosters}). */
+    public int climateSlot() {
+        return boosterFirst + Boosters.CLIMATE;
+    }
+
+    /** The biome tag the controller's climate card records, for every plot; null without one. */
+    public @Nullable TagKey<Biome> climate() {
+        return Boosters.climate(slots, climateSlot());
     }
 
     /** The catalyst slot all plots share ({@link Boosters}). */

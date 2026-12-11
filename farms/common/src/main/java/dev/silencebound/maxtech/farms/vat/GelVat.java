@@ -63,6 +63,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -622,6 +624,11 @@ public final class GelVat implements Owned, LabSpecimen, BreedingParent {
         if (current != null && current.isLoaded(at)) {
             current.blockEntityChanged(at);
         }
+    }
+
+    /** The biome tag the vat's climate card records, null without one ({@link Boosters#climate}). */
+    public @Nullable TagKey<Biome> climate() {
+        return Boosters.climate(slots, CLIMATE);
     }
 
     /** The tier of the catalyst in the vat's catalyst slot, 0 for none. */
