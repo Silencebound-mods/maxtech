@@ -17,7 +17,8 @@ import net.minecraft.world.item.ItemStack;
  * cycle that succeeds rolls the culture's table once per roll of its batch cards (scaled by
  * {@code limits.yieldMultiplier}); each output adds up its hits into one stack, and the drop filter discards what it
  * does not pass; an output whose unlock the owner's team has not researched is skipped. A crystal seed rolls the
- * crystal table of the hub's tier the same way. Server thread only.
+ * crystal table of the hub's tier the same way. Gain adds bonus rolls ({@link LabPass#gainRolls}) and Lucky raises the
+ * chances under 10 % ({@link CycleNumbers#luckyChance}). Server thread only.
  */
 final class MineralRolls {
     private MineralRolls() {
@@ -69,10 +70,11 @@ final class MineralRolls {
             return;
         }
         RandomSource random = pass.random();
-        int rolls = CycleNumbers.scaledKills(vat.kills(), pass.baseYield(), random);
+        int rolls = pass.gainRolls(CycleNumbers.scaledKills(vat.kills(), pass.baseYield(), random), vat.gain());
         if (rolls <= 0) {
             return;
         }
+        double lucky = pass.lucky(vat.traits());
         List<MineralOutput> outputs = culture.outputs();
         boolean keepAll = vat.keepsEveryDrop();
         // A seed's crystal table is not the culture the gates were picked for, and has no gated outputs.
@@ -85,8 +87,9 @@ final class MineralRolls {
             }
             int count = 0;
             int spread = output.max() - output.min() + 1;
+            int chance = CycleNumbers.luckyChance(output.chance(), lucky);
             for (int roll = 0; roll < rolls; roll++) {
-                if (output.chance() < SuccessCurve.CERTAIN && random.nextInt(SuccessCurve.CERTAIN) >= output.chance()) {
+                if (chance < SuccessCurve.CERTAIN && random.nextInt(SuccessCurve.CERTAIN) >= chance) {
                     continue;
                 }
                 count += spread > 1 ? output.min() + random.nextInt(spread) : output.min();

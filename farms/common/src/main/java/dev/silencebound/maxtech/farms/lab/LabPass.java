@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.research.CultureCredit;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.function.Consumer;
 import net.minecraft.server.level.ServerLevel;
@@ -34,6 +35,15 @@ public final class LabPass {
     long muPerKill;
     int boostNutrient;
     int strengthAtTen;
+    /** The trait config, read once per pass. */
+    int gainAtTen;
+    double luckyMultiplier = 1.0;
+    int frugalEvery;
+    int hardySpeed = 100;
+    /** The nutrient in the hub's tank and its tier as the pass found them; null without a medium. */
+    long nutrientLeft;
+    @Nullable
+    MediumTier hubMedium;
     /** The hub's medium tier and the highest danger class it allows; null without a medium. */
     @Nullable
     MediumTier medium;
@@ -114,6 +124,25 @@ public final class LabPass {
     public int chanceAt(int stability) {
         SuccessCurve current = curve;
         return current == null ? -1 : current.chance(stability, DangerClass.I, 0, maxPercent);
+    }
+
+    /**
+     * The rolls of a successful cycle of a specimen with {@code gain}, with Gain's bonus rolls added: each of
+     * {@code rolls} rolls once more at the Gain chance ({@code traits.gainPercentAt10}).
+     */
+    public int gainRolls(int rolls, int gain) {
+        return CycleNumbers.gainRolls(rolls, CycleNumbers.gainChance(gain, gainAtTen), random);
+    }
+
+    /** What a specimen with {@code traits} (a {@link SpecimenTrait} mask) multiplies its rare drop chances by. */
+    public double lucky(int traits) {
+        return (traits & SpecimenTrait.LUCKY.bit()) != 0 ? luckyMultiplier : 1.0;
+    }
+
+    /** Sets the medium the specimens see; the hub's, or the one a Hardy specimen ran on last while it runs dry. */
+    void useMedium(@Nullable MediumTier tier) {
+        medium = tier;
+        maxClass = ClassGate.maxClass(tier);
     }
 
     /** Counts {@code count} items a specimen's drop filter discarded. */

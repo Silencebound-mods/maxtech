@@ -30,7 +30,9 @@ public enum MineralVatStatus implements MenuStatus {
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED("paused", Tone.WARN),
     /** None of the above. */
-    RUNNING("running", Tone.OK);
+    RUNNING("running", Tone.OK),
+    /** A Hardy specimen that ran on medium before keeps culturing on MU alone while the hub's tank is empty. */
+    RUNNING_DRY("running_dry", Tone.OK);
 
     private final String key;
     private final Tone tone;
@@ -63,8 +65,13 @@ public enum MineralVatStatus implements MenuStatus {
             return NEEDS_RESEARCH;
         }
         MediumTier medium = hub.storage().mediumTier().orElse(null);
+        boolean dry = false;
         if (medium == null || hub.storage().tank().amount() <= 0) {
-            return NO_MEDIUM;
+            medium = vat.hardyMedium();
+            if (medium == null) {
+                return NO_MEDIUM;
+            }
+            dry = true;
         }
         MineralCulture culture = vat.culture(medium);
         if (culture == null) {
@@ -77,7 +84,12 @@ public enum MineralVatStatus implements MenuStatus {
         if (vat.bridgeHold().held()) {
             return BREEDING;
         }
-        return lab.rolls().isPaused() ? PAUSED : RUNNING;
+        return lab.rolls().isPaused() ? PAUSED : dry ? RUNNING_DRY : RUNNING;
+    }
+
+    /** Whether the vat is cycling: {@link #RUNNING} or {@link #RUNNING_DRY}. */
+    public boolean isRunning() {
+        return this == RUNNING || this == RUNNING_DRY;
     }
 
     @Override

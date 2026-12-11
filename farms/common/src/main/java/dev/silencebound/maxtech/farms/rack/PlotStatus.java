@@ -30,7 +30,9 @@ public enum PlotStatus implements RackStatus {
     /** The hub's output is full: the lab rolls nothing until something is taken out. */
     PAUSED(Tone.WARN),
     /** None of the above. */
-    RUNNING(Tone.OK);
+    RUNNING(Tone.OK),
+    /** A Hardy specimen that ran on medium before keeps running on MU alone while the hub's tank is empty. */
+    RUNNING_DRY(Tone.OK);
 
     private final String key = "gui.maxtech_farms.soil_tray.status." + name().toLowerCase(Locale.ROOT);
     private final Tone tone;
@@ -65,18 +67,23 @@ public enum PlotStatus implements RackStatus {
             return NEEDS_RESEARCH;
         }
         MediumTier medium = hub.storage().mediumTier().orElse(null);
+        boolean dry = false;
         if (medium == null || hub.storage().tank().amount() <= 0) {
-            return NO_MEDIUM;
+            medium = tray.hardyMedium();
+            if (medium == null) {
+                return NO_MEDIUM;
+            }
+            dry = true;
         }
         if (medium.compareTo(needs) < 0) {
             return needs == MediumTier.ADVANCED ? NEEDS_ADVANCED : NEEDS_ENRICHED;
         }
-        return lab.rolls().isPaused() ? PAUSED : RUNNING;
+        return lab.rolls().isPaused() ? PAUSED : dry ? RUNNING_DRY : RUNNING;
     }
 
     @Override
     public boolean isRunning() {
-        return this == RUNNING;
+        return this == RUNNING || this == RUNNING_DRY;
     }
 
     @Override

@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.harvest;
 
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
+import dev.silencebound.maxtech.farms.lab.DropTiers;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
@@ -71,6 +73,9 @@ public final class Harvest {
     /** A crop's loot parameters by plot position, for {@link #paramsLevel}; cleared when it grows past a cap. */
     private final Long2ObjectOpenHashMap<LootParams> params = new Long2ObjectOpenHashMap<>();
     private @Nullable ServerLevel paramsLevel;
+    /** A crop's loot table as a Lucky specimen rolls it, made on first use for {@link #luckyMultiplier}. */
+    private @Nullable LootTable luckyLoot;
+    private double luckyMultiplier = Double.NaN;
 
     private Harvest(ResourceLocation plant, Source source, @Nullable Reason reason, @Nullable HarvestTable table,
             @Nullable BlockState lootState, @Nullable LootTable lootTable, ItemStack[][] samples) {
@@ -154,9 +159,17 @@ public final class Harvest {
      * harvest yields nothing.
      */
     public void roll(ServerLevel level, BlockPos at, RandomSource random, Consumer<ItemStack> out) {
+        roll(level, at, random, 1.0, out);
+    }
+
+    /**
+     * {@link #roll(ServerLevel, BlockPos, RandomSource, Consumer)} for a Lucky specimen: a table's drops and a crop's
+     * loot chances under 10 % at {@code lucky} times (1 for none); a tree's pre-rolled yields stay as they are.
+     */
+    public void roll(ServerLevel level, BlockPos at, RandomSource random, double lucky, Consumer<ItemStack> out) {
         switch (source) {
-            case TABLE -> rollTable(random, out);
-            case CROP_LOOT -> rollCrop(level, at, random, out);
+            case TABLE -> rollTable(random, lucky, out);
+            case CROP_LOOT -> rollCrop(level, at, random, lucky, out);
             case TREE -> {
                 if (samples.length > 0) {
                     ItemStack[] sample = samples[samples.length == 1 ? 0 : random.nextInt(samples.length)];
@@ -170,7 +183,7 @@ public final class Harvest {
         }
     }
 
-    private void rollTable(RandomSource random, Consumer<ItemStack> out) {
+    private void rollTable(RandomSource random, double lucky, Consumer<ItemStack> out) {
         HarvestTable held = table;
         @Nullable
         Item[] items = tableItems;
@@ -181,8 +194,8 @@ public final class Harvest {
         for (int i = 0; i < items.length; i++) {
             Item item = items[i];
             HarvestDrop drop = drops.get(i);
-            if (item == null || (drop.chance() < SuccessCurve.CERTAIN
-                    && random.nextInt(SuccessCurve.CERTAIN) >= drop.chance())) {
+            int chance = CycleNumbers.luckyChance(drop.chance(), lucky);
+            if (item == null || (chance < SuccessCurve.CERTAIN && random.nextInt(SuccessCurve.CERTAIN) >= chance)) {
                 continue;
             }
             int spread = drop.max() - drop.min() + 1;
@@ -204,9 +217,9 @@ public final class Harvest {
 
     // The level is compared by identity: the parameters hold it.
     @SuppressWarnings("ReferenceEquality")
-    private void rollCrop(ServerLevel level, BlockPos at, RandomSource random, Consumer<ItemStack> out) {
+    private void rollCrop(ServerLevel level, BlockPos at, RandomSource random, double lucky, Consumer<ItemStack> out) {
         BlockState state = lootState;
-        LootTable loot = lootTable;
+        LootTable loot = lucky == 1.0 ? lootTable : luckyLoot(level, lucky);
         if (state == null || loot == null) {
             return;
         }
@@ -224,6 +237,21 @@ public final class Harvest {
                 out.accept(stack);
             }
         }
+    }
+
+    /** The crop's loot table with its rare chances at {@code lucky} times, kept until the multiplier changes. */
+    private @Nullable LootTable luckyLoot(ServerLevel level, double lucky) {
+        LootTable loot = lootTable;
+        if (loot == null) {
+            return null;
+        }
+        LootTable made = luckyLoot;
+        if (made == null || lucky != luckyMultiplier) {
+            made = DropTiers.lucky(level, loot, lucky);
+            luckyLoot = made;
+            luckyMultiplier = lucky;
+        }
+        return made;
     }
 
     /** Loot parameters for {@code state} broken by hand at {@code at}, without a player. */

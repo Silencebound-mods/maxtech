@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A specimen block a lab takes beside its tubes and rolls in its one batched pass ({@link LabRolls}): the gel vat and
@@ -104,6 +107,21 @@ public interface LabSpecimen {
 
     /**
      * A paid cycle succeeded: rolls its output into the pass ({@link LabPass#drop}) and credits its owner's research.
+     * The output follows the specimen's Gain ({@link LabPass#gainRolls}) and Lucky ({@link LabPass#lucky}).
      */
     void succeed(LabPass pass);
+
+    /** The specimen's traits as a mask of {@link dev.silencebound.maxtech.farms.specimen.SpecimenTrait#bit()}s. */
+    int traits();
+
+    /** What the block remembers for Frugal and Hardy, saved with it. */
+    TraitRuns traitRuns();
+
+    /**
+     * The medium tier a Hardy specimen in this block runs dry at when the hub's tank is empty, or null for a specimen
+     * that is not Hardy or a block that never ran on medium (it waits).
+     */
+    default @Nullable MediumTier hardyMedium() {
+        return (traits() & SpecimenTrait.HARDY.bit()) != 0 ? traitRuns().lastMedium() : null;
+    }
 }

@@ -191,6 +191,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.breeding", "Paused: a Gene Bridge breeds from it");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
         add("gui.maxtech_farms.gel_vat.status.running", "Culturing");
+        add("gui.maxtech_farms.gel_vat.status.running_dry", "Running dry (Hardy)");
         add("gui.maxtech_farms.gel_vat.status.redstone_off", "Off by redstone");
         add(MachineTabs.HOLOGRAM_TAB_KEY, "Hologram");
         add(MachineTabs.HOLOGRAM_HEADER_KEY, "Shown in the world");
@@ -479,6 +480,18 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.traits.strengthPercentAt10", "Strength 10: cost (%)");
         add("maxtech_farms.configuration.traits.strengthPercentAt10.tooltip",
                 "Nutrient and MU per cycle of a specimen with Strength 10, in percent of the base; linear from 100 at Strength 1.");
+        add("maxtech_farms.configuration.traits.gainPercentAt10", "Gain 10: bonus roll chance (%)");
+        add("maxtech_farms.configuration.traits.gainPercentAt10.tooltip",
+                "Chance in percent that each roll of a successful cycle of a specimen with Gain 10 rolls once more; linear from 0 at Gain 1.");
+        add("maxtech_farms.configuration.traits.luckyMultiplier", "Lucky: rare drop multiplier");
+        add("maxtech_farms.configuration.traits.luckyMultiplier.tooltip",
+                "Lucky specimens roll drops whose chance is under 10 percent at this many times the chance.");
+        add("maxtech_farms.configuration.traits.frugalEvery", "Frugal: free cycle every");
+        add("maxtech_farms.configuration.traits.frugalEvery.tooltip",
+                "One cycle in this many of a Frugal specimen uses no nutrient.");
+        add("maxtech_farms.configuration.traits.hardySpeedPercent", "Hardy: dry speed (%)");
+        add("maxtech_farms.configuration.traits.hardySpeedPercent.tooltip",
+                "Speed in percent of a Hardy specimen's cycles while the hub's tank cannot pay its nutrient; such a cycle takes MU only.");
         add("gui.maxtech_farms.gel_vat.rate", "Rate: %s");
         add("gui.maxtech_farms.gel_vat.rate.normal", "Normal");
         add("gui.maxtech_farms.gel_vat.rate.normal.hint", "Standard speed and nutrient per cycle");

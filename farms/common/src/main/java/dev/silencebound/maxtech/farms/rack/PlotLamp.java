@@ -27,7 +27,7 @@ public enum PlotLamp implements StringRepresentable {
     public static PlotLamp of(PlotStatus status) {
         return switch (status) {
             case EMPTY -> OFF;
-            case RUNNING -> RUN;
+            case RUNNING, RUNNING_DRY -> RUN;
             case PAUSED -> FULL;
             default -> IDLE;
         };

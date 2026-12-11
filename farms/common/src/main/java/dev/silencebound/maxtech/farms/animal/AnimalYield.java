@@ -131,16 +131,25 @@ public final class AnimalYield {
      */
     public static void roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
             RandomSource random, Cycle out) {
+        roll(level, animal, cards, containers, random, 1.0, out);
+    }
+
+    /**
+     * {@link #roll(ServerLevel, Entity, Set, Containers, RandomSource, Cycle)} for a specimen whose rare loot chances
+     * are {@code lucky} times as high (a Lucky specimen's {@code traits.luckyMultiplier}, 1 for none).
+     */
+    public static void roll(ServerLevel level, Entity animal, Set<Item> cards, Containers containers,
+            RandomSource random, double lucky, Cycle out) {
         out.clear();
-        rollLoot(level, animal, out);
+        rollLoot(level, animal, lucky, out);
         rollProducts(animal, cards, containers, random, out);
     }
 
     /**
-     * Adds one roll of {@code animal}'s loot table to {@code out}'s loot, as a gel vat rolls a mob's; a missing table
-     * rolls nothing.
+     * Adds one roll of {@code animal}'s loot table to {@code out}'s loot, as a gel vat rolls a mob's, its chances under
+     * 10 % at {@code lucky} times (1 for a specimen that is not Lucky); a missing table rolls nothing.
      */
-    public static void rollLoot(ServerLevel level, Entity animal, Cycle out) {
+    public static void rollLoot(ServerLevel level, Entity animal, double lucky, Cycle out) {
         if (!(animal instanceof LivingEntity living)) {
             return;
         }
@@ -152,7 +161,7 @@ public final class AnimalYield {
                 .create(LootContextParamSets.ENTITY);
         ObjectArrayList<ItemStack> loot = out.loot;
         int first = loot.size();
-        tiers.table(level, 0).getRandomItems(params, out.collect);
+        tiers.table(level, 0, lucky).getRandomItems(params, out.collect);
         // Loot functions can leave a stack at 0 (a cow's leather); it is nothing.
         int kept = first;
         for (int i = first; i < loot.size(); i++) {

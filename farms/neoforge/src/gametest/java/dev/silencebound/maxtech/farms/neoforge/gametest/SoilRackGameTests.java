@@ -895,7 +895,7 @@ public final class SoilRackGameTests {
     }
 
     /** Saves the tray and loads it again as its chunk would; returns the new block entity. */
-    private static SoilTrayBlockEntity reload(GameTestHelper helper, SoilTrayBlockEntity tray) {
+    static SoilTrayBlockEntity reload(GameTestHelper helper, SoilTrayBlockEntity tray) {
         ServerLevel level = helper.getLevel();
         CompoundTag saved = tray.saveWithFullMetadata(level.registryAccess());
         tray.onChunkUnloaded();

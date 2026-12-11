@@ -126,6 +126,7 @@ final class MineralVatData {
                 case BREEDING -> "Paused: a Gene Bridge breeds from it";
                 case PAUSED -> "Paused: hub output full";
                 case RUNNING -> "Culturing";
+                case RUNNING_DRY -> "Running dry (Hardy)";
             });
         }
         for (MineralVatMineral line : MineralVatMineral.values()) {
