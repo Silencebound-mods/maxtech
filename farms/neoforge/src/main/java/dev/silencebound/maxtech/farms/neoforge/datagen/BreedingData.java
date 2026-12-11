@@ -74,28 +74,22 @@ final class BreedingData {
         add.accept("block.maxtech_farms.gene_bridge", "Gene Bridge");
         add.accept(GeneBridgeMenu.TITLE_KEY, "Gene Bridge");
         String gui = "gui.maxtech_farms.gene_bridge.";
-        add.accept(gui + "parent_a", "Parent A");
-        add.accept(gui + "parent_b", "Parent B");
         add.accept(gui + "no_specimen", "No specimen");
         add.accept(gui + "generation", "Gen %s");
         add.accept(gui + "generation_paused", "Gen %s \u00b7 paused");
         add.accept(gui + "growth", "Growth");
         add.accept(gui + "gain", "Gain");
         add.accept(gui + "strength", "Strength");
-        add.accept(gui + "preview", "Offspring preview");
-        add.accept(gui + "offspring", "Gen %s");
-        add.accept(gui + "cap", "Lab cap: gen %s");
-        add.accept(gui + "traits", "Traits (max %s)");
+        add.accept(gui + "offspring", "Offspring \u00b7 Gen %s");
+        add.accept(gui + "cap_up", "Lab cap %s \u00b7 +1 %s %%");
         add.accept(gui + "no_traits", "No traits");
         add.accept(gui + "source.both", "both");
         add.accept(gui + "source.one", "one");
         add.accept(gui + "source.new", "new");
-        add.accept(gui + "up_chance", "+1 chance %s %% each");
-        add.accept(gui + "progress", "Progress");
         add.accept(gui + "gel", "Gel");
         add.accept(gui + "gel_name", "Nucleotide Gel");
         add.accept(gui + "gel_amount", "%s / %s mB \u00b7 %s mB per offspring");
-        add.accept(gui + "canister", "Canister");
+        add.accept(gui + "canister", "Gel canister");
         add.accept(gui + "status_time", "%s \u00b7 %s s left");
         for (BridgeStatus status : BridgeStatus.values()) {
             add.accept(status.translationKey(), switch (status) {

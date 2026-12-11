@@ -45,16 +45,28 @@ public final class GeneBridgeMenu extends AbstractContainerMenu {
     private static final int DATA = 6;
     private static final int PIECE_BITS = 15;
     private static final int PIECE = (1 << PIECE_BITS) - 1;
-    /** Where the slots sit in the panel. */
+    /**
+     * The panel's rows from the top, each placed from the one before so the screen and the slots cannot drift apart:
+     * the status line, the parent cards, their values, their trait chips, a rule, the offspring row with its values
+     * below, the player's inventory and hotbar.
+     */
+    public static final int STATUS_Y = 6;
+    public static final int PARENT_Y = STATUS_Y + 10;
+    public static final int VALUES_Y = PARENT_Y + 20;
+    public static final int VALUE_STEP = 10;
+    public static final int CHIPS_Y = VALUES_Y + 3 * VALUE_STEP;
+    public static final int RULE_Y = CHIPS_Y + 13;
+    public static final int OUTPUT_Y = RULE_Y + 3;
+    public static final int PREVIEW_VALUES_Y = OUTPUT_Y + 21;
+    public static final int INVENTORY_Y = PREVIEW_VALUES_Y + 3 * VALUE_STEP + 3;
+    /** The panel's height: the inventory's three rows, a gap, the hotbar and the bottom pad. */
+    public static final int HEIGHT = INVENTORY_Y + 3 * 18 + 4 + 18 + 7;
     public static final int PARENT_A_X = 8;
     public static final int PARENT_B_X = 130;
-    public static final int PARENT_Y = 47;
     public static final int OUTPUT_X = 8;
-    public static final int OUTPUT_Y = 132;
-    public static final int CANISTER_X = 222;
-    public static final int CANISTER_Y = 186;
+    public static final int CANISTER_X = 224;
+    public static final int CANISTER_Y = INVENTORY_Y - 21;
     public static final int INVENTORY_X = 43;
-    public static final int INVENTORY_Y = 240;
     private static final int PLAYER_SLOTS = 36;
     private static final int BRIDGE_SLOTS = 4;
     /** Ticks between looks at the generation cap, which needs a research lookup. */

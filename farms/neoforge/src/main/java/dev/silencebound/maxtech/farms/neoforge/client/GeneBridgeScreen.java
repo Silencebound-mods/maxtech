@@ -22,20 +22,34 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Gene Bridge's screen, mockup S1 of FM7: two parent cards side by side (the specimen, its generation, the three
- * values as pips and its traits), the offspring preview under them (the generation the lab tier allows, each value with
- * the possible +1 as a dim pip, each trait's chance), progress, the gel tank, and the canister and offspring slots. The
- * preview is worked out here from the parents' specimens and the synced config ({@link BreedingPreview}); the numbers
- * the server alone knows come as the menu's data slots. Client only.
+ * The Gene Bridge's screen, mockup S1 of FM7 in a compact form (it must fit a 427 x 240 window at GUI scale 3): the
+ * status line with the run's progress, two parent cards side by side (the specimen, its generation, the three values as
+ * pips and its traits), under them the offspring slot with the preview (the generation the lab tier allows, each value
+ * with the possible +1 as a dim pip) and the traits' chances, and the gel bar with the canister slot. The preview is
+ * worked out here from the parents' specimens and the synced config ({@link BreedingPreview}); the numbers the server
+ * alone knows come as the menu's data slots. Names too long for their room end in an ellipsis and show whole in a
+ * tooltip. Client only.
  */
 public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMenu> {
     static final int WIDTH = 248;
-    static final int HEIGHT = GeneBridgeMenu.INVENTORY_Y + 3 * 18 + 4 + 18 + 8;
+    static final int HEIGHT = GeneBridgeMenu.HEIGHT;
     private static final int PAD = 8;
     private static final String KEY = "gui.maxtech_farms.gene_bridge.";
-    private static final int CARD_WIDTH = 110;
-    private static final int STATUS_Y = 18;
-    private static final int RULE_Y = 116;
+    private static final int STATUS_Y = GeneBridgeMenu.STATUS_Y;
+    private static final int STATUS_ROOM = WIDTH - 2 * PAD - AccentStatus.SIZE - 3;
+    private static final int BAR_X = 126;
+    private static final int BAR_Y = 8;
+    private static final int BAR_WIDTH = WIDTH - PAD - BAR_X;
+    private static final int BAR_HEIGHT = 5;
+    private static final int NAME_ROOM = 86;
+    private static final int GEN_DY = 10;
+    private static final int VALUES_Y = GeneBridgeMenu.VALUES_Y;
+    private static final int VALUE_STEP = GeneBridgeMenu.VALUE_STEP;
+    private static final int CHIPS_Y = GeneBridgeMenu.CHIPS_Y;
+    private static final int RULE_Y = GeneBridgeMenu.RULE_Y;
+    private static final int PREVIEW_VALUES_Y = GeneBridgeMenu.PREVIEW_VALUES_Y;
+    private static final int LABEL_WIDTH = 40;
+    private static final int PIP_OFFSET = 56;
     private static final int PIP_COUNT = 10;
     private static final int PIP_STEP = 4;
     private static final int PIP_WIDTH = 3;
@@ -44,15 +58,13 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
     private static final int PIP_MAYBE = 0x805FD6B0;
     private static final int PIP_EMPTY = 0xFF2B3036;
     private static final int GHOST_SHADE = 0x88171A1D;
-    private static final int BAR_Y = 211;
-    private static final int GEL_X = 142;
-    private static final int GEL_BAR_X = 164;
-    private static final int GEL_BAR_WIDTH = 76;
-    private static final int PROGRESS_BAR_X = 62;
-    private static final int PROGRESS_BAR_WIDTH = 64;
-    private static final int TRAIT_X = 142;
-    private static final int TRAIT_Y = 143;
-    private static final int TRAIT_STEP = 12;
+    private static final int RIGHT_X = 122;
+    private static final int CHIP_WIDTH = 44;
+    private static final int CHIP_STEP = 11;
+    private static final int GEL_LABEL_X = RIGHT_X;
+    private static final int GEL_BAR_X = 142;
+    private static final int GEL_BAR_WIDTH = 74;
+    private static final int GEL_BAR_Y = GeneBridgeMenu.CANISTER_Y + 7;
     private static final int LUCKY = 0xFF55FF55;
     private static final int FRUGAL = 0xFF55FFFF;
     private static final int HARDY = 0xFFFFAA00;
@@ -60,8 +72,7 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
     public GeneBridgeScreen(GeneBridgeMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
         this.titleLabelY = -100;
-        this.inventoryLabelX = GeneBridgeMenu.INVENTORY_X;
-        this.inventoryLabelY = GeneBridgeMenu.INVENTORY_Y - 11;
+        this.inventoryLabelY = -100;
     }
 
     @Override
@@ -83,20 +94,15 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
         card(graphics, 0, GeneBridgeMenu.PARENT_A_X, first);
         card(graphics, 1, GeneBridgeMenu.PARENT_B_X, second);
         graphics.fill(PAD, RULE_Y, WIDTH - PAD, RULE_Y + 1, Accent.palette().label() & 0x55FFFFFF);
-        label(graphics, Component.translatable(KEY + "preview"), PAD, RULE_Y + 6);
         BreedingPreview preview = preview(first, second);
         if (preview != null) {
             preview(graphics, preview);
         }
-        progress(graphics);
+        gel(graphics);
         ghost(graphics);
-        label(graphics, Component.translatable(KEY + "canister"), GeneBridgeMenu.CANISTER_X - 52,
-                GeneBridgeMenu.CANISTER_Y + 5);
-        TextScale.text(graphics, font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, Accent.palette().label(),
-                false);
     }
 
-    /** The status line: the status, and the time left of a run. */
+    /** The status line, ellipsised to the panel, and the run's progress bar beside it while a run goes on. */
     private void status(GuiGraphicsExtractor graphics) {
         BridgeStatus status = menu.status();
         AccentStatus tone = switch (status.tone()) {
@@ -106,12 +112,20 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
             case OFF -> AccentStatus.OFF;
         };
         AccentStatus.dot(graphics, PAD, AccentStatus.dotY(STATUS_Y, TextScale.lineHeight(font)), tone.colour());
-        Component text = Component.translatable(status.translationKey());
-        if (status == BridgeStatus.RUNNING) {
-            text = Component.translatable(KEY + "status_time", text, secondsLeft());
+        boolean running = status == BridgeStatus.RUNNING;
+        int room = running ? BAR_X - PAD - AccentStatus.SIZE - 3 - PAD : STATUS_ROOM;
+        TextScale.text(graphics, font, fit(statusText().getString(), room), PAD + AccentStatus.SIZE + 3, STATUS_Y,
+                Accent.theme(HubMenu.THEME).text(), false);
+        if (running) {
+            float done = Math.min(1F, menu.progressTicks() / (float) ticks());
+            Accent.horizontalBar(graphics, BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT, done, HubMenu.THEME);
         }
-        TextScale.text(graphics, font, text, PAD + AccentStatus.SIZE + 3, STATUS_Y, Accent.theme(HubMenu.THEME).text(),
-                false);
+    }
+
+    private Component statusText() {
+        BridgeStatus status = menu.status();
+        Component text = Component.translatable(status.translationKey());
+        return status == BridgeStatus.RUNNING ? Component.translatable(KEY + "status_time", text, secondsLeft()) : text;
     }
 
     private int secondsLeft() {
@@ -121,62 +135,66 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
 
     /** One parent's card: its slot, name and generation, values and traits. */
     private void card(GuiGraphicsExtractor graphics, int index, int x, @Nullable Specimen specimen) {
-        label(graphics, Component.translatable(KEY + (index == 0 ? "parent_a" : "parent_b")), x,
-                GeneBridgeMenu.PARENT_Y - 9);
         int textX = x + 22;
         if (specimen == null) {
             TextScale.text(graphics, font, Component.translatable(KEY + "no_specimen"), textX,
-                    GeneBridgeMenu.PARENT_Y + 5, Accent.palette().label(), false);
+                    GeneBridgeMenu.PARENT_Y + 4, Accent.palette().label(), false);
             return;
         }
-        int room = CARD_WIDTH - 22;
-        TextScale.text(graphics, font, fit(menu.parentStack(index).getHoverName().getString(), room), textX,
-                GeneBridgeMenu.PARENT_Y + 2, Accent.theme(HubMenu.THEME).text(), false);
+        TextScale.text(graphics, font, fit(name(index), NAME_ROOM), textX, GeneBridgeMenu.PARENT_Y,
+                Accent.theme(HubMenu.THEME).text(), false);
         Component generation = Component.translatable(menu.running() ? KEY + "generation_paused" : KEY + "generation",
                 specimen.stability());
-        TextScale.text(graphics, font, generation, textX, GeneBridgeMenu.PARENT_Y + 11, Accent.palette().label(),
+        TextScale.text(graphics, font, generation, textX, GeneBridgeMenu.PARENT_Y + GEN_DY, Accent.palette().label(),
                 false);
-        value(graphics, x, 70, KEY + "growth", specimen.growth(), false, Integer.toString(specimen.growth()));
-        value(graphics, x, 80, KEY + "gain", specimen.gain(), false, Integer.toString(specimen.gain()));
-        value(graphics, x, 90, KEY + "strength", specimen.strength(), false, Integer.toString(specimen.strength()));
+        value(graphics, x, VALUES_Y, KEY + "growth", specimen.growth(), false, Integer.toString(specimen.growth()));
+        value(graphics, x, VALUES_Y + VALUE_STEP, KEY + "gain", specimen.gain(), false,
+                Integer.toString(specimen.gain()));
+        value(graphics, x, VALUES_Y + 2 * VALUE_STEP, KEY + "strength", specimen.strength(), false,
+                Integer.toString(specimen.strength()));
         int tagX = x;
         for (SpecimenTrait trait : SpecimenTrait.values()) {
             if (specimen.traits().contains(trait)) {
-                tagX += AccentTag.draw(graphics, font, tagX, 101,
+                tagX += AccentTag.draw(graphics, font, tagX, CHIPS_Y,
                         Component.translatable(trait.translationKey()).getString(), colour(trait)) + 3;
             }
         }
     }
 
-    /** The preview: the offspring slot's text, the values, the trait chances and the +1 note. */
+    private String name(int index) {
+        return menu.parentStack(index).getHoverName().getString();
+    }
+
+    /** The preview: the offspring slot's text, the values and the trait chances. */
     private void preview(GuiGraphicsExtractor graphics, BreedingPreview preview) {
-        int textX = GeneBridgeMenu.OUTPUT_X + 30;
-        TextScale.text(graphics, font, Component.translatable(KEY + "offspring", preview.generation()), textX,
-                GeneBridgeMenu.OUTPUT_Y + 3, Accent.theme(HubMenu.THEME).text(), false);
-        TextScale.text(graphics, font, Component.translatable(KEY + "cap", menu.cap()), textX,
-                GeneBridgeMenu.OUTPUT_Y + 13, Accent.palette().label(), false);
-        value(graphics, PAD, 164, KEY + "growth", preview.growth());
-        value(graphics, PAD, 174, KEY + "gain", preview.gain());
-        value(graphics, PAD, 184, KEY + "strength", preview.strength());
-        label(graphics, Component.translatable(KEY + "traits", Specimen.MAX_TRAITS), TRAIT_X, GeneBridgeMenu.OUTPUT_Y);
-        int y = TRAIT_Y;
+        int textX = GeneBridgeMenu.OUTPUT_X + 22;
+        int room = RIGHT_X - textX - 2;
+        TextScale.text(graphics, font,
+                fit(Component.translatable(KEY + "offspring", preview.generation()).getString(), room), textX,
+                GeneBridgeMenu.OUTPUT_Y, Accent.theme(HubMenu.THEME).text(), false);
+        TextScale
+                .text(graphics, font,
+                        fit(Component.translatable(KEY + "cap_up", menu.cap(),
+                                FarmsServerConfig.breedingChances().valueUpPercent()).getString(), room),
+                        textX, GeneBridgeMenu.OUTPUT_Y + GEN_DY, Accent.palette().label(), false);
+        value(graphics, PAD, PREVIEW_VALUES_Y, KEY + "growth", preview.growth());
+        value(graphics, PAD, PREVIEW_VALUES_Y + VALUE_STEP, KEY + "gain", preview.gain());
+        value(graphics, PAD, PREVIEW_VALUES_Y + 2 * VALUE_STEP, KEY + "strength", preview.strength());
+        int y = GeneBridgeMenu.OUTPUT_Y;
         for (BreedingPreview.TraitChance chance : preview.traits()) {
-            AccentTag.draw(graphics, font, TRAIT_X, y, 46,
+            AccentTag.draw(graphics, font, RIGHT_X, y, CHIP_WIDTH,
                     Component.translatable(chance.trait().translationKey()).getString(), colour(chance.trait()));
-            TextScale.text(graphics, font, percent(chance.tenths()), TRAIT_X + 50, y + 2,
+            TextScale.text(graphics, font, percent(chance.tenths()), RIGHT_X + CHIP_WIDTH + 4, y + 2,
                     Accent.theme(HubMenu.THEME).heading(), false);
             TextScale.text(graphics, font,
                     Component.translatable(KEY + "source." + chance.source().name().toLowerCase(Locale.ROOT)),
-                    TRAIT_X + 74, y + 2, Accent.palette().label(), false);
-            y += TRAIT_STEP;
+                    RIGHT_X + CHIP_WIDTH + 34, y + 2, Accent.palette().label(), false);
+            y += CHIP_STEP;
         }
         if (preview.traits().isEmpty()) {
-            TextScale.text(graphics, font, Component.translatable(KEY + "no_traits"), TRAIT_X, y,
+            TextScale.text(graphics, font, Component.translatable(KEY + "no_traits"), RIGHT_X, y + 2,
                     Accent.palette().label(), false);
         }
-        TextScale.text(graphics, font,
-                Component.translatable(KEY + "up_chance", FarmsServerConfig.breedingChances().valueUpPercent()), PAD,
-                198, Accent.palette().label(), false);
     }
 
     private void value(GuiGraphicsExtractor graphics, int x, int y, String key, BreedingPreview.Value value) {
@@ -188,8 +206,8 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
     private void value(GuiGraphicsExtractor graphics, int x, int y, String key, int base, boolean maybeUp,
             String number) {
         TextScale.text(graphics, font, Component.translatable(key), x, y, Accent.palette().label(), false);
-        TextScale.text(graphics, font, number, x + 50, y, Accent.theme(HubMenu.THEME).heading(), false);
-        int pipX = x + 73;
+        TextScale.text(graphics, font, number, x + LABEL_WIDTH, y, Accent.theme(HubMenu.THEME).heading(), false);
+        int pipX = x + PIP_OFFSET;
         for (int i = 0; i < PIP_COUNT; i++) {
             int colour = i < base ? PIP_FULL : i == base && maybeUp ? PIP_MAYBE : PIP_EMPTY;
             int left = pipX + i * PIP_STEP;
@@ -197,14 +215,12 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
         }
     }
 
-    /** Progress of the run and the gel tank, bars with tooltips. */
-    private void progress(GuiGraphicsExtractor graphics) {
-        label(graphics, Component.translatable(KEY + "progress"), PAD, 210);
-        float done = menu.running() ? Math.min(1F, menu.progressTicks() / (float) ticks()) : 0F;
-        Accent.horizontalBar(graphics, PROGRESS_BAR_X, BAR_Y, PROGRESS_BAR_WIDTH, PIP_HEIGHT, done, HubMenu.THEME);
-        label(graphics, Component.translatable(KEY + "gel"), GEL_X, 210);
+    /** The gel bar beside the canister slot. */
+    private void gel(GuiGraphicsExtractor graphics) {
+        TextScale.text(graphics, font, Component.translatable(KEY + "gel"), GEL_LABEL_X, GEL_BAR_Y - 2,
+                Accent.palette().label(), false);
         int capacity = FarmsServerConfig.breedingTankCapacity();
-        Accent.horizontalBar(graphics, GEL_BAR_X, BAR_Y, GEL_BAR_WIDTH, PIP_HEIGHT,
+        Accent.horizontalBar(graphics, GEL_BAR_X, GEL_BAR_Y, GEL_BAR_WIDTH, PIP_HEIGHT,
                 capacity <= 0 ? 0F : Math.min(1F, menu.gel() / (float) capacity), HubMenu.THEME);
     }
 
@@ -222,16 +238,16 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
         return Math.max(1, FarmsServerConfig.breedingTicksPerOffspring());
     }
 
-    private void label(GuiGraphicsExtractor graphics, Component text, int x, int y) {
-        TextScale.text(graphics, font, text, x, y, Accent.palette().label(), false);
-    }
-
+    /** {@code text} cut to {@code room} pixels, with an ellipsis when it was longer. */
     private String fit(String text, int room) {
+        if (TextScale.width(font, text) <= room) {
+            return text;
+        }
         String shown = text;
-        while (shown.length() > 1 && TextScale.width(font, shown) > room) {
+        while (shown.length() > 1 && TextScale.width(font, shown + "…") > room) {
             shown = shown.substring(0, shown.length() - 1);
         }
-        return shown;
+        return shown + "…";
     }
 
     private static String percent(int tenths) {
@@ -264,11 +280,39 @@ public final class GeneBridgeScreen extends ExtractContainerScreen<GeneBridgeMen
         }
         int x = mouseX - leftPos;
         int y = mouseY - topPos;
-        if (Accent.contains(GEL_BAR_X, BAR_Y - 2, GEL_BAR_WIDTH, PIP_HEIGHT + 4, x, y)) {
-            List<Component> lines = List.of(Component.translatable(KEY + "gel_name"),
-                    Component.translatable(KEY + "gel_amount", menu.gel(), FarmsServerConfig.breedingTankCapacity(),
-                            FarmsServerConfig.breedingGelPerOffspring()));
-            graphics.graphics().renderComponentTooltip(font, lines, mouseX, mouseY);
+        if (Accent.contains(GEL_BAR_X, GEL_BAR_Y - 2, GEL_BAR_WIDTH, PIP_HEIGHT + 4, x, y)) {
+            tooltip(graphics, mouseX, mouseY,
+                    List.of(Component.translatable(KEY + "gel_name"),
+                            Component.translatable(KEY + "gel_amount", menu.gel(),
+                                    FarmsServerConfig.breedingTankCapacity(),
+                                    FarmsServerConfig.breedingGelPerOffspring())));
+            return;
         }
+        Slot canister = menu.getSlot(GeneBridgeMenu.CANISTER_SLOT);
+        if (!canister.hasItem() && hovering(canister, mouseX, mouseY)) {
+            tooltip(graphics, mouseX, mouseY, List.of(Component.translatable(KEY + "canister")));
+            return;
+        }
+        for (int i = 0; i < 2; i++) {
+            int cardX = i == 0 ? GeneBridgeMenu.PARENT_A_X : GeneBridgeMenu.PARENT_B_X;
+            if (menu.parent(i) != null
+                    && Accent.contains(cardX + 22, GeneBridgeMenu.PARENT_Y, NAME_ROOM, TextScale.lineHeight(font), x, y)
+                    && TextScale.width(font, name(i)) > NAME_ROOM) {
+                tooltip(graphics, mouseX, mouseY, List.of(Component.literal(name(i))));
+                return;
+            }
+        }
+        if (Accent.contains(PAD, STATUS_Y, WIDTH - 2 * PAD, TextScale.lineHeight(font), x, y)
+                && TextScale.width(font, statusText()) > STATUS_ROOM) {
+            tooltip(graphics, mouseX, mouseY, List.of(statusText()));
+        }
+    }
+
+    private boolean hovering(Slot slot, int mouseX, int mouseY) {
+        return Accent.contains(leftPos + slot.x, topPos + slot.y, 16, 16, mouseX, mouseY);
+    }
+
+    private void tooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, List<Component> lines) {
+        graphics.graphics().renderComponentTooltip(font, lines, mouseX, mouseY);
     }
 }
