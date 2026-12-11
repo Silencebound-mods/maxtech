@@ -251,13 +251,17 @@ public final class BreedingGameTests {
             helper.assertValueEqual(bridge.status(), BridgeStatus.NO_POWER, "the status");
             helper.assertValueEqual(bridge.progress(), 0, "no progress without MU");
             helper.assertTrue(vats[0].bridgeHold().held(), "the parents stay held");
+            // The hub has no MU event, so a bridge waiting for MU wakes on its backoff, which is spread by task
+            // (up to about 72 ticks); the test wakes it as the lab would, so its timing does not depend on that.
             hub.energy().setStored(run - 1);
+            bridge.labChanged();
         }).thenExecuteAfter(TICKS + 60, () -> {
             helper.assertValueEqual(bridge.offspringMade(), 0L, "one MU short: no offspring");
             helper.assertValueEqual(bridge.status(), BridgeStatus.NO_POWER, "the status");
             helper.assertTrue(bridge.progress() > 0 && bridge.progress() < TICKS,
                     "stopped short: " + bridge.progress());
             hub.energy().setStored(hub.energy().stored() + 1);
+            bridge.labChanged();
         }).thenWaitUntil(() -> helper.assertValueEqual(bridge.offspringMade(), 1L, "one offspring after the last MU"))
                 .thenExecute(() -> helper.assertValueEqual(hub.energy().stored(), 0L, "the run drew all of it"))
                 .thenSucceed();
