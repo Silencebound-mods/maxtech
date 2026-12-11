@@ -1,0 +1,6 @@
+{
+  "parent": "maxtech_lib:block/planted_base",
+  "textures": {
+    "plate": "maxtech_lib:block/plate"
+  }
+}

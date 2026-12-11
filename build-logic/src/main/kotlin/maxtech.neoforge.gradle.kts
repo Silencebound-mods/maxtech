@@ -221,6 +221,29 @@ neoForge.mods.named(modId) {
     sourceSet(gametest)
 }
 
+// Lib's test helpers (maxtech.common), plus the ones that need the game's render classes in lib/neoforge's test
+// fixtures (lib.neoforge.testing). FML loads unit test classes in the game layer as part of the tested mod, which did
+// not see them as a plain test dependency, so their classes join this project's test output (the mod) instead.
+if (modGroupName == "lib") {
+    pluginManager.apply("java-test-fixtures")
+    val testFixtures = sourceSets["testFixtures"]
+    neoForge.addModdingDependenciesTo(testFixtures)
+    dependencies {
+        testFixtures.apiConfigurationName(testFixtures(project(common.path)))
+        testFixtures.compileOnlyConfigurationName(libs.findLibrary("jspecify").get())
+    }
+}
+for (path in listOf(":lib:common", ":lib:neoforge")) {
+    val owner = if (path == project.path) project else evaluationDependsOn(path)
+    val fixtures = owner.extensions.getByType<SourceSetContainer>()["testFixtures"]
+    sourceSets.test {
+        output.dir(mapOf("builtBy" to owner.tasks.named(fixtures.classesTaskName)), fixtures.java.destinationDirectory)
+    }
+    dependencies {
+        testCompileOnly(fixtures.output)
+    }
+}
+
 // JUnit inside FML (ModDevGradle's unit tests), so unit tests can bootstrap the game's registries, which NeoForge 21.1
 // cannot do in plain JUnit.
 neoForge.unitTest {

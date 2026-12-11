@@ -321,6 +321,18 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
 ## Plain JUnit and the vanilla bootstrap (M6c2 area G; verified by a throwaway JUnit test in `:storage:common:test`)
 - `SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();` in a plain JUnit test (no MDG `junit` run) fails with `ExceptionInInitializerError` caused by `IllegalStateException: There is no current FML Loader`: NeoForge's patched registries need FML. So `ItemKey.of(Items.X)` and other registry-backed keys cannot be built in `common`'s JUnit tests; keep the logic under test generic over its key type (Storage's `HistoryRings<K>`, tested with strings) or test it in a GameTest.
 - On 1.21.1 a unit test inside FML (MDG `unitTest`, `:farms:neoforge:test`) can bind tags by hand: `BuiltInRegistries.ITEM.bindTags(Map<TagKey<Item>, List<Holder<Item>>>)` in `@BeforeAll` and `resetTags()` in `@AfterAll` (`MappedRegistry`, verified in the 1.21.1 NeoForm sources and by `BioForgeRecipesTest`); `Ingredient` tag values then match. A mod's neoforge test source set needs its common project (and, for an addon, Lib's `modApi` configurations) as `testImplementation`, since main sees common only as `compileOnly`.
+- A unit test inside FML cannot load classes from a plain test dependency in a package the tested mod also has: the
+  test classes are part of the mod, so `java-test-fixtures` classes on the test classpath gave `NoClassDefFoundError`
+  (`ModuleClassLoader`; other packages not tried). Lib's test fixtures therefore join each neoforge project's test output as class folders
+  (`maxtech.neoforge`), like common's tests in `lib/neoforge`; `RecordingBuffersTest` then runs (verified 2026-12-11).
+- `VertexConsumer` on 1.21.1 has six abstract methods (`addVertex(float, float, float)`, `setColor(int x4)`, `setUv`,
+  `setUv1`, `setUv2`, `setNormal(float x3)`); `addVertex(Pose|Matrix4f, ...)` transforms by the pose and calls the plain
+  one, and the bulk `addVertex(..11 args)` calls the setters, so a recorder sees posed positions. `RenderType.mode()`,
+  `RenderType.toString()` is its name; `RenderType.solid()` works in a unit test. Vanilla's `FaceInfo` corner order
+  makes `(v1 - v0) x (v2 - v0)` the face's outward normal (patched 21.1.268 sources, Lib `RecordingBuffersTest`).
+  A `RenderType`'s cull state (`CompositeState.cullState`) is package-private; a composite type's `toString()` is
+  `RenderType[name:CompositeState[[..., cull[false], ...]]]`, which `RecordingBuffers` reads (`entityCutoutNoCull`
+  shows `cull[false]`).
 
 # NeoForge APIs
 
