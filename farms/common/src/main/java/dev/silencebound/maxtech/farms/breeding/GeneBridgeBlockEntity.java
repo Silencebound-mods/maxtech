@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.rack.RackPlot;
 import dev.silencebound.maxtech.farms.lab.LabMachine;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -62,6 +63,10 @@ import org.jspecify.annotations.Nullable;
  * into its output slot and starts again while gel lasts and the slot is empty (6a, no vial). The parents stay and pause
  * while a run goes on ({@link BridgeHold}). The tank fills from any pipe or fluid container ({@link GelTankHandler})
  * and from a canister in the canister slot (2a); tubes carry only MU.
+ * <p>
+ * As a cell of a soil rack or stall row ({@link BridgeCells}, FM7 item 4) it breeds the two plots beside it along the
+ * row instead, both of its own formed rack, and runs on the MU of the lab its rack's controller joins; the plots wake
+ * it when their specimen, hold or rack changes.
  * <p>
  * Nothing ticks: the run is one task in Farms' group that steps every {@link #STEP} ticks while it runs. It waits with
  * no timer for a lab, gel, an empty output or parents beside it (block, slot, tank and lab events wake it), and backs
@@ -278,18 +283,37 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
         return Optional.ofNullable(second);
     }
 
+    /** Whether the bridge is a cell's lower half in a soil rack or stall row (FM7 item 4), not the one-block bridge. */
+    public boolean isCell() {
+        BlockState state = getBlockState();
+        return state.hasProperty(GeneBridgeBlock.HALF) && state.getValue(GeneBridgeBlock.HALF) == BridgeHalf.LOWER;
+    }
+
     // The parents are blocks; the same block twice (a vat on both sides) is the point of the check.
     @SuppressWarnings("ReferenceEquality")
     private void findParents(ServerLevel at) {
         BreedingParent foundFirst = null;
         BreedingParent foundSecond = null;
-        for (Direction[] pair : AXES) {
-            BreedingParent one = parentAt(at, worldPosition.relative(pair[0]));
-            BreedingParent other = one == null ? null : parentAt(at, worldPosition.relative(pair[1]));
-            if (one != null && other != null && one != other) {
-                foundFirst = one;
-                foundSecond = other;
-                break;
+        if (isCell()) {
+            // A cell breeds the two plots beside it along the row, both of one formed rack (open choice 7a).
+            for (Direction[] pair : BridgeCells.ROW_AXES) {
+                RackPlot<?> one = BridgeCells.plotBeside(at, worldPosition, pair[0]);
+                RackPlot<?> other = one == null ? null : BridgeCells.plotBeside(at, worldPosition, pair[1]);
+                if (one != null && other != null && one != other && one.rack() != null && one.rack() == other.rack()) {
+                    foundFirst = one.breedingParent();
+                    foundSecond = other.breedingParent();
+                    break;
+                }
+            }
+        } else {
+            for (Direction[] pair : AXES) {
+                BreedingParent one = parentAt(at, worldPosition.relative(pair[0]));
+                BreedingParent other = one == null ? null : parentAt(at, worldPosition.relative(pair[1]));
+                if (one != null && other != null && one != other) {
+                    foundFirst = one;
+                    foundSecond = other;
+                    break;
+                }
             }
         }
         if (foundFirst != first || foundSecond != second) {
@@ -353,7 +377,7 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
             other = second;
         }
         if (one == null || other == null) {
-            return pause(BridgeStatus.NO_PARENTS, ScheduledTask.WAIT, false);
+            return pause(isCell() ? BridgeStatus.NEEDS_PLOTS : BridgeStatus.NO_PARENTS, ScheduledTask.WAIT, false);
         }
         Specimen a = data(one);
         Specimen b = data(other);
@@ -527,8 +551,12 @@ public final class GeneBridgeBlockEntity extends BlockEntity implements LabMachi
             FarmsTasks.group(server).add(task);
             parentsStale = true;
             task.wake();
-            // A bridge loaded after the tubes beside it (its chunk, or a reload) joins their lab.
+            // A bridge loaded after the tubes beside it (its chunk, or a reload) joins their lab; a cell joins its
+            // rack's.
             LabTubes.neighbourChanged(server, worldPosition);
+            if (isCell()) {
+                BridgeCells.cellLoaded(server, worldPosition);
+            }
         }
     }
 

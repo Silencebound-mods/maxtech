@@ -3,12 +3,15 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.breeding.BridgeStatus;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.breeding.GeneBridgeMenu;
 import java.util.function.BiConsumer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.client.model.generators.ModelBuilder;
 import net.neoforged.neoforge.client.model.generators.loaders.CompositeModelBuilder;
 
@@ -21,34 +24,58 @@ final class BreedingData {
      * The look (mockup A): the vat's base and cap, solid plates on the two sides that face the parents, open windows
      * with glass on the front and back, mint trim at the windows' edges and a two-strand helix in the middle. The helix
      * is an animated texture on two crossed planes (no renderer); its rows are those of the block's height, so a taller
-     * bridge continues it in phase.
+     * bridge continues it in phase. In a two-block cell (FM7 item 4) the lower half has no cap and the upper half no
+     * base, so plates, glass and helix run through both; the single block, the item and the particles use the full one.
      */
     static void blockModels(BlockStateProvider states) {
         Block bridge = BreedingContent.GENE_BRIDGE.get();
+        ModelFile single = model(states, "gene_bridge", true, true);
+        ModelFile lower = model(states, "gene_bridge_lower", true, false);
+        ModelFile upper = model(states, "gene_bridge_top", false, true);
+        states.getVariantBuilder(bridge).forAllStates(
+                state -> ConfiguredModel.builder().modelFile(switch (state.getValue(GeneBridgeBlock.HALF)) {
+                    case SINGLE -> single;
+                    case LOWER -> lower;
+                    case UPPER -> upper;
+                }).build());
+        states.simpleBlockItem(bridge, single);
+    }
+
+    private static BlockModelBuilder model(BlockStateProvider states, String name, boolean base, boolean cap) {
+        float bottom = base ? 3 : 0;
+        float top = cap ? 13 : 16;
         BlockModelBuilder casing = states.models().nested().renderType("minecraft:solid")
                 .texture("casing", states.modLoc("block/gene_bridge"))
                 .texture("trim", states.modLoc("block/gene_bridge_trim"));
-        box(casing, 0, 0, 0, 16, 3, 16, "#casing", Direction.values());
-        box(casing, 0, 13, 0, 16, 16, 16, "#casing", Direction.values());
-        box(casing, 0, 3, 0, 2, 13, 16, "#casing", Direction.values());
-        box(casing, 14, 3, 0, 16, 13, 16, "#casing", Direction.values());
+        if (base) {
+            box(casing, 0, 0, 0, 16, 3, 16, "#casing", Direction.values());
+        }
+        if (cap) {
+            box(casing, 0, 13, 0, 16, 16, 16, "#casing", Direction.values());
+        }
+        box(casing, 0, bottom, 0, 2, top, 16, "#casing", Direction.values());
+        box(casing, 14, bottom, 0, 16, top, 16, "#casing", Direction.values());
         for (float z : new float[]{2, 12.5F}) {
-            box(casing, 2, 3, z, 14, 4, z + 1.5F, "#trim", Direction.values());
-            box(casing, 2, 12, z, 14, 13, z + 1.5F, "#trim", Direction.values());
+            if (base) {
+                box(casing, 2, 3, z, 14, 4, z + 1.5F, "#trim", Direction.values());
+            }
+            if (cap) {
+                box(casing, 2, 12, z, 14, 13, z + 1.5F, "#trim", Direction.values());
+            }
         }
         BlockModelBuilder glass = states.models().nested().renderType("minecraft:translucent").texture("glass",
                 states.modLoc("block/lab_glass"));
-        box(glass, 2, 4, 3.5F, 14, 12, 3.5F, "#glass", Direction.NORTH, Direction.SOUTH);
-        box(glass, 2, 4, 12.5F, 14, 12, 12.5F, "#glass", Direction.NORTH, Direction.SOUTH);
+        float glassBottom = base ? 4 : 0;
+        float glassTop = cap ? 12 : 16;
+        box(glass, 2, glassBottom, 3.5F, 14, glassTop, 3.5F, "#glass", Direction.NORTH, Direction.SOUTH);
+        box(glass, 2, glassBottom, 12.5F, 14, glassTop, 12.5F, "#glass", Direction.NORTH, Direction.SOUTH);
         BlockModelBuilder helix = states.models().nested().renderType("minecraft:cutout").texture("helix",
                 states.modLoc("block/gene_bridge_helix"));
-        plane(helix, 0, 3, 8, 16, 13, 8, Direction.NORTH, Direction.SOUTH);
-        plane(helix, 8, 3, 0, 8, 13, 16, Direction.EAST, Direction.WEST);
-        BlockModelBuilder model = states.models().getBuilder("gene_bridge")
-                .parent(states.models().getExistingFile(states.mcLoc("block/block")))
+        plane(helix, 0, bottom, 8, 16, top, 8, Direction.NORTH, Direction.SOUTH);
+        plane(helix, 8, bottom, 0, 8, top, 16, Direction.EAST, Direction.WEST);
+        return states.models().getBuilder(name).parent(states.models().getExistingFile(states.mcLoc("block/block")))
                 .texture("particle", states.modLoc("block/gene_bridge")).customLoader(CompositeModelBuilder::begin)
                 .child("casing", casing).child("glass", glass).child("helix", helix).end();
-        states.simpleBlockWithItem(bridge, model);
     }
 
     private static void box(BlockModelBuilder model, float x0, float y0, float z0, float x1, float y1, float z1,
@@ -95,6 +122,7 @@ final class BreedingData {
         for (BridgeStatus status : BridgeStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case NO_PARENTS -> "Needs a parent on two opposite sides";
+                case NEEDS_PLOTS -> "Needs a plot on both sides";
                 case EMPTY_PARENT -> "A parent holds no specimen";
                 case DIFFERENT_TARGETS -> "Parents differ: both must be the same specimen";
                 case PARENT_BUSY -> "Another bridge breeds from a parent";

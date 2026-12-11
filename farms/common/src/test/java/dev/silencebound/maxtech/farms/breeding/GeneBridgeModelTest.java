@@ -24,8 +24,12 @@ import org.junit.jupiter.api.Test;
  */
 class GeneBridgeModelTest {
     private static JsonObject model() throws IOException {
+        return model("gene_bridge");
+    }
+
+    private static JsonObject model(String name) throws IOException {
         try (InputStream in = GeneBridgeModelTest.class
-                .getResourceAsStream("/assets/maxtech_farms/models/block/gene_bridge.json")) {
+                .getResourceAsStream("/assets/maxtech_farms/models/block/" + name + ".json")) {
             assertNotNull(in, "generated gene_bridge model");
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
         }
@@ -55,6 +59,19 @@ class GeneBridgeModelTest {
                 }
                 assertTrue(from >= 0 && to <= 16 && from < to, face.getKey());
             }
+        }
+    }
+
+    /** The helix of a cell's lower half ends at the block's top and the upper half's starts at its bottom. */
+    @Test
+    void cellHalvesContinueTheHelix() throws IOException {
+        for (JsonElement element : model("gene_bridge_lower").getAsJsonObject("children").getAsJsonObject("helix")
+                .getAsJsonArray("elements")) {
+            assertEquals(16, element.getAsJsonObject().getAsJsonArray("to").get(1).getAsFloat(), 0.001);
+        }
+        for (JsonElement element : model("gene_bridge_top").getAsJsonObject("children").getAsJsonObject("helix")
+                .getAsJsonArray("elements")) {
+            assertEquals(0, element.getAsJsonObject().getAsJsonArray("from").get(1).getAsFloat(), 0.001);
         }
     }
 

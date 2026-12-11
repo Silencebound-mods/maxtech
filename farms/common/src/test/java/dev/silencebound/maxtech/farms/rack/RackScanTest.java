@@ -260,4 +260,59 @@ final class RackScanTest {
                 RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 10, 4, 0).result(),
                 "without it the unit is out of reach");
     }
+
+    /** A Gene Bridge cell: its lower half at (x, y, z) and its upper half, a filler, on the block above. */
+    private void bridge(int x, int y, int z) {
+        put(x, y, z, RackScan.Cell.BRIDGE);
+        put(x, y + 1, z, RackScan.Cell.FILLER);
+    }
+
+    @Test
+    void aBridgeCellLinksTheRowButIsNoPlot() {
+        // No aisle: controller, unit, bridge cell, unit in a line; two plots, the cap two.
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        unit(0, 0, 0);
+        bridge(1, 0, 0);
+        unit(2, 0, 0);
+        RackScan.Shape shape = RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 2, 4, 0);
+        assertEquals(RackScan.Result.FORMED, shape.result(), "the bridge does not count for the plot cap");
+        assertEquals(2, shape.plots().size(), "the bridge is no plot");
+        assertEquals(LongArrayList.of(BlockPos.asLong(1, 0, 0)), shape.bridges(), "the cell's lower half");
+        assertEquals(7, shape.blocks(), "controller, two units and both halves of the cell");
+        cells.remove(BlockPos.asLong(1, 0, 0));
+        cells.remove(BlockPos.asLong(1, 1, 0));
+        assertEquals(1,
+                RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 2, 4, 0).plots().size(),
+                "without it the far unit is out of reach");
+    }
+
+    @Test
+    void aUnitStacksOnABridgeCell() {
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        unit(0, 0, 0);
+        bridge(1, 0, 0);
+        unit(1, 2, 0);
+        RackScan.Shape shape = RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, 8, 4, 0);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(2, shape.plots().size());
+        assertEquals(2, shape.layers(), "the unit on the cell is the next layer");
+    }
+
+    @Test
+    void aBridgeCellBesideEveryWideStallStaysUnderTheBlockLimit() {
+        // A row of wide stalls (a unit and two fillers) and cells taking turns, as many plots as the cap.
+        put(-1, 0, 0, RackScan.Cell.CONTROLLER);
+        int plots = 64;
+        for (int i = 0; i < plots; i++) {
+            unit(3 * i, 0, 0);
+            put(3 * i + 1, 0, 0, RackScan.Cell.FILLER);
+            put(3 * i + 1, 1, 0, RackScan.Cell.FILLER);
+            bridge(3 * i + 2, 0, 0);
+        }
+        RackScan.Shape shape = RackScan.scan(pos -> cells.getOrDefault(pos, RackScan.Cell.NONE), CONTROLLER, plots, 4,
+                0);
+        assertEquals(RackScan.Result.FORMED, shape.result());
+        assertEquals(plots, shape.bridges().size());
+        assertTrue(shape.blocks() <= RackScan.blockLimit(plots));
+    }
 }

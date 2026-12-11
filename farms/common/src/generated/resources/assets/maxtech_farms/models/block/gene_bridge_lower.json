@@ -1,0 +1,279 @@
+{
+  "parent": "minecraft:block/block",
+  "children": {
+    "casing": {
+      "elements": [
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            0,
+            0
+          ],
+          "to": [
+            16,
+            3,
+            16
+          ]
+        },
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            0,
+            3,
+            0
+          ],
+          "to": [
+            2,
+            16,
+            16
+          ]
+        },
+        {
+          "faces": {
+            "down": {
+              "texture": "#casing"
+            },
+            "east": {
+              "texture": "#casing"
+            },
+            "north": {
+              "texture": "#casing"
+            },
+            "south": {
+              "texture": "#casing"
+            },
+            "up": {
+              "texture": "#casing"
+            },
+            "west": {
+              "texture": "#casing"
+            }
+          },
+          "from": [
+            14,
+            3,
+            0
+          ],
+          "to": [
+            16,
+            16,
+            16
+          ]
+        },
+        {
+          "faces": {
+            "down": {
+              "texture": "#trim"
+            },
+            "east": {
+              "texture": "#trim"
+            },
+            "north": {
+              "texture": "#trim"
+            },
+            "south": {
+              "texture": "#trim"
+            },
+            "up": {
+              "texture": "#trim"
+            },
+            "west": {
+              "texture": "#trim"
+            }
+          },
+          "from": [
+            2,
+            3,
+            2
+          ],
+          "to": [
+            14,
+            4,
+            3.5
+          ]
+        },
+        {
+          "faces": {
+            "down": {
+              "texture": "#trim"
+            },
+            "east": {
+              "texture": "#trim"
+            },
+            "north": {
+              "texture": "#trim"
+            },
+            "south": {
+              "texture": "#trim"
+            },
+            "up": {
+              "texture": "#trim"
+            },
+            "west": {
+              "texture": "#trim"
+            }
+          },
+          "from": [
+            2,
+            3,
+            12.5
+          ],
+          "to": [
+            14,
+            4,
+            14
+          ]
+        }
+      ],
+      "render_type": "minecraft:solid",
+      "textures": {
+        "casing": "maxtech_farms:block/gene_bridge",
+        "trim": "maxtech_farms:block/gene_bridge_trim"
+      }
+    },
+    "glass": {
+      "elements": [
+        {
+          "faces": {
+            "north": {
+              "texture": "#glass"
+            },
+            "south": {
+              "texture": "#glass"
+            }
+          },
+          "from": [
+            2,
+            4,
+            3.5
+          ],
+          "to": [
+            14,
+            16,
+            3.5
+          ]
+        },
+        {
+          "faces": {
+            "north": {
+              "texture": "#glass"
+            },
+            "south": {
+              "texture": "#glass"
+            }
+          },
+          "from": [
+            2,
+            4,
+            12.5
+          ],
+          "to": [
+            14,
+            16,
+            12.5
+          ]
+        }
+      ],
+      "render_type": "minecraft:translucent",
+      "textures": {
+        "glass": "maxtech_farms:block/lab_glass"
+      }
+    },
+    "helix": {
+      "elements": [
+        {
+          "faces": {
+            "north": {
+              "texture": "#helix"
+            },
+            "south": {
+              "texture": "#helix"
+            }
+          },
+          "from": [
+            0,
+            3,
+            8
+          ],
+          "to": [
+            16,
+            16,
+            8
+          ]
+        },
+        {
+          "faces": {
+            "east": {
+              "texture": "#helix"
+            },
+            "west": {
+              "texture": "#helix"
+            }
+          },
+          "from": [
+            8,
+            3,
+            0
+          ],
+          "to": [
+            8,
+            16,
+            16
+          ]
+        }
+      ],
+      "render_type": "minecraft:cutout",
+      "textures": {
+        "helix": "maxtech_farms:block/gene_bridge_helix"
+      }
+    }
+  },
+  "item_render_order": [
+    "casing",
+    "glass",
+    "helix"
+  ],
+  "loader": "neoforge:composite",
+  "textures": {
+    "particle": "maxtech_farms:block/gene_bridge"
+  }
+}

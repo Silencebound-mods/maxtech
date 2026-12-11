@@ -8,7 +8,13 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Arrays;
+import com.mojang.serialization.Codec;
 import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryCodecs;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
@@ -17,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -28,9 +35,10 @@ import org.slf4j.Logger;
  * to {@link CycleNumbers#PLAYER_KILL_CAP} percent) gets its own decoded table, made the first time a vat rolls with it,
  * so a roll looks up a ready table and rolls it once per kill; a Lucky specimen's chances ({@link LootTiers#lucky}) get
  * tables of their own the same way, made again when {@code traits.luckyMultiplier} changes, and so does each catalyst
- * chance ({@link LootTiers#withCatalyst}) a block rolls with, by chance and player-kill chance. A table that cannot be
- * written as JSON (a mod's loot type without an encoder) is rolled as it is, without a player and without Lucky, and
- * logged once. Server thread only.
+ * chance ({@link LootTiers#withCatalyst}) a block rolls with, by chance and player-kill chance. A table with biome
+ * conditions rolls them as never holding, and each climate card tag gets tables of its own ({@link Tables#climate}),
+ * made the first time a block rolls with it. A table that cannot be written as JSON (a mod's loot type without an
+ * encoder) is rolled as it is, without a player and without Lucky, and logged once. Server thread only.
  */
 // Tables are compared by identity on purpose: a reload makes new table objects, and EMPTY is one instance.
 @SuppressWarnings("ReferenceEquality")
@@ -56,10 +64,45 @@ public final class DropTiers {
         /** The catalyst tables by {@link #catalystKey}, without and with Lucky. */
         private final Int2ObjectOpenHashMap<LootTable> byCatalyst = new Int2ObjectOpenHashMap<>();
         private final Int2ObjectOpenHashMap<LootTable> luckyByCatalyst = new Int2ObjectOpenHashMap<>();
+        /**
+         * The split before its biome conditions were decided, for the climate cards' tables; null when the table has
+         * none (or could not be split), so every card rolls this one.
+         */
+        private final LootTiers.@Nullable Split withBiomes;
+        /** The tables a block with a climate card rolls, by the card's tag ({@link #climate}). */
+        private final Reference2ObjectOpenHashMap<TagKey<Biome>, Tables> byClimate = new Reference2ObjectOpenHashMap<>();
 
-        private Tables(LootTable source, LootTiers.@Nullable Split split) {
+        private Tables(LootTable source, LootTiers.@Nullable Split split, LootTiers.@Nullable Split withBiomes) {
             this.source = source;
             this.split = split;
+            this.withBiomes = withBiomes;
+        }
+
+        /**
+         * The tables a block whose climate card records {@code climate} rolls (null for none, which is this): the
+         * table's biome conditions hold where a biome of the tag meets theirs (open choice 12a). Made once per tag;
+         * this itself when the table has no biome conditions.
+         */
+        public Tables climate(ServerLevel level, @Nullable TagKey<Biome> climate) {
+            LootTiers.Split raw = withBiomes;
+            if (climate == null || raw == null) {
+                return this;
+            }
+            Tables made = byClimate.get(climate);
+            if (made == null) {
+                made = new Tables(source, LootTiers.withClimate(raw, biomesMatch(level, climate)), null);
+                byClimate.put(climate, made);
+            }
+            return made;
+        }
+
+        /**
+         * {@link #table(ServerLevel, int, double, int)} for a block whose climate card records {@code climate} (null
+         * for none).
+         */
+        public LootTable table(ServerLevel level, int percent, double lucky, int catalystPercent,
+                @Nullable TagKey<Biome> climate) {
+            return climate(level, climate).table(level, percent, lucky, catalystPercent);
         }
 
         /** Whether the table has no pools (or is missing), so the vat falls back to a virtual kill. */
@@ -209,9 +252,44 @@ public final class DropTiers {
         if (cached != null && cached.source == source) {
             return cached;
         }
-        Tables made = new Tables(source, split(level, source));
+        LootTiers.Split split = split(level, source);
+        Tables made;
+        if (split != null && LootTiers.hasBiomeCondition(split)) {
+            // Without a card the roll has no biome: biome conditions never hold (open choice 12a).
+            made = new Tables(source, LootTiers.withClimate(split, biomes -> false), split);
+        } else {
+            made = new Tables(source, split, null);
+        }
         CACHE.put(key, made);
         return made;
+    }
+
+    /**
+     * Whether a loot condition's {@code biomes} (a biome id, a list of them or {@code #tag}) meets {@code climate}: it
+     * names the tag itself or holds one of its biomes. Decodes the list once per call; used while making a card's
+     * tables only.
+     */
+    private static Predicate<JsonElement> biomesMatch(ServerLevel level, TagKey<Biome> climate) {
+        Registry<Biome> registry = level.registryAccess().registryOrThrow(Registries.BIOME);
+        HolderSet<Biome> card = registry.getTag(climate).<HolderSet<Biome>>map(set -> set).orElse(HolderSet.empty());
+        RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        Codec<HolderSet<Biome>> codec = RegistryCodecs.homogeneousList(Registries.BIOME);
+        String self = "#" + climate.location();
+        return biomes -> {
+            if (biomes.isJsonPrimitive() && self.equals(biomes.getAsString())) {
+                return true;
+            }
+            HolderSet<Biome> named = codec.parse(ops, biomes).result().orElse(null);
+            if (named == null) {
+                return false;
+            }
+            for (Holder<Biome> biome : card) {
+                if (named.contains(biome)) {
+                    return true;
+                }
+            }
+            return false;
+        };
     }
 
     /** Forgets every split; the tags or the tables changed. */

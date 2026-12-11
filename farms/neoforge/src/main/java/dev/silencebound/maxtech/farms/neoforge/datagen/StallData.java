@@ -77,6 +77,7 @@ public final class StallData {
                 case NEEDS_ENRICHED -> "Needs enriched medium or better";
                 case NEEDS_ADVANCED -> "Needs advanced medium";
                 case TANK_FULL -> "Paused: the row's tanks are full";
+                case BREEDING -> "Paused: a Gene Bridge breeds from it";
                 case PAUSED -> "Paused: hub output full";
                 case RUNNING -> "Running";
             });

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.stall;
 
 import dev.silencebound.maxtech.farms.animal.AnimalYield;
+import dev.silencebound.maxtech.farms.breeding.GeneBridges;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.LabPass;
@@ -33,6 +34,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -182,10 +185,27 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
 
     // ---- lab
 
+    /** Wakes the Gene Bridges beside the stall's front floor blocks, both columns of a big stall. */
+    @Override
+    protected void wakeBridges() {
+        if (!(level instanceof ServerLevel server) || !isLoadedPlot()) {
+            return;
+        }
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof StallBlock)) {
+            return;
+        }
+        BlockPos other = worldPosition.relative(StallBlock.sideStep(state.getValue(StallBlock.FACING)),
+                size().width() - 1);
+        GeneBridges.parentChanged(server, Math.min(worldPosition.getX(), other.getX()), worldPosition.getY(),
+                Math.min(worldPosition.getZ(), other.getZ()), Math.max(worldPosition.getX(), other.getX()),
+                worldPosition.getY(), Math.max(worldPosition.getZ(), other.getZ()));
+    }
+
     @Override
     public boolean readyToRoll(LabPass pass) {
         StallRowControllerBlockEntity row = rack();
-        if (row == null || !hasPlant() || !row.ensureFormed() || rack() == null) {
+        if (row == null || !hasPlant() || bridgeHold().held() || !row.ensureFormed() || rack() == null) {
             return false;
         }
         if (rollEntity(pass.level()) == null) {
@@ -257,9 +277,12 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
         int catalyst = pass.catalystPercent(row.slots(), row.catalystSlot());
+        @Nullable
+        TagKey<Biome> climate = row.climate();
         boolean opened = false;
         for (int i = 0; i < rolls; i++) {
-            opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, cycle);
+            opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, climate,
+                    cycle);
             drop(pass, cycle.loot);
             drop(pass, cycle.products);
             for (int f = 0; f < cycle.fluids.size(); f++) {

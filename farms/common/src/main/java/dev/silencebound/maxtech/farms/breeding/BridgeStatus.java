@@ -7,6 +7,8 @@ import java.util.Locale;
 public enum BridgeStatus implements MenuStatus {
     /** No parent specimen block on two opposite faces. */
     NO_PARENTS(0, Tone.OFF),
+    /** A cell in a soil rack or stall row without a plot of its rack on both sides along the row. */
+    NEEDS_PLOTS(9, Tone.OFF),
     /** A parent holds no specimen. */
     EMPTY_PARENT(1, Tone.OFF),
     /** The parents hold specimens of different kinds or targets. */

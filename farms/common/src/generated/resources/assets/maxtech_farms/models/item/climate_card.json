@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "maxtech_farms:item/climate_card",
+    "layer1": "maxtech_farms:item/climate_card_band"
+  }
+}
