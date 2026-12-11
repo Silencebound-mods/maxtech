@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.stall;
 
+import dev.silencebound.maxtech.farms.breeding.BridgeCells;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.rack.RackScan;
 import dev.silencebound.maxtech.farms.rack.Racks;
@@ -14,10 +16,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The level's side of a stall row's {@link RackScan}: a stall's lower front block is a plot cell, the block above it
- * the plot's frame cell, a wide stall's second front column filler cells, its back blocks no cell at all, and the
- * controller the controller cell, read from block states only (never a chunk load: a cell in an unloaded chunk is
- * {@link RackScan.Cell#UNLOADED}). The forming rule is the soil rack's, with the {@code animals.*} caps. Server thread
- * only.
+ * the plot's frame cell, a wide stall's second front column filler cells, its back blocks no cell at all, a Gene Bridge
+ * cell's halves a bridge and a filler cell ({@link BridgeCells}), and the controller the controller cell, read from
+ * block states only (never a chunk load: a cell in an unloaded chunk is {@link RackScan.Cell#UNLOADED}). The forming
+ * rule is the soil rack's, with the {@code animals.*} caps. Server thread only.
  */
 public final class StallRows {
     private StallRows() {
@@ -46,12 +48,15 @@ public final class StallRows {
                 }
                 return height == 0 ? RackScan.Cell.TRAY : height == 1 ? RackScan.Cell.FRAME : RackScan.Cell.NONE;
             }
+            if (state.getBlock() instanceof GeneBridgeBlock) {
+                return BridgeCells.cellOf(state);
+            }
             return state.getBlock() instanceof StallRowControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };
     }
 
     /** A stall row block was placed or broken at {@code pos}: the controllers it may concern look again. */
-    static void blockChanged(Level level, BlockPos pos) {
+    public static void blockChanged(Level level, BlockPos pos) {
         if (level.isClientSide()) {
             return;
         }

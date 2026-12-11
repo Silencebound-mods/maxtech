@@ -16,6 +16,7 @@ final class BreedingData {
         for (BridgeStatus status : BridgeStatus.values()) {
             add.accept(status.translationKey(), switch (status) {
                 case NO_PARENTS -> "Needs a parent on two opposite sides";
+                case NEEDS_PLOTS -> "Needs a plot on both sides";
                 case EMPTY_PARENT -> "A parent holds no specimen";
                 case DIFFERENT_TARGETS -> "Parents differ: both must be the same specimen";
                 case PARENT_BUSY -> "Another bridge breeds from a parent";

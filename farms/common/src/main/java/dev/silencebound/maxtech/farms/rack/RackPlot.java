@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.farms.rack;
 
+import dev.silencebound.maxtech.farms.breeding.BreedingParent;
+import dev.silencebound.maxtech.farms.breeding.BridgeHold;
+import dev.silencebound.maxtech.farms.breeding.GeneBridges;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
@@ -68,6 +71,8 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
     /** The specimen's traits as a mask of their bits. */
     private int traits;
     private final TraitRuns traitRuns = new TraitRuns(this::setChanged);
+    private final BridgeHold bridgeHold = new BridgeHold();
+    private final BreedingParent breedingParent = new Parent();
 
     protected RackPlot(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -195,6 +200,7 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         if (current != null && current.isAlive()) {
             current.vatChanged();
         }
+        wakeBridges();
     }
 
     /**
@@ -236,6 +242,62 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
             current.vatChanged();
+        }
+        // A bridge cell breeds only from plots of its own formed rack.
+        wakeBridges();
+    }
+
+    // ---- breeding
+
+    /**
+     * The plot as a Gene Bridge cell's parent (FM7 item 4): what it holds (its own specimen, else its zone's), alive
+     * while in a formed rack. One object per plot.
+     */
+    public BreedingParent breedingParent() {
+        return breedingParent;
+    }
+
+    /** The plot's hold, which a bridge cell takes while it breeds from it: the plot pauses. */
+    public BridgeHold bridgeHold() {
+        return bridgeHold;
+    }
+
+    /**
+     * Wakes the Gene Bridges on the faces of the plot's floor blocks: one may wait for this plot's specimen, hold or
+     * rack. By default the plot's own block; a kind whose floor is wider overrides it.
+     */
+    protected void wakeBridges() {
+        if (level instanceof ServerLevel server && isLoadedPlot()) {
+            GeneBridges.parentChanged(server, worldPosition);
+        }
+    }
+
+    /** The plot as a breeding parent; see {@link #breedingParent()}. */
+    private final class Parent implements BreedingParent {
+        @Override
+        public ItemStack specimen() {
+            return plant;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return RackPlot.this.isAlive();
+        }
+
+        @Override
+        public BridgeHold bridgeHold() {
+            return bridgeHold;
+        }
+
+        @Override
+        public void bridgeHoldChanged() {
+            refreshLook();
+            LabNetwork current = lab;
+            if (current != null && current.isAlive()) {
+                current.vatChanged();
+            }
+            // A bridge waiting for this plot (another bridge held it) looks again.
+            wakeBridges();
         }
     }
 
@@ -426,6 +488,8 @@ public abstract class RackPlot<C extends RackController<?>> extends BlockEntity 
                 placedAt = server.getGameTime();
                 setChanged();
             }
+            // A bridge cell whose plot loads later finds it.
+            wakeBridges();
             BlockPos last = lastController;
             // A plot whose chunk loads after its controller's has the controller look again.
             if (last != null && server.isLoaded(last)) {

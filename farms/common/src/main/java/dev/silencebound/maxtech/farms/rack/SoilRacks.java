@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.farms.rack;
 
+import dev.silencebound.maxtech.farms.breeding.BridgeCells;
+import dev.silencebound.maxtech.farms.breeding.GeneBridgeBlock;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,6 +44,9 @@ public final class SoilRacks {
             BlockState state = level.getBlockState(at);
             if (state.getBlock() instanceof SoilTrayBlock) {
                 return SoilTrayBlock.isLower(state) ? RackScan.Cell.TRAY : RackScan.Cell.FRAME;
+            }
+            if (state.getBlock() instanceof GeneBridgeBlock) {
+                return BridgeCells.cellOf(state);
             }
             return state.getBlock() instanceof SoilRackControllerBlock ? RackScan.Cell.CONTROLLER : RackScan.Cell.NONE;
         };
@@ -107,7 +112,7 @@ public final class SoilRacks {
      * ({@link RackParts#refreshAround}). A walk from each linked cell is bounded one block beyond the most a formed
      * rack can have.
      */
-    static void blockChanged(Level level, BlockPos pos) {
+    public static void blockChanged(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel)) {
             return;
         }

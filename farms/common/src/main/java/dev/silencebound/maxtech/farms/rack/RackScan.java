@@ -20,8 +20,9 @@ import net.minecraft.core.Direction;
  * frames belong to the rack but are not plots. A cell in an unloaded chunk that the walk looks at keeps the rack from
  * forming until it loads. A stall row (FM6 item 3a, owner 2026-12-10) also lets its controller stand diagonal to a tray
  * or frame at the same height, in the mouth of the aisle between two rows ({@code diagonal}). Pure logic over a
- * {@link Cells} view, so the rule is tested without a level; the walk is bounded ({@link #blockLimit}). Each call
- * allocates its own state; any thread that may read the view.
+ * {@link Cells} view, so the rule is tested without a level; the walk is bounded ({@link #blockLimit}). A Gene Bridge
+ * cell (FM7 item 4, open choice 7a) links like a tray but is no plot: it counts for no plot limit, and its upper half
+ * is a {@link Cell#FILLER}, so units stack on it. Each call allocates its own state; any thread that may read the view.
  */
 public final class RackScan {
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -41,6 +42,11 @@ public final class RackScan {
          * (FM6 item 3e), so the row stays linked across it.
          */
         FILLER, CONTROLLER,
+        /**
+         * A Gene Bridge cell's lower half (FM7 item 4): part of the rack, linked like a tray, but no plot; its upper
+         * half above is a {@link #FILLER}.
+         */
+        BRIDGE,
         /** In a chunk that is not loaded. */
         UNLOADED
     }
@@ -66,9 +72,10 @@ public final class RackScan {
 
     /**
      * One scan's outcome: the result, the trays' positions (lowest layer first, then by x and z; empty unless
-     * {@link Result#FORMED}), the layer count (0 unless formed) and how many rack blocks the walk saw.
+     * {@link Result#FORMED}), the Gene Bridge cells' lower halves (in the order found; empty unless formed), the layer
+     * count (0 unless formed) and how many rack blocks the walk saw.
      */
-    public record Shape(Result result, LongArrayList plots, int layers, int blocks) {
+    public record Shape(Result result, LongArrayList plots, LongArrayList bridges, int layers, int blocks) {
         /** Whether the rack formed. */
         public boolean formed() {
             return result == Result.FORMED;
@@ -80,10 +87,16 @@ public final class RackScan {
 
     /**
      * Most rack blocks one walk visits for a cap of {@code maxPlots} trays: the trays, their frames, a wide stall's two
-     * fillers, the controller and a margin for misplaced ones. A larger linked set of blocks does not form.
+     * fillers, a bridge cell's two halves beside each, the controller and a margin for misplaced ones. A larger linked
+     * set of blocks does not form.
      */
     public static int blockLimit(int maxPlots) {
-        return (int) Math.min(Integer.MAX_VALUE / 2, 4L * maxPlots + 64);
+        return (int) Math.min(Integer.MAX_VALUE / 2, 6L * maxPlots + 64);
+    }
+
+    /** An empty outcome, before any scan. */
+    public static Shape none() {
+        return failed(Result.NO_TRAYS, 0);
     }
 
     /**
@@ -100,6 +113,7 @@ public final class RackScan {
      */
     public static Shape scan(Cells cells, long controller, int maxPlots, int maxLayers, int aisle, boolean diagonal) {
         LongArrayList plots = new LongArrayList();
+        LongArrayList bridges = new LongArrayList();
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         LongArrayList linked = new LongArrayList();
@@ -112,6 +126,8 @@ public final class RackScan {
             Cell cell = read(cells, pos);
             if (cell == Cell.TRAY) {
                 plots.add(pos);
+            } else if (cell == Cell.BRIDGE) {
+                bridges.add(pos);
             } else if (cell == Cell.CONTROLLER) {
                 controllers++;
             }
@@ -154,7 +170,7 @@ public final class RackScan {
             return failed(Result.TOO_MANY_LAYERS, seen.size());
         }
         plots.sort(RackScan::compare);
-        return new Shape(Result.FORMED, plots, layers, seen.size());
+        return new Shape(Result.FORMED, plots, bridges, layers, seen.size());
     }
 
     /**
@@ -277,11 +293,12 @@ public final class RackScan {
     }
 
     private static boolean isRack(Cell cell) {
-        return cell == Cell.TRAY || cell == Cell.FRAME || cell == Cell.FILLER || cell == Cell.CONTROLLER;
+        return cell == Cell.TRAY || cell == Cell.FRAME || cell == Cell.FILLER || cell == Cell.CONTROLLER
+                || cell == Cell.BRIDGE;
     }
 
     private static Shape failed(Result result, int blocks) {
-        return new Shape(result, new LongArrayList(), 0, blocks);
+        return new Shape(result, new LongArrayList(), new LongArrayList(), 0, blocks);
     }
 
     /** Lowest layer first, then by x, then by z. */

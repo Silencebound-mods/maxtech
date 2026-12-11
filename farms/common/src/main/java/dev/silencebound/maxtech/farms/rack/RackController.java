@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.lab.LabMachine;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabSpecimen;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -13,6 +14,7 @@ import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.farms.vat.VatUpgrades;
 import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.booster.CatalystItem;
+import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.research.Gate;
 import dev.silencebound.maxtech.lib.api.research.Waiters;
@@ -103,7 +105,7 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     /** The plots by the lamp they show, kept up to date by {@link #plotLampChanged}. */
     private int running;
     private int full;
-    private RackScan.Shape shape = new RackScan.Shape(RackScan.Result.NO_TRAYS, new LongArrayList(), 0, 0);
+    private RackScan.Shape shape = RackScan.none();
     private final ObjectArrayList<P> plots = new ObjectArrayList<>();
     private final Long2ObjectOpenHashMap<P> byOffset = new Long2ObjectOpenHashMap<>();
     private int shapeRevision;
@@ -270,6 +272,7 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
     private boolean form(ServerLevel server) {
         boolean wasFormed = shape.formed();
         int before = plots.size();
+        LongArrayList bridgesBefore = shape.bridges();
         shape = RackScan.scan(cells(server), worldPosition.asLong(), maxPlots(), maxLayers(), maxAisle(),
                 joinsDiagonally());
         ReferenceOpenHashSet<P> members = new ReferenceOpenHashSet<>();
@@ -319,7 +322,8 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
             countLamp(plots.get(i).lamp(), 1);
         }
         // A config change re-forms without a block event: the lab is told here, outside its own look.
-        if (!collecting && (wasFormed != shape.formed() || before != plots.size())) {
+        if (!collecting
+                && (wasFormed != shape.formed() || before != plots.size() || !bridgesBefore.equals(shape.bridges()))) {
             LabTubes.neighbourChanged(server, worldPosition);
         }
         return shape.formed();
@@ -411,6 +415,32 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
                 out.add(plot);
             }
         }
+    }
+
+    /**
+     * Adds the formed rack's Gene Bridge cells (FM7 item 4) to {@code out} for the lab's look at its tubes, each once,
+     * after {@link #collectPlots}: a cell runs on the MU of the lab its rack's controller joins, without a tube of its
+     * own (owner 2026-12-11). Cells in chunks that are not present are skipped. Called by the lab only.
+     */
+    public void collectBridges(ObjectArrayList<LabMachine> out) {
+        if (!shape.formed() || !(level instanceof ServerLevel server)) {
+            return;
+        }
+        LongArrayList cells = shape.bridges();
+        for (int i = 0; i < cells.size(); i++) {
+            long pos = cells.getLong(i);
+            if (Conduits.isChunkPresent(server, BlockPos.getX(pos), BlockPos.getZ(pos))
+                    && server.getBlockEntity(BlockPos.of(pos)) instanceof LabMachine bridge && !bridge.isRemoved()
+                    && !out.contains(bridge)) {
+                out.add(bridge);
+            }
+        }
+    }
+
+    /** The positions of the formed rack's Gene Bridge cells (their lower halves); empty unless formed. Read only. */
+    public LongArrayList bridges() {
+        ensureFormed();
+        return shape.bridges();
     }
 
     /** The lab the rack's plots belong to, or empty while none took them. */
@@ -955,7 +985,7 @@ public abstract class RackController<P extends RackPlot<?>> extends BlockEntity 
         plots.clear();
         byOffset.clear();
         shapeRevision++;
-        shape = new RackScan.Shape(RackScan.Result.NO_TRAYS, new LongArrayList(), 0, 0);
+        shape = RackScan.none();
     }
 
     /** Whether the controller holds nothing worth keeping on its dropped item: no items, the Normal rate, no zones. */
