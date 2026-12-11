@@ -67,9 +67,11 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -429,9 +431,12 @@ public final class MineralVatBlockEntity extends BlockEntity implements LabSpeci
         return cluster().sharedSlots();
     }
 
-    /** The climate card this vat runs with, from its cluster's shared slots; empty for none. Live, read only. */
-    public ItemStack climateCard() {
-        return sharedSlots().stack(CATALYST + Boosters.CLIMATE);
+    /**
+     * The biome tag of the climate card this vat runs with, from its cluster's shared slots ({@link Boosters#climate});
+     * null without one. A mineral's output has no biome conditions, so nothing reads it in a roll yet.
+     */
+    public @Nullable TagKey<Biome> climate() {
+        return Boosters.climate(sharedSlots(), CATALYST + Boosters.CLIMATE);
     }
 
     /** The catalyst this vat runs with, from its cluster's shared slots; empty for none. Live, read only. */

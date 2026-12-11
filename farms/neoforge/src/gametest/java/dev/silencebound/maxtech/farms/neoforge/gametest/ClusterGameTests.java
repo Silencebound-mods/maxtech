@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.ClimateCardItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
@@ -40,6 +42,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -168,8 +171,8 @@ public final class ClusterGameTests {
     }
 
     /**
-     * A card put into the shared slots through any member sits in the holder alone and counts for every member; a
-     * member's own upgrade slots stay empty.
+     * A card put into the shared slots through any member sits in the holder alone and counts for every member, and so
+     * does a climate card; a member's own upgrade and booster slots stay empty.
      */
     private static void sharedSlots(GameTestHelper helper) {
         MineralVatBlockEntity a = vat(helper, A);
@@ -185,7 +188,13 @@ public final class ClusterGameTests {
             helper.assertValueEqual(vat.speedPercent(), fast, "the speed of " + vat.getBlockPos());
             helper.assertValueEqual(ownCards(vat), vat == holder ? 1 : 0, "cards in " + vat.getBlockPos());
         }
-        helper.assertTrue(b.climateCard().isEmpty(), "no climate card");
+        helper.assertTrue(b.climate() == null, "no climate card yet");
+        a.sharedSlots().set(MineralVatBlockEntity.CATALYST + Boosters.CLIMATE,
+                ClimateCardItem.recorded(Tags.Biomes.IS_DESERT));
+        for (MineralVatBlockEntity vat : List.of(a, b, c)) {
+            helper.assertValueEqual(vat.climate(), Tags.Biomes.IS_DESERT, "the card's tag at " + vat.getBlockPos());
+            helper.assertValueEqual(ownCards(vat), vat == holder ? 2 : 0, "cards in " + vat.getBlockPos());
+        }
         helper.succeed();
     }
 
