@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "tag": "c:gems/diamond"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "K": {
+      "item": "maxtech_farms:canister_small"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "T": {
+      "item": "maxtech_farms:lab_tube"
+    }
+  },
+  "pattern": [
+    "GKG",
+    "TDT",
+    "IRI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:gene_bridge"
+  }
+}

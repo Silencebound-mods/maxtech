@@ -32,6 +32,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         StallData.translations(this::add);
         StallHologramData.translations(this::add);
         MaterialSwitchData.translations(this::add);
+        BreedingData.translations(this::add);
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.enriched_medium", "Enriched Medium");
         add("block.maxtech_farms.advanced_medium", "Advanced Medium");
@@ -187,6 +188,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.gel_vat.status.needs_research", "Needs class research");
         add("gui.maxtech_farms.gel_vat.status.no_medium", "No medium in the hub");
         add("gui.maxtech_farms.gel_vat.status.class_too_high", "Class too high for the hub's medium");
+        add("gui.maxtech_farms.gel_vat.status.breeding", "Paused: a Gene Bridge breeds from it");
         add("gui.maxtech_farms.gel_vat.status.paused", "Paused: the hub's output is full");
         add("gui.maxtech_farms.gel_vat.status.running", "Culturing");
         add("gui.maxtech_farms.gel_vat.status.running_dry", "Running dry (Hardy)");

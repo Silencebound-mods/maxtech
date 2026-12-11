@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
-import dev.silencebound.maxtech.farms.bench.ExperimentBenchBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.rack.RackController;
 import dev.silencebound.maxtech.farms.vat.GelVat;
@@ -42,7 +41,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<LabSpecimen> specimens = new ObjectArrayList<>();
-    private final ObjectArrayList<ExperimentBenchBlockEntity> benches = new ObjectArrayList<>();
+    private final ObjectArrayList<LabMachine> benches = new ObjectArrayList<>();
     private final ObjectArrayList<RackController<?>> racks = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
@@ -123,8 +122,8 @@ final class LabNetworkLogic implements NetworkLogic {
     }
 
     /**
-     * Looks at every tube's neighbours for hubs, ports, mixers, benches and specimen blocks, marks the tube faces
-     * towards them and hands what it found to the lab. Runs on topology and neighbour events only.
+     * Looks at every tube's neighbours for hubs, ports, mixers, benches, bridges and specimen blocks, marks the tube
+     * faces towards them and hands what it found to the lab. Runs on topology and neighbour events only.
      */
     private void rescan(Network network, LabNetwork lab) {
         hubs.clear();
@@ -191,7 +190,7 @@ final class LabNetworkLogic implements NetworkLogic {
                 if (!mixers.contains(mixer)) {
                     mixers.add(mixer);
                 }
-            } else if (neighbour instanceof ExperimentBenchBlockEntity bench && !bench.isRemoved()) {
+            } else if (neighbour instanceof LabMachine bench && !bench.isRemoved()) {
                 faces |= bit;
                 if (!benches.contains(bench)) {
                     benches.add(bench);

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
 import dev.silencebound.maxtech.farms.mineral.MineralVatContent;
 import dev.silencebound.maxtech.farms.rack.SoilRackContent;
@@ -111,6 +112,10 @@ final class FarmsDataGenerators {
             // Like the hub, the mixer adds what it holds in its own getDrops.
             add(FarmsContent.MIXER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(FarmsContent.MIXER.get()))));
+            // Like the mixer, the Gene Bridge adds its slots, gel and run in its own getDrops.
+            add(BreedingContent.GENE_BRIDGE.get(),
+                    LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                            .add(LootItem.lootTableItem(BreedingContent.GENE_BRIDGE.get()))));
             // Like the mixer, the bench adds its slots, selection and run in its own getDrops.
             add(FarmsContent.EXPERIMENT_BENCH.get(),
                     LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
@@ -218,12 +223,12 @@ final class FarmsDataGenerators {
         @Override
         protected Iterable<Block> getKnownBlocks() {
             List<Block> known = new ArrayList<>(List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
-                    FarmsContent.MIXER.get(), FarmsContent.EXPERIMENT_BENCH.get(), FarmsContent.VAT_CAGE.get(),
-                    FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(), BioForgeContent.LAB_GLASS.get(),
-                    MineralVatContent.MINERAL_VAT.get(), SoilRackContent.SOIL_TRAY.get(),
-                    SoilRackContent.CONTROLLER.get(), SoilRackContent.RACK_CATWALK.get(),
-                    SoilRackContent.RACK_LADDER.get(), StallContent.STALL.get(), StallContent.BIG_STALL.get(),
-                    StallContent.CONTROLLER.get()));
+                    FarmsContent.MIXER.get(), BreedingContent.GENE_BRIDGE.get(), FarmsContent.EXPERIMENT_BENCH.get(),
+                    FarmsContent.VAT_CAGE.get(), FarmsContent.VAT_CONTROLLER.get(), BioForgeContent.BIO_FORGE.get(),
+                    BioForgeContent.LAB_GLASS.get(), MineralVatContent.MINERAL_VAT.get(),
+                    SoilRackContent.SOIL_TRAY.get(), SoilRackContent.CONTROLLER.get(),
+                    SoilRackContent.RACK_CATWALK.get(), SoilRackContent.RACK_LADDER.get(), StallContent.STALL.get(),
+                    StallContent.BIG_STALL.get(), StallContent.CONTROLLER.get()));
             for (var ore : MaterialContent.ores()) {
                 known.add(ore.get());
             }

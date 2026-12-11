@@ -63,12 +63,18 @@ enum ShowcaseLabel {
                                             "the rack"), CROPS_BENCH("Experiment bench", "Research tab:", "Crops"),
 
     ANIMALS_HUB("Lab hub", "Advanced", "medium for", "every stall"), ANIMALS_CONTROLLER("Row controller", "Tool cards",
-            "are inside;",
-            "use it"), ANIMALS_COW("Cow", "Full size", "in a normal", "stall"), ANIMALS_SHEEP("Red sheep", "Keeps its",
-                    "wool colour"), ANIMALS_CHICKEN("Chicken", "Every animal", "keeps its", "own size"), ANIMALS_HORSE(
-                            "Horse", "Big stall:", "two wide,", "three long"), ANIMALS_BACK("Back row", "White sheep,",
-                                    "pig, goat,", "mooshroom"), ANIMALS_CHEST("Chest", "Empty buckets,", "bottles",
-                                            "and bowls"), ANIMALS_BENCH("Experiment bench", "Research tab:", "Animals");
+            "are inside;", "use it"), ANIMALS_COW("Cow", "Full size", "in a normal", "stall"), ANIMALS_SHEEP(
+                    "Red sheep", "Keeps its", "wool colour"), ANIMALS_CHICKEN("Chicken", "Every animal", "keeps its",
+                            "own size"), ANIMALS_HORSE("Horse", "Big stall:", "two wide,", "three long"), ANIMALS_BACK(
+                                    "Back row", "White sheep,", "pig, goat,", "mooshroom"), ANIMALS_CHEST("Chest",
+                                            "Empty buckets,", "bottles", "and bowls"), ANIMALS_BENCH("Experiment bench",
+                                                    "Research tab:", "Animals"), BREEDING_HUB("Lab hub", "Powers the",
+                                                            "bridges"), BREEDING_BRIDGE("Gene Bridge", "Breeds the",
+                                                                    "two vats beside",
+                                                                    "it; parents pause"), BREEDING_REFUSED(
+                                                                            "Gene Bridge", "Different", "minerals:",
+                                                                            "refused"), BREEDING_CHEST("Chest",
+                                                                                    "Gel bucket", "and canister");
 
     private final List<String> lines;
 

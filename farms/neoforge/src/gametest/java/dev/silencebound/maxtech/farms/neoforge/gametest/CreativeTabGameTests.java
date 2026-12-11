@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.breeding.BreedingContent;
 import dev.silencebound.maxtech.farms.animal.AnimalContent;
 import dev.silencebound.maxtech.farms.animal.ToolCardItem;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
@@ -68,12 +69,12 @@ public final class CreativeTabGameTests {
         List<Item> expected = new ArrayList<>(List.of(FarmsContent.LAB_HUB_ITEM.get(),
                 FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.VAT_CAGE_ITEM.get(),
                 FarmsContent.VAT_CONTROLLER_ITEM.get(), FarmsContent.MIXER_ITEM.get(),
-                FarmsContent.EXPERIMENT_BENCH_ITEM.get(), FarmsContent.CANISTER_SMALL.get(),
-                FarmsContent.CANISTER_MEDIUM.get(), FarmsContent.CANISTER_LARGE.get(),
-                NutrientFluids.BASIC_BUCKET.get(), NutrientFluids.ENRICHED_BUCKET.get(),
-                NutrientFluids.ADVANCED_BUCKET.get(), NutrientFluids.GEL_BUCKET.get(),
-                NutrientFluids.NUCLEOTIDE_MIX.get(), FarmsContent.SAMPLER.get(), FarmsContent.VIAL.get(),
-                FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 1).get(),
+                FarmsContent.EXPERIMENT_BENCH_ITEM.get(), BreedingContent.GENE_BRIDGE_ITEM.get(),
+                FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
+                FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(),
+                NutrientFluids.ENRICHED_BUCKET.get(), NutrientFluids.ADVANCED_BUCKET.get(),
+                NutrientFluids.GEL_BUCKET.get(), NutrientFluids.NUCLEOTIDE_MIX.get(), FarmsContent.SAMPLER.get(),
+                FarmsContent.VIAL.get(), FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 1).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 2).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 3).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 1).get(),
