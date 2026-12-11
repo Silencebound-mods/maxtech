@@ -117,6 +117,7 @@ public final class CreativeTabGameTests {
         for (RegistryEntry<Item, CatalystItem> catalyst : BoosterContent.catalysts()) {
             expected.add(catalyst.get());
         }
+        expected.add(BoosterContent.CLIMATE_CARD.get());
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
                 CreativeModeTabs.TOOLS_AND_UTILITIES)) {

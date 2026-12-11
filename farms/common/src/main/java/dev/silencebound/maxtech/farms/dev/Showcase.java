@@ -34,6 +34,8 @@ import dev.silencebound.maxtech.farms.stall.StallBlock;
 import dev.silencebound.maxtech.farms.stall.StallBlockEntity;
 import dev.silencebound.maxtech.farms.stall.StallContent;
 import dev.silencebound.maxtech.farms.stall.StallRowControllerBlockEntity;
+import dev.silencebound.maxtech.farms.booster.BoosterContent;
+import dev.silencebound.maxtech.farms.booster.ClimateCardItem;
 import dev.silencebound.maxtech.farms.vat.GelVat;
 import dev.silencebound.maxtech.farms.vat.VatCage;
 import dev.silencebound.maxtech.farms.vat.VatControllerBlock;
@@ -52,8 +54,11 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
@@ -193,6 +198,7 @@ public final class Showcase {
                 case CROPS -> crops(pad);
                 case ANIMALS -> animals(pad);
                 case BREEDING -> breeding(pad);
+                case BOOSTERS -> boosters(pad);
             }
             pads.put(station, pad.origin);
             hubs.put(station, List.copyOf(pad.hubs));
@@ -538,6 +544,35 @@ public final class Showcase {
                 SimpleFluidContent.copyOf(new FluidStack(NutrientFluids.GEL_SOURCE.get(), 1_000)));
         pad.chest(6, 10, new ItemStack(NutrientFluids.GEL_BUCKET.get()), canister);
         pad.sign(6, 9, ShowcaseLabel.BREEDING_CHEST);
+    }
+
+    /**
+     * Creeper vats without a catalyst, with catalyst I and with III (discs need a skeleton's kill), a creeper vat with
+     * a desert climate card, and a chest of blank and recorded climate cards and catalysts.
+     */
+    private static void boosters(Pad pad) {
+        pad.lab(WEST, 4, 8, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 3, ShowcaseLabel.DROPS_HUB);
+        pad.vat(4, 3, "creeper", ShowcaseLabel.BOOSTERS_NONE);
+        pad.vat(8, 3, "creeper", ShowcaseLabel.BOOSTERS_I).slots().set(GelVat.CATALYST,
+                new ItemStack(BoosterContent.CATALYST_I.get()));
+        pad.lab(WEST, 9, 8, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 8, ShowcaseLabel.DROPS_HUB);
+        pad.vat(4, 8, "creeper", ShowcaseLabel.BOOSTERS_III).slots().set(GelVat.CATALYST,
+                new ItemStack(BoosterContent.CATALYST_III.get()));
+        pad.vat(8, 8, "creeper", ShowcaseLabel.BOOSTERS_CLIMATE).slots().set(GelVat.CLIMATE,
+                ClimateCardItem.recorded(climate("is_desert")));
+        pad.chest(6, 12, new ItemStack(BoosterContent.CLIMATE_CARD.get(), 8),
+                ClimateCardItem.recorded(climate("is_plains")), ClimateCardItem.recorded(climate("is_desert")),
+                ClimateCardItem.recorded(climate("is_nether")), ClimateCardItem.recorded(climate("is_ocean")),
+                new ItemStack(BoosterContent.CATALYST_I.get()), new ItemStack(BoosterContent.CATALYST_II.get()),
+                new ItemStack(BoosterContent.CATALYST_III.get()));
+        pad.sign(6, 11, ShowcaseLabel.BOOSTERS_CHEST);
+    }
+
+    /** The common biome tag {@code c:<path>}. */
+    private static TagKey<Biome> climate(String path) {
+        return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", path));
     }
 
     /** The crops station's rack: shelf rows along x from {@link #CROPS_FIRST} to {@link #CROPS_LAST}. */

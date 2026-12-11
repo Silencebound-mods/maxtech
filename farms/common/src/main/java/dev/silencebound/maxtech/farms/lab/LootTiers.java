@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Splits a mob loot table, in its JSON form, into the drop tiers of Farms PRD 9, so a gel vat rolls the real table
@@ -74,6 +75,11 @@ public final class LootTiers {
     private static final String CONDITION = "condition";
     private static final String CONDITIONS = "conditions";
     private static final String KILLED_BY_PLAYER = "minecraft:killed_by_player";
+    private static final String LOCATION_CHECK = "minecraft:location_check";
+    private static final String PREDICATE = "predicate";
+    private static final String BIOMES = "biomes";
+    /** The fields of an entity predicate that hold a location predicate. */
+    private static final String[] ENTITY_LOCATIONS = {"location", "stepping_on"};
     /** Chances under this are rare drops, which Lucky raises. */
     private static final float LUCKY_BELOW = 0.1F;
 
@@ -328,6 +334,135 @@ public final class LootTiers {
             return chance;
         }
         return (float) Math.min(1.0, chance * multiplier);
+    }
+
+    /**
+     * {@code split} as a block with a climate card rolls it (owner 2026-12-11, open choice 12a): each biome condition
+     * holds when {@code matches} accepts its {@code biomes} (the JSON of a biome list or tag, which the card's biomes
+     * meet) and never otherwise; a block without a card passes a {@code matches} that accepts nothing. A biome
+     * condition is a {@code minecraft:location_check} whose predicate names biomes, or an {@code entity_properties} on
+     * {@code this} whose {@code location} or {@code stepping_on} does; the rest of such a predicate (position, light,
+     * block) is kept and still tested where the roll happens. Other conditions are unchanged.
+     */
+    public static Split withClimate(Split split, Predicate<JsonElement> matches) {
+        List<JsonObject> playerKill = new ArrayList<>(split.playerKill().size());
+        for (JsonObject pool : split.playerKill()) {
+            playerKill.add(withClimate(pool, matches).getAsJsonObject());
+        }
+        JsonObject common = withClimate(split.common(), matches).getAsJsonObject();
+        return new Split(common, List.copyOf(playerKill), split.entries(), split.empty(),
+                split.opens() ? withClimate(split.boosted(), matches).getAsJsonObject() : common, split.opens());
+    }
+
+    /** Whether {@code split} has a biome condition anywhere ({@link #withClimate(Split, Predicate)}). */
+    public static boolean hasBiomeCondition(Split split) {
+        if (hasBiomeCondition(split.common()) || hasBiomeCondition(split.boosted())) {
+            return true;
+        }
+        for (JsonObject pool : split.playerKill()) {
+            if (hasBiomeCondition(pool)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code element} has a biome condition anywhere. */
+    static boolean hasBiomeCondition(JsonElement element) {
+        if (element.isJsonArray()) {
+            for (JsonElement item : element.getAsJsonArray()) {
+                if (hasBiomeCondition(item)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (!element.isJsonObject()) {
+            return false;
+        }
+        JsonObject object = element.getAsJsonObject();
+        String type = stringOf(object, CONDITION);
+        if (LOCATION_CHECK.equals(type) && namesBiomes(object.get(PREDICATE))) {
+            return true;
+        }
+        if (isEntityOnThis(object, type) && object.get(PREDICATE) instanceof JsonObject predicate) {
+            for (String field : ENTITY_LOCATIONS) {
+                if (namesBiomes(predicate.get(field))) {
+                    return true;
+                }
+            }
+        }
+        for (var field : object.entrySet()) {
+            if (hasBiomeCondition(field.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A copy of {@code element} with its biome conditions decided by {@code matches}. */
+    private static JsonElement withClimate(JsonElement element, Predicate<JsonElement> matches) {
+        if (element.isJsonArray()) {
+            JsonArray copy = new JsonArray();
+            for (JsonElement item : element.getAsJsonArray()) {
+                copy.add(withClimate(item, matches));
+            }
+            return copy;
+        }
+        if (!element.isJsonObject()) {
+            return element.deepCopy();
+        }
+        JsonObject object = element.getAsJsonObject();
+        String type = stringOf(object, CONDITION);
+        if (LOCATION_CHECK.equals(type) && object.get(PREDICATE) instanceof JsonObject predicate
+                && predicate.has(BIOMES)) {
+            if (!matches.test(predicate.get(BIOMES))) {
+                return constant(false);
+            }
+            JsonObject rest = predicate.deepCopy();
+            rest.remove(BIOMES);
+            if (rest.isEmpty()) {
+                return constant(true);
+            }
+            JsonObject copy = object.deepCopy();
+            copy.add(PREDICATE, rest);
+            return copy;
+        }
+        if (isEntityOnThis(object, type) && object.get(PREDICATE) instanceof JsonObject predicate) {
+            JsonObject rest = predicate.deepCopy();
+            boolean named = false;
+            for (String field : ENTITY_LOCATIONS) {
+                if (!(rest.get(field) instanceof JsonObject location) || !location.has(BIOMES)) {
+                    continue;
+                }
+                named = true;
+                if (!matches.test(location.get(BIOMES))) {
+                    return constant(false);
+                }
+                location.remove(BIOMES);
+                if (location.isEmpty()) {
+                    rest.remove(field);
+                }
+            }
+            if (named) {
+                JsonObject copy = object.deepCopy();
+                copy.add(PREDICATE, rest);
+                return copy;
+            }
+        }
+        JsonObject copy = new JsonObject();
+        for (var field : object.entrySet()) {
+            copy.add(field.getKey(), withClimate(field.getValue(), matches));
+        }
+        return copy;
+    }
+
+    private static boolean isEntityOnThis(JsonObject condition, String type) {
+        return "minecraft:entity_properties".equals(type) && "this".equals(stringOf(condition, "entity"));
+    }
+
+    private static boolean namesBiomes(@Nullable JsonElement predicate) {
+        return predicate instanceof JsonObject object && object.has(BIOMES);
     }
 
     /**

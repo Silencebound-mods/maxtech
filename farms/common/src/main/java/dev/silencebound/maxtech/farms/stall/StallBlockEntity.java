@@ -33,6 +33,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -257,9 +259,12 @@ public final class StallBlockEntity extends RackPlot<StallRowControllerBlockEnti
         double lucky = pass.lucky(traits());
         AnimalYield.Cycle cycle = row.cycle();
         int catalyst = pass.catalystPercent(row.slots(), row.catalystSlot());
+        @Nullable
+        TagKey<Biome> climate = row.climate();
         boolean opened = false;
         for (int i = 0; i < rolls; i++) {
-            opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, cycle);
+            opened |= AnimalYield.roll(pass.level(), animal, row.cards(), row, pass.random(), lucky, catalyst, climate,
+                    cycle);
             drop(pass, cycle.loot);
             drop(pass, cycle.products);
             for (int f = 0; f < cycle.fluids.size(); f++) {
