@@ -29,10 +29,17 @@ rule comes from a design decision; when one gets in the way, ask the owner inste
 9. **Multiblocks form visibly.** Each has an unformed and a formed look; formed walls join with connected textures and
    lit seams, so a structure reads as one machine.
 10. **Calm motion.** Animation where it helps, decided per block; large rooms of machines stay calm.
-11. **Short text.** Guide pages short and to the point, like AE2's; tooltips one or two lines; every string through lang
+11. **No z-fighting.** Two faces that lie in one plane and look different (another texture, or another colour on a
+    tinted or untextured quad) must be separated or culled: move one a sub-pixel apart (as the gel vat's collar and
+    floor plate do) or drop the hidden one. Every mod's `BlockModelOverlapTest` checks its generated block models, and
+    each block entity renderer has a test that records what it draws (Lib's `ModelFaces`, `Faces` and
+    `RecordingBuffers`). An overlap that is meant, such as an ore's overlay on its base, is allowed in that test with
+    `Faces.allow` or `Faces.allowKeys` for that one model or renderer and a one-line reason; an allow that no longer
+    matches fails, so none goes stale.
+12. **Short text.** Guide pages short and to the point, like AE2's; tooltips one or two lines; every string through lang
     keys.
 
 ## Scope
 
-12. **No bloat.** One active mod besides Lib at a time, no placeholder content, and concepts stay out of the repository
+13. **No bloat.** One active mod besides Lib at a time, no placeholder content, and concepts stay out of the repository
     until work on them starts (`CLAUDE.md`, "More mods in this repository").

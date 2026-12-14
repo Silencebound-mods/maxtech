@@ -274,7 +274,7 @@ final class DataFaces {
             return at;
         }
         float end = Math.min(x0 + aw, at + aw * (float) Math.min(1.0, (double) bytes / total));
-        quads.rect(at, y, end, y + height, ScreenPainter.alpha(colour, 0xD0));
+        quads.fillRect(at, y, end, y + height, ScreenPainter.alpha(colour, 0xD0));
         return end;
     }
 
@@ -341,7 +341,7 @@ final class DataFaces {
                 continue;
             }
             float bar = (float) (Math.min(1.0, value / scale) * (y1 - y0));
-            quads.rect(x0 + step * (i + 0.12F), y0, x0 + step * (i + 0.88F), y0 + Math.max(bar, line * 2),
+            quads.fillRect(x0 + step * (i + 0.12F), y0, x0 + step * (i + 0.88F), y0 + Math.max(bar, line * 2),
                     ScreenPainter.alpha(accent, i == hours - 1 ? 0xE0 : 0x90));
         }
         float small2 = label * 0.7F;

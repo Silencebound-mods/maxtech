@@ -345,7 +345,8 @@ public final class StallData {
                     box(model, dx, dy, dz, inLow, StallLook.GATE_PANEL_TOP, 0, inHigh, StallLook.GATE_TOP,
                             StallLook.GATE_RAIL_DEPTH, "#frame", "#frame");
                 } else if (along == Along.BACK) {
-                    box(model, dx, dy, dz, 3, f, 11, 13, f + 4, 15, "#casing", "#casing");
+                    // The trough starts on the bedding, not inside it: its bottom and back would lie on the bedding's.
+                    box(model, dx, dy, dz, 3, StallLook.FEET, 11, 13, f + 4, 15, "#casing", "#casing");
                     box(model, dx, dy, dz, 4, f + 3, 12, 12, f + 4.2F, 14, "#hay", "#hay");
                 }
             }

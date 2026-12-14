@@ -66,6 +66,8 @@ world and its seed are in `docs/release/screenshots.md`.
 
 - Read the screenshots with the Read tool (it shows images) and compare with what the change should draw: textures
   and models, lighting and layers, text fitting its box, nothing drawn through walls that shouldn't be.
+- Flicker where two surfaces meet is z-fighting: the model or renderer overlap tests should have caught it, so add the
+  case to them and separate the faces (`docs/design-principles.md`, "No z-fighting").
 - Screens and widgets need the menu open; take those with F2 in game (they land in the same folder) or ask the owner.
 - Check the log too: `runs/storage-neoforge/client/logs/latest.log` for missing textures or models ("Missing", "Unable
   to load model"), lang keys shown raw, and exceptions from our packages.

@@ -200,15 +200,25 @@ final class MineralVatRenderer
             return;
         }
         pose.pushPose();
-        pose.translate(0.5F - ORE_SIZE / 2, FLOOR, 0.5F - ORE_SIZE / 2);
-        pose.pushPose();
-        pose.scale(ORE_SIZE, ORE_SIZE, ORE_SIZE);
+        placeOre(pose);
         blocks.renderSingleBlock(ore, pose, buffers, packedLight, OverlayTexture.NO_OVERLAY);
         pose.popPose();
-        pose.translate((ORE_SIZE - SPECIMEN_SIZE) / 2, ORE_SIZE, (ORE_SIZE - SPECIMEN_SIZE) / 2);
-        pose.scale(SPECIMEN_SIZE, SPECIMEN_SIZE, SPECIMEN_SIZE);
+        pose.pushPose();
+        placeSpecimen(pose);
         blocks.renderSingleBlock(specimen, pose, buffers, packedLight, OverlayTexture.NO_OVERLAY);
         pose.popPose();
+    }
+
+    /** Turns {@code pose} into the ore block's: a small block on the vat's floor, in its middle. */
+    static void placeOre(PoseStack pose) {
+        pose.translate(0.5F - ORE_SIZE / 2, FLOOR, 0.5F - ORE_SIZE / 2);
+        pose.scale(ORE_SIZE, ORE_SIZE, ORE_SIZE);
+    }
+
+    /** Turns {@code pose} into the specimen block's: a bigger block standing on the ore. */
+    static void placeSpecimen(PoseStack pose) {
+        pose.translate(0.5F - SPECIMEN_SIZE / 2, FLOOR + ORE_SIZE, 0.5F - SPECIMEN_SIZE / 2);
+        pose.scale(SPECIMEN_SIZE, SPECIMEN_SIZE, SPECIMEN_SIZE);
     }
 
     private static ItemStack stackOf(ResourceLocation id) {

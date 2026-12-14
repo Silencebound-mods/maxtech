@@ -393,7 +393,7 @@ final class ScriptFaces {
                     float y0 = y1 - ScriptLayout.LINE * pixel * 0.4F;
                     quads.rect(x0, y0, x1, y1, ScreenPainter.alpha(accent, 0x30));
                     if (d.fraction() > 0) {
-                        quads.rect(x0, y0, x0 + (x1 - x0) * d.fraction(), y1, ScreenPainter.alpha(accent, 0xB0));
+                        quads.fillRect(x0, y0, x0 + (x1 - x0) * d.fraction(), y1, ScreenPainter.alpha(accent, 0xB0));
                     }
                 }
                 case PROGRESS -> progress(pose, collector, font, quads, d, x0, x1, yBottom, yTop, accent);
@@ -424,7 +424,7 @@ final class ScriptFaces {
                     quads.rect(x0, yBottom, x1, yTop, ScreenPainter.alpha(accent, 0x20));
                     for (int i = 0; i < shares.length; i++) {
                         float next = at + shares[i] * (x1 - x0);
-                        quads.rect(at, yBottom, next, yTop, ScreenPainter.alpha(accent, i % 2 == 0 ? 0xC0 : 0x70));
+                        quads.fillRect(at, yBottom, next, yTop, ScreenPainter.alpha(accent, i % 2 == 0 ? 0xC0 : 0x70));
                         at = next;
                     }
                 }
@@ -494,7 +494,8 @@ final class ScriptFaces {
         float barY = yBottom + h * 0.1F;
         quads.rect(x0, barY, x1, barY + barHeight, ScreenPainter.alpha(accent, 0x30));
         if (d.fraction() > 0) {
-            quads.rect(x0, barY, x0 + (x1 - x0) * d.fraction(), barY + barHeight, ScreenPainter.alpha(accent, 0xC0));
+            quads.fillRect(x0, barY, x0 + (x1 - x0) * d.fraction(), barY + barHeight,
+                    ScreenPainter.alpha(accent, 0xC0));
         }
         float height = h * 0.4F;
         float y = yBottom + h * 0.45F;
@@ -513,11 +514,11 @@ final class ScriptFaces {
         float start = -PI / 2;
         float angle = start + PI * Math.max(0, d.fraction());
         quads.arc(cx, cy, inner, radius, start, PI / 2, ScreenPainter.alpha(accent, 0x30));
-        quads.arc(cx, cy, inner, radius, start, angle, ScreenPainter.alpha(accent, 0xB0));
+        quads.fillArc(cx, cy, inner, radius, start, angle, ScreenPainter.alpha(accent, 0xB0));
         quads.segment(cx, cy, cx + (float) Math.sin(angle) * inner * 0.95F,
                 cy + (float) Math.cos(angle) * inner * 0.95F, Math.max(0.01F, radius * 0.05F),
                 ScreenPainter.alpha(accent, 0xFF));
-        quads.arc(cx, cy, 0, radius * 0.07F, 0, 2 * PI, ScreenPainter.alpha(accent, 0xFF));
+        quads.fillArc(cx, cy, 0, radius * 0.07F, 0, 2 * PI, ScreenPainter.alpha(accent, 0xFF));
         float height = fit(font, d.main(), Math.min(ah * 0.2F, radius * 0.4F), aw * 0.6F);
         ScreenPainter.text(pose, collector, font, d.main(), cx, y0 + ah * 0.02F, height, accent, true, 0);
         float small = Math.min(ah * 0.12F, radius * 0.25F);
@@ -533,7 +534,7 @@ final class ScriptFaces {
         float cx = (x0 + x1) / 2;
         float cy = (y0 + y1) / 2;
         quads.arc(cx, cy, radius * 0.76F, radius, 0, 2 * PI, ScreenPainter.alpha(accent, 0x30));
-        quads.arc(cx, cy, radius * 0.76F, radius, 0, 2 * PI * Math.max(0, d.fraction()),
+        quads.fillArc(cx, cy, radius * 0.76F, radius, 0, 2 * PI * Math.max(0, d.fraction()),
                 ScreenPainter.alpha(accent, 0xC0));
         float inside = radius * 1.4F;
         float height = fit(font, d.main(), radius * 0.5F, inside);

@@ -152,8 +152,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         float y1 = y0 + look[5];
         float z1 = z0 + look[6];
         if (VatLook.box(look[0])) {
-            drawFloor(poseStack.last(), buffers, packedLight, look);
-            drawBars(poseStack.last(), buffers, packedLight, x0, y0, z0, x1, y1, z1);
+            TextureAtlasSprite white = sprite(WHITE);
+            drawFloor(poseStack.last(), buffers, packedLight, look, sprite(FLOOR));
+            drawBars(poseStack.last(), buffers, packedLight, white, x0, y0, z0, x1, y1, z1);
             if (VatLook.gel(look[0])) {
                 if (display.drawsInside()) {
                     float built = panel == null ? 1F : panel.built(gameTime, partialTick);
@@ -161,11 +162,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
                     drawMob(view, poseStack, buffers, packedLight, look, facing, built, running,
                             (gameTime + partialTick) / 20F);
                 }
-                VertexConsumer gel = buffers.getBuffer(Sheets.translucentCullBlockSheet());
-                box(gel, poseStack.last(), sprite(GEL), GEL_COLOUR, packedLight, x0 + GAP, y0 + FLOOR_HEIGHT, z0 + GAP,
-                        x1 - GAP, y1 - GAP, z1 - GAP);
+                drawGel(poseStack.last(), buffers, packedLight, sprite(GEL), x0, y0, z0, x1, y1, z1);
             }
-            drawCollar(poseStack.last(), buffers, packedLight, look[0], x0, y0, z0, x1, z1);
+            drawCollar(poseStack.last(), buffers, packedLight, white, look[0], x0, y0, z0, x1, z1);
         }
         if (panel != null) {
             BlockPos pos = controller.getBlockPos();
@@ -232,9 +231,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
     }
 
     /** The dark metal plate over the bottom layer's floor (2B), one plate per block so its texture tiles. */
-    private static void drawFloor(PoseStack.Pose pose, MultiBufferSource buffers, int light, int[] look) {
+    static void drawFloor(PoseStack.Pose pose, MultiBufferSource buffers, int light, int[] look,
+            TextureAtlasSprite plate) {
         VertexConsumer out = buffers.getBuffer(Sheets.cutoutBlockSheet());
-        TextureAtlasSprite plate = sprite(FLOOR);
         float y0 = look[2] + GAP;
         // Just under the collar's top, which overlaps the plate's edge: level tops would fight.
         float y1 = look[2] + FLOOR_HEIGHT - GAP;
@@ -251,10 +250,9 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
      * Thin bars (3B) along the box's four upright and four top edges, solid on every side so they show through the
      * glass from inside too; the lit collar is the bottom ring.
      */
-    private static void drawBars(PoseStack.Pose pose, MultiBufferSource buffers, int light, float x0, float y0,
-            float z0, float x1, float y1, float z1) {
+    static void drawBars(PoseStack.Pose pose, MultiBufferSource buffers, int light, TextureAtlasSprite white, float x0,
+            float y0, float z0, float x1, float y1, float z1) {
         VertexConsumer out = buffers.getBuffer(Sheets.cutoutBlockSheet());
-        TextureAtlasSprite white = sprite(WHITE);
         float ox0 = x0 - BAR_OUT;
         float oz0 = z0 - BAR_OUT;
         float ox1 = x1 + BAR_OUT;
@@ -357,22 +355,31 @@ final class VatCageRenderer implements BlockEntityRenderer<VatControllerBlockEnt
         }
     }
 
-    private static void drawCollar(PoseStack.Pose pose, MultiBufferSource buffers, int packedLight, int bits, float x0,
-            float y0, float z0, float x1, float z1) {
+    /** The gel filling the box above the floor plate, just inside the cage. */
+    static void drawGel(PoseStack.Pose pose, MultiBufferSource buffers, int light, TextureAtlasSprite gel, float x0,
+            float y0, float z0, float x1, float y1, float z1) {
+        box(buffers.getBuffer(Sheets.translucentCullBlockSheet()), pose, gel, GEL_COLOUR, light, x0 + GAP,
+                y0 + FLOOR_HEIGHT, z0 + GAP, x1 - GAP, y1 - GAP, z1 - GAP);
+    }
+
+    static void drawCollar(PoseStack.Pose pose, MultiBufferSource buffers, int packedLight, TextureAtlasSprite white,
+            int bits, float x0, float y0, float z0, float x1, float z1) {
         int tone = VatLook.tone(bits);
         int light = tone == VatLook.IDLE ? packedLight : LightTexture.FULL_BRIGHT;
         int colour = TONE_COLOURS[Math.clamp(tone, 0, TONE_COLOURS.length - 1)];
         VertexConsumer collar = buffers.getBuffer(Sheets.cutoutBlockSheet());
-        TextureAtlasSprite white = sprite(WHITE);
         float bx0 = x0 - GAP;
         float bz0 = z0 - GAP;
         float bx1 = x1 + GAP;
         float bz1 = z1 + GAP;
         float top = y0 + COLLAR_SIZE;
-        box(collar, pose, white, colour, light, bx0, y0 - GAP, bz0, bx1, top, z0 + COLLAR_SIZE);
-        box(collar, pose, white, colour, light, bx0, y0 - GAP, z1 - COLLAR_SIZE, bx1, top, bz1);
-        box(collar, pose, white, colour, light, bx0, y0 - GAP, bz0, x0 + COLLAR_SIZE, top, bz1);
-        box(collar, pose, white, colour, light, x1 - COLLAR_SIZE, y0 - GAP, bz0, bx1, top, bz1);
+        // The inner sides stay just behind the uprights' inner sides, which start at the floor: level sides would
+        // fight.
+        float in = COLLAR_SIZE - GAP;
+        box(collar, pose, white, colour, light, bx0, y0 - GAP, bz0, bx1, top, z0 + in);
+        box(collar, pose, white, colour, light, bx0, y0 - GAP, z1 - in, bx1, top, bz1);
+        box(collar, pose, white, colour, light, bx0, y0 - GAP, bz0, x0 + in, top, bz1);
+        box(collar, pose, white, colour, light, x1 - in, y0 - GAP, bz0, bx1, top, bz1);
     }
 
     /**
