@@ -21,6 +21,8 @@ Requires JDK 25.
 
 ## Documentation
 
+- The wiki at https://silencebound-mods.github.io/maxtech/ has the player guide, the reference (blocks and items,
+  recipes, config) and the api docs, for the latest release and for `dev` (main).
 - [PRD.md](PRD.md) holds the shared requirements and [storage/PRD.md](storage/PRD.md) Storage's.
 - Architecture decisions are in [docs/adr](docs/adr).
 - Contributing and security reports: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
