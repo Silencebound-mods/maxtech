@@ -1,6 +1,15 @@
 {
   "parent": "minecraft:item/generated",
+  "loader": "neoforge:item_layers",
+  "neoforge_data": {
+    "layers": {
+      "0": {
+        "color": "ffa8d488"
+      }
+    }
+  },
+  "render_types": {},
   "textures": {
-    "layer0": "maxtech_farms:item/verdant_steel_ingot"
+    "layer0": "minecraft:item/iron_ingot"
   }
 }

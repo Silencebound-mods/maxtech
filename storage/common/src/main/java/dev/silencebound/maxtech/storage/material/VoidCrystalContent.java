@@ -36,8 +36,8 @@ public final class VoidCrystalContent {
             MaxtechStorage.id("breaker_blacklist"));
 
     public static final RegistryEntry<Item, Item> VOID_CRYSTAL = ModContent.CONTENT.item("void_crystal", Item::new)
-            .model(MaterialLooks.tinted(MaterialLooks.Form.GEM, MaterialLooks.VOID)).lang("Void Crystal")
-            .tag(MaterialTags.VOID_CRYSTAL).creativeTab().register();
+            .model(MaterialContent.flat("void_crystal")).lang("Void Crystal").tag(MaterialTags.VOID_CRYSTAL)
+            .creativeTab().register();
 
     /** Decorative, from four shards, as the amethyst block; lines void geodes. */
     public static final BlockEntry<AmethystBlock, BlockItem> VOID_CRYSTAL_BLOCK = ModContent.CONTENT

@@ -445,37 +445,6 @@ def drive_cell_side():
     return a
 
 
-LUMEN = [
-    "................", "................", "..#..........#..", ".###........###.", ".###...##...###.", "..#...####...#..",
-    "......####......", "...#...##...#...", "..###......###..", "..###......###..", "...#...##...#...",
-    "......####......", ".#....####....#.", "###....##....###", ".#............#.", "................"]
-
-
-def shaded_overlay(mask, base, lite, dark, gold=None):
-    a = Img()
-    on = lambda x, y: 0 <= x < N and 0 <= y < N and mask[y][x] == "#"
-    for y in range(N):
-        for x in range(N):
-            if not on(x, y):
-                continue
-            c = base
-            if not on(x - 1, y) and not on(x, y - 1):
-                c = lite
-            elif not on(x + 1, y) or not on(x, y + 1):
-                c = dark
-            a.set(x, y, c)
-    return a
-
-
-def lumen_overlay():
-    return shaded_overlay(LUMEN, P["q"], mix(P["q"], 0.4), mix(P["q"], -0.35))
-
-
-def tantalite_overlay():
-    base = hex_("#7a6c60")
-    return shaded_overlay(LUMEN, base, hex_("#a0a6ba"), mix(base, -0.4))
-
-
 # ---------------------------------------------------------------- cables, terminals, ports
 # Storage cables, look "J" (owner decision 2026-10-15): a clear glass sleeve 4 px thick with one lane inside it. The
 # model draws every cable texture one texel per block pixel: along an arm the real coordinates, across it the arm's own
@@ -789,14 +758,9 @@ def expansion_glow(kind, band):
     return a.sym()
 
 
-# ---------------------------------------------------------------- materials (ember quartz, data and void crystal)
-EMBER = hex_("#e07444")
+# ---------------------------------------------------------------- materials (data and void crystal blocks)
 CRYSTAL = hex_("#6cc8da")
 VOID = hex_("#9a6ce0")
-
-
-def ember_overlay():
-    return shaded_overlay(LUMEN, EMBER, mix(EMBER, 0.35), mix(EMBER, -0.4))
 
 
 def crystal_block(budding, crystal=None):
@@ -992,8 +956,7 @@ def outputs():
     def add(path, img):
         o[path] = img
 
-    add("block/lumen_quartz_ore_overlay", lumen_overlay())
-    add("block/tantalite_ore_overlay", tantalite_overlay())
+    # The ore overlays are mtx_materials.py's (material textures, owner decision 2026-12-14).
 
     add("block/cable/sleeve", cable_sleeve())
     add("block/cable/sleeve_core", cable_sleeve_core())
@@ -1006,7 +969,6 @@ def outputs():
     for tier in (1, 2, 3, 4):
         add(f"block/cable/lane_core_tier_{tier}", cable_lane_core(tier))
     # The port textures (side, stub_end, fronts, steps) are mtx_ports.py's (MTX item 4).
-    add("block/ember_quartz_ore_overlay", ember_overlay())
     add("block/data_crystal_block", crystal_block(False))
     add("block/budding_data_crystal", crystal_block(True))
     add("block/void_crystal_block", crystal_block(False, VOID))

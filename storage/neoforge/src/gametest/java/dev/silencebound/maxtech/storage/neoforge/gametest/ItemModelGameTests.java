@@ -37,7 +37,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * Item models, read from the mod's resources the way the client would resolve them: every Storage item has an item
  * definition whose models exist and whose textures exist (no missing-texture items), and the tinted generic materials
- * draw only vanilla textures, so no Mojang pixels ship and no flat material texture is left behind.
+ * draw only vanilla textures, so no Mojang pixels ship and no flat material texture is left behind; every metal is one.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ItemModelGameTests {
@@ -95,7 +95,7 @@ public final class ItemModelGameTests {
 
     /**
      * Each material form's shared model draws its vanilla texture; every item naming it is tinted, and no texture of
-     * the item's own is left in Storage's item textures.
+     * the item's own is left in Storage's item textures. Every ingot, nugget and raw ore is such an item.
      */
     private static void tintedVanilla(GameTestHelper helper) {
         for (MaterialLooks.Form form : MaterialLooks.Form.values()) {
@@ -130,6 +130,22 @@ public final class ItemModelGameTests {
                         id + " still has a texture of its own");
             }
             helper.assertTrue(users > 0, "no item uses " + model);
+        }
+        // Every metal (an ingot, a nugget or a raw ore) is one of those tinted forms, so a new one can't be missed.
+        for (Item item : BuiltInRegistries.ITEM) {
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+            String name = id.getPath();
+            if (!shipped(id) || !(name.endsWith("_ingot") || name.endsWith("_nugget") || name.startsWith("raw_"))) {
+                continue;
+            }
+            JsonObject own = json(path(id.withPrefix("item/"), "models", ".json")).orElse(new JsonObject());
+            JsonObject ownTextures = own.getAsJsonObject("textures");
+            boolean form = false;
+            for (MaterialLooks.Form candidate : MaterialLooks.Form.values()) {
+                form |= ownTextures != null && ownTextures.has("layer0")
+                        && ResourceLocation.parse(ownTextures.get("layer0").getAsString()).equals(candidate.texture());
+            }
+            helper.assertTrue(form && own.has("neoforge_data"), id + " is not a tinted vanilla metal");
         }
         helper.succeed();
     }

@@ -1264,6 +1264,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - For element models the item render type is per quad (`materialInfo().itemRenderType()`), worked out from the sprite's pixels when the JSON model is baked, so a face with a translucent sprite (the cable's glass sleeve) draws translucent without naming a render type.
 - `ExtendedModelTemplateBuilder.transform(ItemDisplayContext, t -> t.rotation(x, y, z).translation(...).scale(s))` writes the `display` entries; contexts left out come from the parent (`minecraft:block/block`). The transform applies `rotationXYZ`, so z turns the model first.
 - `runGameTestServer`'s classpath has the mods' assets but no vanilla ones (`assets/minecraft/textures/...` is absent), so a GameTest can check mod textures exist but vanilla textures only by id.
+- 1.21.1 (NeoForge 21.1.268 sources, 2026-12-14): a flat item's constant tint is `ItemLayerModelBuilder.color(int argb, int... layers)` (`model.customLoader(ItemLayerModelBuilder::begin)`), written as `"loader": "neoforge:item_layers"` with `"neoforge_data": {"layers": {"0": {"color": "aarrggbb"}}}`; it needs no `RegisterColorHandlersEvent.Item` handler. Storage's `MaterialLooks` (through Lib's content builder) and Farms' `MetalLooks` (its own datagen) both use it.
 - Lib's `ItemModel.existing(model)` writes only the item definition, for items whose model the mod's own datagen writes (cable items, `CableItemModels`); a conduit must still name an item model.
 
 # Research

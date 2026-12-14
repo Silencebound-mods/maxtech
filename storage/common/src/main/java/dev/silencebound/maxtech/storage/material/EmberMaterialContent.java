@@ -42,8 +42,8 @@ public final class EmberMaterialContent {
             .itemTag(MaterialTags.EMBER_QUARTZ_ORES).itemTag(MaterialTags.ORES_IN_NETHERRACK_ITEMS).creativeTab()
             .register();
     public static final RegistryEntry<Item, Item> EMBER_QUARTZ = ModContent.CONTENT.item("ember_quartz", Item::new)
-            .model(MaterialLooks.tinted(MaterialLooks.Form.GEM, MaterialLooks.EMBER)).lang("Ember Quartz")
-            .tag(MaterialTags.EMBER_QUARTZ).recipe((recipes, item) -> {
+            .model(MaterialContent.flat("ember_quartz")).lang("Ember Quartz").tag(MaterialTags.EMBER_QUARTZ)
+            .recipe((recipes, item) -> {
                 Ingredient ores = recipes.ingredient(MaterialTags.EMBER_QUARTZ_ORES);
                 MaterialContent.cook(recipes, ores, MaterialTags.EMBER_QUARTZ_ORES, item, ORE_XP,
                         "ember_quartz_from_ore");

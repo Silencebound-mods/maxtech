@@ -92,7 +92,9 @@ final class BioForgeData {
 
     static void itemModels(ItemModelProvider items) {
         for (RegistryEntry<Item, ? extends Item> item : BioForgeContent.items()) {
-            if (!(item.get() instanceof net.minecraft.world.item.BlockItem)) {
+            // The alloy ingots are tinted vanilla ingots (MetalLooks), written by MaterialData.
+            if (!(item.get() instanceof net.minecraft.world.item.BlockItem)
+                    && !item.id().getPath().endsWith("_ingot")) {
                 items.basicItem(item.get());
             }
         }
