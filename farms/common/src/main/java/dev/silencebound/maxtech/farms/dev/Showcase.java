@@ -356,7 +356,7 @@ public final class Showcase {
 
     /**
      * A small lab: hub, tube, a cow vat and an experiment bench, all owned by the player who built it. The bench's
-     * Research tab shows the owner's team; {@code research.mode} is whatever the config says. The cow's 3x3x2 vat
+     * Research tab shows the owner's team; {@code research.mode} is off unless the config sets it. The cow's 3x3x2 vat
      * stands north of the spine with its sign a block clear of the glass; the bench south of it, its sign behind it.
      */
     private static void research(Pad pad) {

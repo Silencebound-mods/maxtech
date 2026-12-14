@@ -1426,7 +1426,7 @@
   "showcase.maxtech_farms.research.hint2": "Research tab; the",
   "showcase.maxtech_farms.research.hint3": "mode is untouched",
   "showcase.maxtech_farms.research.name": "Research",
-  "showcase.maxtech_farms.research.summary": "A small lab owned by the player who built it: a hub, a tube, a cow vat and an experiment bench. Open the bench for the Research tab; research.mode is whatever the config says.",
+  "showcase.maxtech_farms.research.summary": "A small lab owned by the player who built it: a hub, a tube, a cow vat and an experiment bench. Open the bench for the Research tab. Research is off by default; set research.mode to tree to gate things.",
   "showcase.maxtech_farms.sampler.hint1": "Tablet, vials and",
   "showcase.maxtech_farms.sampler.hint2": "upgrades in the",
   "showcase.maxtech_farms.sampler.hint3": "chest; scan mobs",

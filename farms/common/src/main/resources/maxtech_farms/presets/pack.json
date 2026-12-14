@@ -131,7 +131,7 @@
   "breeding.generationCapTier1": 3,
   "breeding.generationCapTier2": 6,
   "breeding.generationCapTier3": 10,
-  "research.mode": "tree",
+  "research.mode": "off",
   "research.costMultiplier": 1.0,
   "research.pointsPerCycle": 1,
   "research.firstCultureBonus": 45,

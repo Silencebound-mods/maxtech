@@ -5,6 +5,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Changed
+- Research is off by default (`research.mode` is `off` in both presets); set `tree` or `milestones` to turn the gates back on.
+
 ### Added
 - Research for the Gene Bridge, catalysts and climate cards: Sampling II of any tab opens the Gene Bridge (a bridge without it says it is not researched and uses no gel or MU), Output II and III of any tab open catalysts II and III (an unresearched one opens nothing and wears nothing), and Containment II (Sampling II in Animals) opens climate cards. Catalyst I stays free.
 - The Gene Bridge: placed between two mineral vats or gel vats of the same specimen on a lab, it uses 250 mB of nucleotide gel from its own tank and MU from the hub over 60 s to make one offspring into its output slot: generation one above the higher parent (capped by the highest open row of the kind's research tab: 3, 6, 10), each value the parents' average with a 30 % chance of one more, traits inherited at 90 % (both parents) or 45 % (one), 2 % for a new one, at most two. The parents pause while it runs. Its tank fills from pipes, buckets and a canister slot (`breeding.*`); crafted from glass, a small canister, two lab tubes, a diamond, iron and redstone. A `breeding` showcase station. It looks like a casing with front and back windows and a slow two-strand helix (an animated texture); a click with an empty hand opens its screen: the two parents with their values as pips, traits and generation, the offspring preview (the generation the lab allows, each value with its possible +1, each trait's chance), progress, the gel tank, and the canister and offspring slots.
