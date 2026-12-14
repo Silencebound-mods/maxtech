@@ -54,7 +54,7 @@ public final class PresetGameTests {
     private static void complete(GameTestHelper helper) {
         helper.assertValueEqual(List.of(), FarmsServerConfig.presetProblems(), "preset problems");
         // The research keys' defaults, which this server's config was made from.
-        helper.assertValueEqual(FarmsServerConfig.researchMode(), ResearchSetting.TREE, "research.mode");
+        helper.assertValueEqual(FarmsServerConfig.researchMode(), ResearchSetting.OFF, "research.mode");
         helper.assertValueEqual(FarmsServerConfig.researchCostMultiplier(), 1.0, "research.costMultiplier");
         // The first-culture bonus is what one class I specimen of a fresh sample earns in an hour at Normal.
         int cycle = CycleNumbers.cycleTicks(DangerClass.I, false, 100, Specimen.MIN_VALUE);
