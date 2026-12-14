@@ -214,7 +214,7 @@ public final class ScreenPainter {
         quads.rect(w - margin - edge, margin, w - margin, h - margin, alpha(accent, 0x90));
         if (StorageClientConfig.effects()) {
             float sweep = margin + (time % 200F) / 200F * (h - 2 * margin - 0.04F * h);
-            quads.rect(margin + edge, sweep, w - margin - edge, sweep + 0.04F * h, alpha(accent, 0x14));
+            quads.scanRect(margin + edge, sweep, w - margin - edge, sweep + 0.04F * h, alpha(accent, 0x14));
         }
 
         float label = Math.clamp(0.09F * small, 0.07F, 0.3F);
@@ -348,7 +348,8 @@ public final class ScreenPainter {
                 float barTop = graphBottom;
                 float barHeight = Math.max(0.03F, 0.06F * small);
                 quads.rect(inner, barTop, w - inner, barTop + barHeight, alpha(accent, 0x30));
-                quads.rect(inner, barTop, inner + (w - inner * 2) * fraction, barTop + barHeight, alpha(accent, 0xB0));
+                quads.fillRect(inner, barTop, inner + (w - inner * 2) * fraction, barTop + barHeight,
+                        alpha(accent, 0xB0));
             }
         } else {
             graph(quads, view, settings.mode(), inner, graphBottom, w - inner, graphTop, accent, small,
@@ -547,7 +548,7 @@ public final class ScreenPainter {
             float barTop = titleBottom - label * 0.3F;
             float barBottom = barTop - label * 0.2F;
             quads.rect(x0, barBottom, x1, barTop, alpha(accent, 0x30));
-            quads.rect(x0, barBottom, x0 + (x1 - x0) * rows.fill() / 1000F, barTop, alpha(accent, 0xB0));
+            quads.fillRect(x0, barBottom, x0 + (x1 - x0) * rows.fill() / 1000F, barTop, alpha(accent, 0xB0));
         }
         float step = ScreenRows.step(label);
         for (int i = 0; i < laid.rows().size(); i++) {
@@ -558,7 +559,7 @@ public final class ScreenPainter {
             if (row.row().has(ScreenRows.BAND)) {
                 quads.rect(margin + label * 0.15F, top - step + label * 0.04F, w - margin - label * 0.15F,
                         top - label * 0.04F, alpha(colour, 0x30));
-                quads.rect(margin + label * 0.15F, top - step + label * 0.04F, margin + label * 0.3F,
+                quads.fillRect(margin + label * 0.15F, top - step + label * 0.04F, margin + label * 0.3F,
                         top - label * 0.04F, alpha(colour, 0xE0));
             }
             float x = x0;
@@ -604,7 +605,7 @@ public final class ScreenPainter {
                 float barTop = top - label * 1.18F;
                 float barBottom = top - label * 1.3F;
                 quads.rect(x, barBottom, x1, barTop, alpha(colour, 0x30));
-                quads.rect(x, barBottom, x + (x1 - x) * row.row().fill() / 1000F, barTop, alpha(colour, 0xB0));
+                quads.fillRect(x, barBottom, x + (x1 - x) * row.row().fill() / 1000F, barTop, alpha(colour, 0xB0));
             }
         }
     }
@@ -746,7 +747,7 @@ public final class ScreenPainter {
                     float y0 = y1 - TemplateLayout.BAR_HEIGHT * pixel;
                     quads.rect(x, y0, x1, y1, alpha(colour, 0x30));
                     if (piece.fill > 0) {
-                        quads.rect(x, y0, x + (x1 - x) * piece.fill, y1, alpha(colour, 0xB0));
+                        quads.fillRect(x, y0, x + (x1 - x) * piece.fill, y1, alpha(colour, 0xB0));
                     }
                 }
                 case DisplayTemplate.Light light -> {
@@ -1049,24 +1050,49 @@ public final class ScreenPainter {
         return (alpha << 24) | (argb & 0xFFFFFF);
     }
 
-    /** The screen's quads, recorded on the render thread and written when the collector draws its batch. */
+    /**
+     * The screen's quads, recorded on the render thread and written when the collector draws its batch. They lie in
+     * four layers a hair apart, in front of the glass and behind the text: tracks, frames and backgrounds; the fills
+     * drawn over them; lines (graphs, needles, ticks) over those; the scanline over all. {@code debug_quads} sorts its
+     * quads by distance from the camera, so quads in one plane would show in a different order from each angle.
+     */
     static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
+        static final float BASE = 0.002F;
+        static final float FILL = 0.0024F;
+        static final float LINE = 0.0026F;
+        static final float SCAN = 0.0028F;
         /** Four corners (x, y) per quad, counter-clockwise as the viewer sees them. */
         private final FloatArrayList corners = new FloatArrayList();
         private final IntArrayList colours = new IntArrayList();
+        private final FloatArrayList depths = new FloatArrayList();
 
         void clear() {
             corners.clear();
             colours.clear();
+            depths.clear();
         }
 
         void rect(float x0, float y0, float x1, float y1, int colour) {
-            quad(x0, y0, x1, y0, x1, y1, x0, y1, colour);
+            rect(x0, y0, x1, y1, colour, BASE);
+        }
+
+        /** A rectangle over a track or a baseline: a bar's filled part. */
+        void fillRect(float x0, float y0, float x1, float y1, int colour) {
+            rect(x0, y0, x1, y1, colour, FILL);
+        }
+
+        /** The sweeping scanline, over everything but the text. */
+        void scanRect(float x0, float y0, float x1, float y1, int colour) {
+            rect(x0, y0, x1, y1, colour, SCAN);
+        }
+
+        private void rect(float x0, float y0, float x1, float y1, int colour, float depth) {
+            quad(x0, y0, x1, y0, x1, y1, x0, y1, colour, depth);
         }
 
         /** A triangle, its corners counter-clockwise as the viewer sees them. */
         void tri(float ax, float ay, float bx, float by, float cx, float cy, int colour) {
-            quad(ax, ay, bx, by, cx, cy, cx, cy, colour);
+            quad(ax, ay, bx, by, cx, cy, cx, cy, colour, BASE);
         }
 
         /**
@@ -1074,6 +1100,15 @@ public final class ScreenPainter {
          * in radians, 0 at the top and growing clockwise; a radius of 0 makes a pie slice.
          */
         void arc(float cx, float cy, float r0, float r1, float from, float to, int colour) {
+            arc(cx, cy, r0, r1, from, to, colour, BASE);
+        }
+
+        /** An {@link #arc} over a track or another arc: a ring's or gauge's filled part, a needle's hub. */
+        void fillArc(float cx, float cy, float r0, float r1, float from, float to, int colour) {
+            arc(cx, cy, r0, r1, from, to, colour, FILL);
+        }
+
+        private void arc(float cx, float cy, float r0, float r1, float from, float to, int colour, float depth) {
             if (to <= from) {
                 return;
             }
@@ -1087,11 +1122,11 @@ public final class ScreenPainter {
                 float sb = (float) Math.sin(b);
                 float cb = (float) Math.cos(b);
                 quad(cx + r1 * sa, cy + r1 * ca, cx + r0 * sa, cy + r0 * ca, cx + r0 * sb, cy + r0 * cb, cx + r1 * sb,
-                        cy + r1 * cb, colour);
+                        cy + r1 * cb, colour, depth);
             }
         }
 
-        /** A line from (x0, y0) to (x1, y1) {@code thickness} wide. */
+        /** A line from (x0, y0) to (x1, y1) {@code thickness} wide, over the fills and areas it is drawn on. */
         void segment(float x0, float y0, float x1, float y1, float thickness, int colour) {
             float dx = x1 - x0;
             float dy = y1 - y0;
@@ -1101,10 +1136,11 @@ public final class ScreenPainter {
             }
             float nx = -dy / length * thickness / 2;
             float ny = dx / length * thickness / 2;
-            quad(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, x0 + nx, y0 + ny, colour);
+            quad(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, x0 + nx, y0 + ny, colour, LINE);
         }
 
-        private void quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, int colour) {
+        private void quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, int colour,
+                float depth) {
             corners.add(ax);
             corners.add(ay);
             corners.add(bx);
@@ -1114,14 +1150,16 @@ public final class ScreenPainter {
             corners.add(dx);
             corners.add(dy);
             colours.add(colour);
+            depths.add(depth);
         }
 
         @Override
         public void render(PoseStack.Pose pose, VertexConsumer buffer) {
             for (int q = 0; q < colours.size(); q++) {
                 int colour = colours.getInt(q);
+                float depth = depths.getFloat(q);
                 for (int v = 0; v < 4; v++) {
-                    buffer.addVertex(pose, corners.getFloat(q * 8 + v * 2), corners.getFloat(q * 8 + v * 2 + 1), 0.002F)
+                    buffer.addVertex(pose, corners.getFloat(q * 8 + v * 2), corners.getFloat(q * 8 + v * 2 + 1), depth)
                             .setColor(colour);
                 }
             }

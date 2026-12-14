@@ -76,11 +76,16 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
             return;
         }
         pose.pushPose();
-        pose.translate(0.5F, 0.5F, 0.5F);
-        pose.mulPose(state.turn);
-        pose.scale(SIZE, SIZE, SIZE);
+        place(pose, state.turn);
         state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         pose.popPose();
+    }
+
+    /** Turns {@code pose} into the item's: in the middle of the block, turned by {@code turn}, {@link #SIZE} big. */
+    static void place(PoseStack pose, Quaternionf turn) {
+        pose.translate(0.5F, 0.5F, 0.5F);
+        pose.mulPose(turn);
+        pose.scale(SIZE, SIZE, SIZE);
     }
 
     @Override

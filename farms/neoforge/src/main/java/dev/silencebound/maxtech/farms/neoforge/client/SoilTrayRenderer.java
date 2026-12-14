@@ -160,27 +160,48 @@ final class SoilTrayRenderer implements BlockEntityRenderer<SoilTrayBlockEntity>
             draw(look.stages[0], 0.5F + 0.4F * progress / SAPLING_PART, pose, buffers, light);
             return;
         }
-        float grown = (progress - SAPLING_PART) / (1F - SAPLING_PART);
-        float height = TRUNK_START + TRUNK_GROWTH * grown;
-        float crown = LEAVES_START + LEAVES_GROWTH * grown;
         pose.pushPose();
-        pose.translate(0.5F - TRUNK_WIDTH / 2, SOIL, 0.5F - TRUNK_WIDTH / 2);
-        pose.scale(TRUNK_WIDTH, height, TRUNK_WIDTH);
+        placeTrunk(pose, progress);
         blocks.renderSingleBlock(log, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
         pose.pushPose();
-        pose.translate(0.5F - crown / 2, SOIL + height - crown * 0.25F, 0.5F - crown / 2);
-        pose.scale(crown, crown, crown);
+        placeCrown(pose, progress);
         blocks.renderSingleBlock(leaves, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }
 
     private void draw(BlockState state, float size, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
-        pose.translate(0.5F - size / 2, SOIL, 0.5F - size / 2);
-        pose.scale(size, size, size);
+        placePlant(pose, size);
         blocks.renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
+    }
+
+    /** Turns {@code pose} into a plant's block {@code size} wide, standing on the soil in its middle. */
+    static void placePlant(PoseStack pose, float size) {
+        pose.translate(0.5F - size / 2, SOIL, 0.5F - size / 2);
+        pose.scale(size, size, size);
+    }
+
+    /** Turns {@code pose} into the trunk's log block at {@code progress} (past the sapling part). */
+    static void placeTrunk(PoseStack pose, float progress) {
+        float height = TRUNK_START + TRUNK_GROWTH * treeGrowth(progress);
+        pose.translate(0.5F - TRUNK_WIDTH / 2, SOIL, 0.5F - TRUNK_WIDTH / 2);
+        pose.scale(TRUNK_WIDTH, height, TRUNK_WIDTH);
+    }
+
+    /** Turns {@code pose} into the crown's leaves block at {@code progress}, around the trunk's top. */
+    static void placeCrown(PoseStack pose, float progress) {
+        float grown = treeGrowth(progress);
+        float height = TRUNK_START + TRUNK_GROWTH * grown;
+        float crown = LEAVES_START + LEAVES_GROWTH * grown;
+        pose.translate(0.5F - crown / 2, SOIL + height - crown * 0.25F, 0.5F - crown / 2);
+        pose.scale(crown, crown, crown);
+    }
+
+    /** How far the tree has grown after the sapling part, 0 to 1. */
+    private static float treeGrowth(float progress) {
+        return (progress - SAPLING_PART) / (1F - SAPLING_PART);
     }
 
     @Override

@@ -68,6 +68,7 @@ Datagen writes `storage/common/src/generated/resources/data/maxtech_storage/cont
 
 - **JUnit** (`storage/common/src/test`): pure logic (cell capacity accounting, channel counting, planner tree).
 - **GameTests** (`storage/neoforge/src/gametest`, named `<Area>GameTests`): placing, network behaviour and the edges from the checklist (unloaded neighbours, full output, removal mid-run, both `unloadedChunkMode` values). Perf scenarios go in `<Area>PerfGameTests` and assert PRD §8.1 budgets. Config changes in a test go through the config test environments in `gametest`, which restore the values afterwards.
+- **Overlaps**: a new block model is checked by the mod's `BlockModelOverlapTest`, a new block entity renderer needs its own test over what it draws (`RecordingBuffers`, see `VatCageRendererTest`); allow a meant overlap only with a reason (`docs/design-principles.md`, "No z-fighting").
 - **Every test must be able to fail**: break the code once, see the test fail, then restore it.
 - **Datagen**: delete `.cache`, re-run `runData`, and check that `git status --porcelain -- storage/common/src/generated` shows only intended changes.
 - Iterate with `./gradlew :storage:neoforge:runGameTestServer -Pgametest='maxtech_storage:your_prefix_*'`.

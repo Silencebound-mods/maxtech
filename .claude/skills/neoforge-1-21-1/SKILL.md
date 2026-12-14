@@ -333,6 +333,18 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   A `RenderType`'s cull state (`CompositeState.cullState`) is package-private; a composite type's `toString()` is
   `RenderType[name:CompositeState[[..., cull[false], ...]]]`, which `RecordingBuffers` reads (`entityCutoutNoCull`
   shows `cull[false]`).
+- A renderer unit test can make the client objects it needs without a window (1.21.1 patched sources, Farms'
+  `TestAtlas` and Storage's `TestRendering`, 2026-12-14): a sprite through an anonymous subclass of `TextureAtlasSprite`
+  (its constructor `(atlas, SpriteContents, atlasWidth, atlasHeight, x, y)` is protected) with
+  `new SpriteContents(id, new FrameSize(16, 16), new NativeImage(16, 16, false), ResourceMetadata.EMPTY)` (LWJGL's
+  native allocation works in MDG's unit test); a font as `new Font(name -> new FontSet(new
+  TextureManager(ResourceManager.Empty.INSTANCE), name), false)`, which measures every character as the missing glyph
+  (`width` works, no providers) but cannot draw (its baked missing glyph is made only by `FontSet.reload`, which needs
+  GL), so tests override `drawInBatch(FormattedCharSequence, ...)`; and `new BlockEntityRendererProvider.Context(null,
+  null, null, null, null, font)` for renderers that only take the font from it.
+- `RenderType.debugQuads()` (`debug_quads`) is translucent, no-cull, depth test `<=` with depth writes, and sorts its
+  quads on upload by distance from the camera (`create(..., 1536, false, true, ...)`, `sortOnUpload`), so quads layered
+  in one plane in it are not drawn in submission order (1.21.1 patched sources).
 
 # NeoForge APIs
 

@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.storage.cable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
+import dev.silencebound.maxtech.lib.testing.Faces;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Direction;
@@ -28,41 +28,19 @@ class CableGeometryTest {
         return faces.stream().filter(f -> f.texture() == texture).toList();
     }
 
-    /** The plane coordinate of a face: the box's side it lies on. */
-    private static double plane(CableGeometry.Face face) {
-        Direction.Axis axis = face.facing().getAxis();
-        return face.facing().getAxisDirection() == Direction.AxisDirection.POSITIVE
-                ? face.box().max(axis)
-                : face.box().min(axis);
-    }
-
-    /** Whether two faces lie in one plane and overlap there with a positive area: they would z-fight. */
-    private static boolean coplanarOverlap(CableGeometry.Face a, CableGeometry.Face b) {
-        Direction.Axis axis = a.facing().getAxis();
-        if (b.facing().getAxis() != axis || Math.abs(plane(a) - plane(b)) > EPSILON) {
-            return false;
-        }
-        for (Direction.Axis other : Direction.Axis.values()) {
-            if (other == axis) {
-                continue;
-            }
-            double min = Math.max(a.box().min(other), b.box().min(other));
-            double max = Math.min(a.box().max(other), b.box().max(other));
-            if (max - min <= EPSILON) {
-                return false;
-            }
-        }
-        return true;
-    }
-
+    /**
+     * Fails when two faces lie in one plane and overlap there with a positive area. Each face counts as its own look
+     * and as seen from both sides, so any such pair fails, whatever its textures and facings.
+     */
     private static void assertNoCoplanarFaces(List<CableGeometry.Face> faces, String what) {
+        List<Faces.Face> checked = new ArrayList<>();
         for (int i = 0; i < faces.size(); i++) {
-            for (int j = i + 1; j < faces.size(); j++) {
-                if (coplanarOverlap(faces.get(i), faces.get(j))) {
-                    fail(what + ": " + faces.get(i) + " lies on " + faces.get(j));
-                }
-            }
+            CableGeometry.Face face = faces.get(i);
+            AABB box = face.box();
+            checked.add(Faces.Face.ofBox(face.toString(), face.facing(), box.minX, box.minY, box.minZ, box.maxX,
+                    box.maxY, box.maxZ, "face " + i, true));
         }
+        Faces.assertNoOverlaps(what, checked, EPSILON);
     }
 
     /**

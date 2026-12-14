@@ -222,7 +222,7 @@ final class StyleFaces {
         float barY = y0 + ah * 0.3F;
         quads.rect(x0, barY, x1, barY + barHeight, ScreenPainter.alpha(accent, 0x30));
         if (known) {
-            quads.rect(x0, barY, x0 + aw * (float) fraction, barY + barHeight, ScreenPainter.alpha(accent, 0xC0));
+            quads.fillRect(x0, barY, x0 + aw * (float) fraction, barY + barHeight, ScreenPainter.alpha(accent, 0xC0));
         }
         float subHeight = Math.min(label * 0.9F, ah * 0.16F);
         ScreenPainter.text(pose, collector, font, face.sub(), (x0 + x1) / 2, y0 + ah * 0.05F, subHeight,
@@ -268,7 +268,7 @@ final class StyleFaces {
         float start = -PI / 2;
         float angle = start + PI * (float) fraction;
         quads.arc(cx, cy, inner, radius, start, PI / 2, ScreenPainter.alpha(accent, 0x30));
-        quads.arc(cx, cy, inner, radius, start, angle, ScreenPainter.alpha(accent, 0xB0));
+        quads.fillArc(cx, cy, inner, radius, start, angle, ScreenPainter.alpha(accent, 0xB0));
         for (int i = 0; i <= 4; i++) {
             float tick = start + PI * i / 4F;
             float s = (float) Math.sin(tick);
@@ -279,7 +279,7 @@ final class StyleFaces {
         quads.segment(cx, cy, cx + (float) Math.sin(angle) * inner * 0.95F,
                 cy + (float) Math.cos(angle) * inner * 0.95F, Math.max(0.01F, radius * 0.05F),
                 ScreenPainter.alpha(accent, 0xFF));
-        quads.arc(cx, cy, 0, radius * 0.07F, 0, 2 * PI, ScreenPainter.alpha(accent, 0xFF));
+        quads.fillArc(cx, cy, 0, radius * 0.07F, 0, 2 * PI, ScreenPainter.alpha(accent, 0xFF));
         float height = fit(font, face.main(), Math.min(ah * 0.2F, radius * 0.4F), aw * 0.6F);
         ScreenPainter.text(pose, collector, font, face.main(), cx, y0 + label * 0.1F, height, accent, true, 0);
         float small = Math.min(label * 0.8F, radius * 0.25F);
@@ -295,7 +295,7 @@ final class StyleFaces {
         float cx = (x0 + x1) / 2;
         float cy = (y0 + y1) / 2;
         quads.arc(cx, cy, radius * 0.76F, radius, 0, 2 * PI, ScreenPainter.alpha(accent, 0x30));
-        quads.arc(cx, cy, radius * 0.76F, radius, 0, 2 * PI * (float) fraction, ScreenPainter.alpha(accent, 0xC0));
+        quads.fillArc(cx, cy, radius * 0.76F, radius, 0, 2 * PI * (float) fraction, ScreenPainter.alpha(accent, 0xC0));
         float inside = radius * 1.4F;
         float height = fit(font, face.main(), radius * 0.5F, inside);
         ScreenPainter.text(pose, collector, font, face.main(), cx, cy - height * 0.1F, height, accent, true, 0);

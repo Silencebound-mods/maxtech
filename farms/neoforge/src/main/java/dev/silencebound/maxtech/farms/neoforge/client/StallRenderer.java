@@ -125,14 +125,7 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         EntityRenderer<? super Entity> renderer = entities.getRenderer(animal);
         pose.pushPose();
         try {
-            // The block's model turns clockwise by the facing's angle (north is the unturned open side).
-            pose.translate(0.5F, FEET, 0.5F);
-            pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
-            // A wide stall's middle is the seam between its columns: the second column is at -x of the unturned stall.
-            pose.translate(StallLook.originX(stall.size()), 0F, view.spotZ);
-            // The animal faces the aisle (north of the unturned stall), its front behind the gate.
-            pose.mulPose(Axis.YP.rotationDegrees(180F));
-            pose.translate(-view.centreX, -view.floorY, -view.centreZ);
+            placeAnimal(pose, facing, stall.size(), view.spotZ, view.centreX, view.floorY, view.centreZ);
             renderer.render(animal, 0F, partialTick, pose, buffers, light);
         } catch (RuntimeException e) {
             // A modded renderer that needs more than a still entity: show no animal instead of crashing the frame.
@@ -140,6 +133,23 @@ final class StallRenderer implements BlockEntityRenderer<StallBlockEntity> {
         } finally {
             pose.popPose();
         }
+    }
+
+    /**
+     * Turns {@code pose} into the animal's model space: the model's middle ({@code centreX}, {@code centreZ}) and
+     * lowest point ({@code floorY}) at {@code spotZ} along the stall of {@code size} facing {@code facing}, on the
+     * bedding.
+     */
+    static void placeAnimal(PoseStack pose, Direction facing, StallSize size, float spotZ, float centreX, float floorY,
+            float centreZ) {
+        // The block's model turns clockwise by the facing's angle (north is the unturned open side).
+        pose.translate(0.5F, FEET, 0.5F);
+        pose.mulPose(Axis.YP.rotationDegrees(-((facing.toYRot() + 180F) % 360F)));
+        // A wide stall's middle is the seam between its columns: the second column is at -x of the unturned stall.
+        pose.translate(StallLook.originX(size), 0F, spotZ);
+        // The animal faces the aisle (north of the unturned stall), its front behind the gate.
+        pose.mulPose(Axis.YP.rotationDegrees(180F));
+        pose.translate(-centreX, -floorY, -centreZ);
     }
 
     /** Makes the animal copy for {@code id}, measures its model and places it in the stall of {@code size}. */
