@@ -30,6 +30,8 @@ final class InfoElements {
     static final int MAX_STACKS = 5;
     private static final int ICON = 8;
     private static final int GAP = 2;
+    /** The bar label's colour: Jade picks black over a bright bar, which its shadow turns into a heavy outline. */
+    private static final int LABEL = 0xFFFFFFFF;
     private static final int FRAME = 0xFF1A1D21;
     private static final int PIP_FREE = 0xFF353A42;
 
@@ -55,8 +57,9 @@ final class InfoElements {
                     out.add(new Centred(ui.sprite(sprite, ICON, ICON)));
                     out.add(ui.spacer(GAP, 0));
                 });
-                out.add(ui.progress(entry.fraction(), entry.text(), ui.progressStyle().color(0xFF000000 | entry.rgb()),
-                        BoxStyle.getNestedBox(), true));
+                out.add(ui.progress(entry.fraction(), entry.text(),
+                        ui.progressStyle().color(0xFF000000 | entry.rgb()).textColor(LABEL), BoxStyle.getNestedBox(),
+                        true));
             }
             case PIPS -> {
                 int capacity = (int) entry.max();

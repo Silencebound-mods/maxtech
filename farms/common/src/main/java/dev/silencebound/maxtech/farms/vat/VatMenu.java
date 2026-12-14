@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.booster.BoosterNote;
+import dev.silencebound.maxtech.farms.booster.ClimateNote;
 import dev.silencebound.maxtech.farms.booster.Boosters;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
@@ -68,6 +69,8 @@ public final class VatMenu {
     public final MenuSlots boosters;
     /** What the catalyst unlocks ({@link BoosterNote}). */
     public final EnumValue<BoosterNote> boosterNote;
+    /** The biome of the climate card ({@link ClimateNote}). */
+    public final EnumValue<ClimateNote> climateNote;
     /** Dims the cards the owner's team has not researched. */
     public final SlotNotes<VatCardNote> cardNotes;
     public final FilterValue filter;
@@ -112,6 +115,7 @@ public final class VatMenu {
             h.boosters = m.slots(items, GelVat.CATALYST, GelVat.SIZE);
             h.boosterNote = m.enumValue(BoosterNote.class,
                     vat -> BoosterNote.of(vat.catalystTier(), vat.catalystOpens()));
+            h.climateNote = m.enumValue(ClimateNote.class, vat -> ClimateNote.of(vat.climate()));
             h.filter = m.filter(GelVat.FILTER_SLOTS, GelVat.FILTER_TAGS, GelVat::filter, GelVat::setFilter);
             h.status = m.enumValue(VatStatus.class, VatStatus::of);
             h.dangerClass = m.enumValue(VatClassLine.class, vat -> VatClassLine.of(vat.dangerClass()));
@@ -147,7 +151,8 @@ public final class VatMenu {
                                     Layout.column(Layout.SMALL_GAP,
                                             Layout.label(FILTER_KEY, FILTER_COLUMNS * Layout.SLOT),
                                             Layout.filter(h.filter, FILTER_COLUMNS))),
-                            Layout.status(h.boosterNote, LEFT_WIDTH)),
+                            Layout.column(0, Layout.status(h.boosterNote, LEFT_WIDTH),
+                                    Layout.status(h.climateNote, LEFT_WIDTH))),
                             Layout.column(Layout.SMALL_GAP, Layout.status(h.status, INFO_WIDTH),
                                     Layout.status(h.dangerClass, INFO_WIDTH),
                                     Layout.value(h.lockedCards, LOCKED_CARDS_KEY, INFO_WIDTH, h.lockedCards),
@@ -163,6 +168,7 @@ public final class VatMenu {
         upgrades = h.upgrades;
         boosters = h.boosters;
         boosterNote = h.boosterNote;
+        climateNote = h.climateNote;
         cardNotes = h.cardNotes;
         filter = h.filter;
         status = h.status;
@@ -253,6 +259,7 @@ public final class VatMenu {
         MenuSlots upgrades;
         MenuSlots boosters;
         EnumValue<BoosterNote> boosterNote;
+        EnumValue<ClimateNote> climateNote;
         SlotNotes<VatCardNote> cardNotes;
         FilterValue filter;
         EnumValue<VatStatus> status;

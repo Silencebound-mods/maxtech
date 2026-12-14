@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.farms.rack;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.booster.Boosters;
+import dev.silencebound.maxtech.farms.booster.ClimateCardItem;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.machine.HologramMode;
@@ -135,6 +138,11 @@ public abstract class RackMenu<C extends RackController<P>, P extends RackPlot<?
     /** The tier of the catalyst in the booster slots, 0 for none; from the synced slot. */
     public int catalystTier() {
         return boosterSlots.isEmpty() ? 0 : CatalystItem.tierOf(boosterSlots.get(Boosters.CATALYST).getItem());
+    }
+
+    /** The biome tag of the climate card in the booster slots, null for none; from the synced slot. */
+    public @Nullable TagKey<Biome> climate() {
+        return boosterSlots.isEmpty() ? null : ClimateCardItem.climate(boosterSlots.get(Boosters.CLIMATE).getItem());
     }
 
     /** Adds the player's inventory and hotbar at the screens' place. */
