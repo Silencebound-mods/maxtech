@@ -1052,13 +1052,14 @@ public final class ScreenPainter {
 
     /**
      * The screen's quads, recorded on the render thread and written when the collector draws its batch. They lie in
-     * three layers a hair apart, in front of the glass and behind the text: tracks, frames and backgrounds; the fills
-     * drawn over them; the scanline over both. {@code debug_quads} sorts its quads by distance from the camera, so
-     * quads in one plane would show in a different order from each angle.
+     * four layers a hair apart, in front of the glass and behind the text: tracks, frames and backgrounds; the fills
+     * drawn over them; lines (graphs, needles, ticks) over those; the scanline over all. {@code debug_quads} sorts its
+     * quads by distance from the camera, so quads in one plane would show in a different order from each angle.
      */
     static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
         static final float BASE = 0.002F;
         static final float FILL = 0.0024F;
+        static final float LINE = 0.0026F;
         static final float SCAN = 0.0028F;
         /** Four corners (x, y) per quad, counter-clockwise as the viewer sees them. */
         private final FloatArrayList corners = new FloatArrayList();
@@ -1125,7 +1126,7 @@ public final class ScreenPainter {
             }
         }
 
-        /** A line from (x0, y0) to (x1, y1) {@code thickness} wide. */
+        /** A line from (x0, y0) to (x1, y1) {@code thickness} wide, over the fills and areas it is drawn on. */
         void segment(float x0, float y0, float x1, float y1, float thickness, int colour) {
             float dx = x1 - x0;
             float dy = y1 - y0;
@@ -1135,7 +1136,7 @@ public final class ScreenPainter {
             }
             float nx = -dy / length * thickness / 2;
             float ny = dx / length * thickness / 2;
-            quad(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, x0 + nx, y0 + ny, colour, BASE);
+            quad(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, x0 + nx, y0 + ny, colour, LINE);
         }
 
         private void quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, int colour,
