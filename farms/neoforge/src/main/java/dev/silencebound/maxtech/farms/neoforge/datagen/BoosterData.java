@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.neoforge.datagen;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.booster.BoosterContent;
 import dev.silencebound.maxtech.farms.booster.BoosterNote;
+import dev.silencebound.maxtech.farms.booster.ClimateNote;
 import dev.silencebound.maxtech.farms.booster.CatalystItem;
 import dev.silencebound.maxtech.farms.booster.ClimateCardItem;
 import dev.silencebound.maxtech.farms.forge.BioForgeContent;
@@ -50,6 +51,12 @@ final class BoosterData {
         add.accept(BoosterNote.OPENS.translationKey(), "Catalyst opens killer drops");
         add.accept(BoosterNote.NOTHING.translationKey(), "No drops here for a catalyst");
         add.accept(BoosterNote.CHANCE_KEY, "Killer drops: %s%%");
+        add.accept(ClimateNote.LINE_KEY, "Climate: %s");
+        for (ClimateNote note : ClimateNote.values()) {
+            if (note != ClimateNote.NONE) {
+                add.accept(note.translationKey(), "Climate: " + note.english());
+            }
+        }
         add.accept(BoosterContent.CLIMATE_CARD.get().getDescriptionId(), "Climate Card");
         add.accept(ClimateCardItem.RECORDED_NAME_KEY, "Climate Card: %s");
         add.accept(ClimateCardItem.TAG_KEY, "Recorded: %s");

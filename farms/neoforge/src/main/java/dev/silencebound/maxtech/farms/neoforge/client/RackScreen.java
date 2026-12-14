@@ -3,6 +3,10 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.silencebound.maxtech.farms.booster.BoosterContent;
 import dev.silencebound.maxtech.farms.booster.BoosterNote;
+import dev.silencebound.maxtech.farms.booster.ClimateCardItem;
+import dev.silencebound.maxtech.farms.booster.ClimateNote;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.machine.HologramMode;
 import dev.silencebound.maxtech.farms.machine.MachineDisplay;
@@ -208,14 +212,20 @@ public abstract class RackScreen<M extends RackMenu<?, ?>> extends TabbedScreen<
         M menu = this.menu;
         tabs().upgrades(BOOSTERS_ORDER, Icon.item(new ItemStack(BoosterContent.CATALYST_I.get())),
                 Component.translatable(BoosterNote.SLOTS_KEY), menu.boosterSlots(), menu.boostersShown(), () -> {
+                    Component climate = climateLine(menu.climate());
                     if (menu.catalystTier() == 0) {
-                        return null;
+                        return climate;
                     }
                     int percent = chance.getAsInt();
-                    return percent > 0
+                    Component catalyst = percent > 0
                             ? Component.translatable(BoosterNote.CHANCE_KEY, percent)
                             : Component.translatable(BoosterNote.NOTHING.translationKey());
-                }, () -> chance.getAsInt() > 0 ? Accent.GREEN : Accent.AMBER);
+                    return climate == null ? catalyst : Component.empty().append(catalyst).append(". ").append(climate);
+                }, () -> menu.catalystTier() == 0 || chance.getAsInt() > 0 ? Accent.GREEN : Accent.AMBER);
+    }
+
+    private static @Nullable Component climateLine(@Nullable TagKey<Biome> tag) {
+        return tag == null ? null : Component.translatable(ClimateNote.LINE_KEY, ClimateCardItem.name(tag));
     }
 
     // ---- the Hologram tab
@@ -968,7 +978,12 @@ public abstract class RackScreen<M extends RackMenu<?, ?>> extends TabbedScreen<
         label(graphics, text("plot.own_specimen"), PAD, SLOT_Y - line - 1, Accent.palette().label());
         Accent.slot(graphics, leftPos + PAD + 1, topPos + SLOT_Y + 1);
         graphics.fakeItem(ownSpecimen(), leftPos + PAD + 1, topPos + SLOT_Y + 1);
-        label(graphics, text("plot.exception.hint"), PAD + 22, SLOT_Y + 5, Accent.palette().label());
+        List<String> hint = PlotHint.lines(text("plot.exception.hint").getString(), imageWidth,
+                s -> TextScale.width(font, s));
+        int top = SLOT_Y + 9 - hint.size() * line / 2;
+        for (int i = 0; i < hint.size(); i++) {
+            label(graphics, Component.literal(hint.get(i)), PlotHint.X, top + i * line, Accent.palette().label());
+        }
     }
 
     @Override
