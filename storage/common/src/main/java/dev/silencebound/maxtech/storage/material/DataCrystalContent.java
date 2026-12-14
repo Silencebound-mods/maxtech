@@ -37,8 +37,8 @@ public final class DataCrystalContent {
             MaxtechStorage.id("breaker_blacklist"));
 
     public static final RegistryEntry<Item, Item> DATA_CRYSTAL = ModContent.CONTENT.item("data_crystal", Item::new)
-            .model(MaterialLooks.tinted(MaterialLooks.Form.GEM, MaterialLooks.DATA)).lang("Data Crystal")
-            .tag(MaterialTags.DATA_CRYSTAL).creativeTab().register();
+            .model(MaterialContent.flat("data_crystal")).lang("Data Crystal").tag(MaterialTags.DATA_CRYSTAL)
+            .creativeTab().register();
 
     /** Decorative, from four shards, as the amethyst block. */
     public static final BlockEntry<AmethystBlock, BlockItem> DATA_CRYSTAL_BLOCK = ModContent.CONTENT

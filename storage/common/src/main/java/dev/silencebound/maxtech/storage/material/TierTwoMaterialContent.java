@@ -47,11 +47,9 @@ public final class TierTwoMaterialContent {
             "Raw Tantalite", MaterialTags.RAW_TANTALITE,
             MaterialLooks.tinted(MaterialLooks.Form.RAW, MaterialLooks.ROCK));
     public static final RegistryEntry<Item, Item> TANTALUM_DUST = MaterialContent.material("tantalum_dust",
-            "Tantalum Dust", MaterialTags.TANTALUM_DUST,
-            MaterialLooks.tinted(MaterialLooks.Form.DUST, MaterialLooks.TANTALUM));
+            "Tantalum Dust", MaterialTags.TANTALUM_DUST, MaterialContent.flat("tantalum_dust"));
     public static final RegistryEntry<Item, Item> NIOBIUM_DUST = MaterialContent.material("niobium_dust",
-            "Niobium Dust", MaterialTags.NIOBIUM_DUST,
-            MaterialLooks.tinted(MaterialLooks.Form.DUST, MaterialLooks.NIOBIUM));
+            "Niobium Dust", MaterialTags.NIOBIUM_DUST, MaterialContent.flat("niobium_dust"));
     public static final RegistryEntry<Item, Item> TANTALUM_INGOT = ingot("tantalum_ingot", "Tantalum Ingot",
             MaterialTags.TANTALUM_INGOT, MaterialTags.TANTALUM_DUST, MaterialLooks.TANTALUM);
     public static final RegistryEntry<Item, Item> NIOBIUM_INGOT = ingot("niobium_ingot", "Niobium Ingot",

@@ -50,13 +50,12 @@ public final class MaterialContent {
             "deepslate_lumen_quartz_ore", "Deepslate Lumen Quartz Ore", true);
 
     public static final RegistryEntry<Item, Item> LUMEN_QUARTZ = ModContent.CONTENT.item("lumen_quartz", Item::new)
-            .model(MaterialLooks.tinted(MaterialLooks.Form.GEM, MaterialLooks.LUMEN)).lang("Lumen Quartz")
-            .tag(MaterialTags.LUMEN_QUARTZ).recipe((recipes, item) -> {
+            .model(flat("lumen_quartz")).lang("Lumen Quartz").tag(MaterialTags.LUMEN_QUARTZ).recipe((recipes, item) -> {
                 Ingredient ores = recipes.ingredient(MaterialTags.LUMEN_QUARTZ_ORES);
                 cook(recipes, ores, MaterialTags.LUMEN_QUARTZ_ORES, item, ORE_XP, "lumen_quartz_from_ore");
             }).creativeTab().register();
     public static final RegistryEntry<Item, Item> LUMEN_QUARTZ_DUST = material("lumen_quartz_dust", "Lumen Quartz Dust",
-            MaterialTags.LUMEN_QUARTZ_DUST, MaterialLooks.tinted(MaterialLooks.Form.DUST, MaterialLooks.LUMEN));
+            MaterialTags.LUMEN_QUARTZ_DUST, flat("lumen_quartz_dust"));
 
     public static final RegistryEntry<Item, Item> SILICON_BLEND = component("silicon_blend", "Silicon Blend",
             (recipes, item) -> recipes.shapeless(RecipeCategory.MISC, item).requires(MaterialTags.LUMEN_QUARTZ)
@@ -74,7 +73,7 @@ public final class MaterialContent {
                         .save(recipes.output(), key("silicon_from_kerf").location());
             }).creativeTab().register();
     public static final RegistryEntry<Item, Item> SILICON_KERF = material("silicon_kerf", "Silicon Kerf",
-            MaterialTags.SILICON_DUST, MaterialLooks.tinted(MaterialLooks.Form.DUST, MaterialLooks.SILICON));
+            MaterialTags.SILICON_DUST, flat("silicon_kerf"));
     public static final RegistryEntry<Item, Item> SILICON_WAFER = component("silicon_wafer", "Silicon Wafer");
     public static final RegistryEntry<Item, Item> DOPED_WAFER = component("doped_wafer", "Doped Wafer");
     /** Reusable: print recipes take it as a catalyst. The start node of research, so it stays crafted. */

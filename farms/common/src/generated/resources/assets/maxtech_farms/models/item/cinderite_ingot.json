@@ -1,6 +1,15 @@
 {
   "parent": "minecraft:item/generated",
+  "loader": "neoforge:item_layers",
+  "neoforge_data": {
+    "layers": {
+      "0": {
+        "color": "ffff9a4a"
+      }
+    }
+  },
+  "render_types": {},
   "textures": {
-    "layer0": "maxtech_farms:item/cinderite_ingot"
+    "layer0": "minecraft:item/iron_ingot"
   }
 }

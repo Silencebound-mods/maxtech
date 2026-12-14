@@ -22,6 +22,7 @@ mirror left to right in silhouette, ramps and darkest shade; `TextureKitTest` ru
     python storage/neoforge/src/textures/mtx_controller.py [--check] [--sheet FILE]
     python storage/neoforge/src/textures/texture_kit.py [--check] [--sheet FILE]
     python storage/neoforge/src/textures/mtx_ports.py [--check]
+    python storage/neoforge/src/textures/mtx_materials.py [--out DIR]
 
 Shading is applied when an image is written, so drawings can be mirrored freely: the casing's bevel and frame land on
 untouched casing pixels, and a recess drawn with `socket` gets a rim shaded from the top left.
@@ -39,8 +40,10 @@ the arm's own pixels, so the 4 px glass sleeve (`block/cable/sleeve`) shows rows
 leaving the face (`CableGeometry.cell`). `generate.py` draws these. Cable items have no textures of their own: their
 3D models (`CableItemModels` in Storage's datagen) are a straight piece of cable drawn with these sprites.
 
-Generic materials (dusts, ingots, gems, raw tantalite) have no textures here either: their models draw a vanilla
-texture (sugar, iron ingot, nether quartz, raw iron) tinted per item (`MaterialLooks`), so no Mojang pixels ship.
+Metals (ingots, raw tantalite) have no textures here either: their models draw a vanilla texture (iron ingot, raw
+iron) tinted per item (`MaterialLooks`), so no Mojang pixels ship. `mtx_materials.py` draws the gems, dusts and ore
+overlays by hand in vanilla's conventions (owner decision 2026-12-14): every pixel is placed in its grids, 5-shade
+hue-shifted ramps, no noise; the overlays are irregular clusters on the vanilla host block the ore models name.
 
 Cable parts have no textures of their own: their item models and the cable model draw them from the terminal, port
 and other device textures. Outside the jar: this folder is not a resource directory.

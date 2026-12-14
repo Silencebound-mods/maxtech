@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- New material textures: ingots, nuggets and raw zinc, cinderite and vitrium are the vanilla iron textures tinted per metal (they follow resource packs); phosphorite, void salt, nitrate dust, the three crystals and the ore specks are redrawn in vanilla's style.
 - Research is off by default (`research.mode` is `off` in both presets); set `tree` or `milestones` to turn the gates back on.
 
 ### Added

@@ -9,8 +9,8 @@ gold pins at 4, 6, 9, 11 on all four sides; tiers differ by the ring round the d
 capacitor is an electrolytic can and the circuit board has a gold trace grid with a centred chip.
 
 A drawing is a 16 x 16 map of (ramp, shade) pixels; ``Sprite.outline`` turns the edge of the listed ramps into their
-darkest shade, so shapes are drawn full size and the outline eats their border. Generic materials (dusts, ingots,
-gems, raw tantalite) are tinted vanilla textures and have no texture here; cable items are 3D models.
+darkest shade, so shapes are drawn full size and the outline eats their border. Metals (ingots, raw tantalite) are tinted
+vanilla textures and have no texture here; gems, dusts and ore overlays are mtx_materials.py's; cable items are 3D models.
 
 ``--check-symmetry`` writes nothing and exits 1 if an icon on the ``SYMMETRIC`` list is not mirror-symmetric left to
 right: the silhouette, which ramp each pixel uses and where the darkest shade (outlines, cut symbols) sits must

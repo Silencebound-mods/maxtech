@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.material.FarmsOre;
 import dev.silencebound.maxtech.farms.material.MaterialContent;
 import dev.silencebound.maxtech.farms.material.MaterialTags;
 import dev.silencebound.maxtech.farms.material.MaterialWorldgen;
+import dev.silencebound.maxtech.farms.material.MetalLooks;
 import dev.silencebound.maxtech.farms.material.MineralBed;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,8 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
+import net.neoforged.neoforge.client.model.generators.loaders.ItemLayerModelBuilder;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.world.BiomeModifier;
 import net.neoforged.neoforge.common.world.BiomeModifiers;
@@ -102,12 +105,19 @@ final class MaterialData {
     }
 
     static void itemModels(ItemModelProvider items) {
-        for (var item : List.of(MaterialContent.RAW_ZINC, MaterialContent.ZINC_INGOT, MaterialContent.ZINC_NUGGET,
-                MaterialContent.PHOSPHORITE, MaterialContent.RAW_VITRIUM, MaterialContent.VITRIUM_INGOT,
-                MaterialContent.VITRIUM_NUGGET, MaterialContent.RAW_CINDERITE, MaterialContent.CINDERITE_INGOT,
-                MaterialContent.CINDERITE_NUGGET, MaterialContent.VOID_SALT)) {
+        for (var item : List.of(MaterialContent.PHOSPHORITE, MaterialContent.VOID_SALT)) {
             items.basicItem(item.get());
         }
+        for (MetalLooks.Look look : MetalLooks.ALL) {
+            metalModel(items, look);
+        }
+    }
+
+    /** A metal: the vanilla texture of its form with the metal's tint on layer 0 (NeoForge's item layers loader). */
+    private static void metalModel(ItemModelProvider items, MetalLooks.Look look) {
+        items.getBuilder(look.item()).parent(new ModelFile.UncheckedModelFile("minecraft:item/generated"))
+                .texture("layer0", look.form().texture()).customLoader(ItemLayerModelBuilder::begin)
+                .color(0xFF000000 | look.rgb(), 0);
     }
 
     // ---- names

@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Changed
+- New textures for lumen and ember quartz, data and void crystal, the four dusts (lumen quartz, silicon kerf, tantalum, niobium) and the ore specks, drawn in vanilla's style instead of tinted vanilla sugar and quartz. Ingots and raw tantalite stay tinted vanilla textures.
 - Redstone on ports, port parts, IO ports, interfaces and stock keeper rules runs on Lib's redstone control. Ports and IO ports in Pulse mode have an "Extra pulses" switch: Drop (the default) ignores a pulse while another waits, Queue keeps up to 64 and runs them one after another (a port waits for its rate between them); this replaces the fixed queue of 8. Interfaces and stock keeper rules have no Pulse. Saves and items from earlier versions keep their redstone mode; a queue of pulses was never saved, so none carries over.
 - Redstone modes read "Ignore", "With signal", "Without signal" and "Pulse" on every device and stock keeper rule ("Ignore redstone" and "Ignores redstone" are now "Ignore"); the device label tab sends a label once you press Enter, pick a colour or close the tab, not on every keystroke. Needs Lib 0.60.
 - Open terminals send their grid updates on different ticks instead of all on the same one, which evens out server tick time with many players at terminals; another player's or a machine's change can show up to 4 ticks later at the default `sync.listUpdatesPerSecond` of 4, your own takes and deposits show at once.
